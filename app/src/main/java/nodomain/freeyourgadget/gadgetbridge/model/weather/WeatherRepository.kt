@@ -6,6 +6,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import nodomain.freeyourgadget.gadgetbridge.model.WeatherSpec
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import org.slf4j.LoggerFactory
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.Collections
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,6 +34,9 @@ class WeatherRepository @Inject constructor(
 
     /** Guards [version] and every write to [weatherSpecs]. */
     private val lock = Any()
+
+    private val _updates = MutableStateFlow(0L)
+    val updates: StateFlow<Long> = _updates.asStateFlow()
 
     /** Incremented on every [setWeatherSpec], so a cache load can tell if newer weather arrived. */
     private var version = 0
@@ -60,6 +66,7 @@ class WeatherRepository @Inject constructor(
         synchronized(lock) {
             weatherSpecs = specs
             version++
+            _updates.value++
         }
         cacheManager?.save(specs)
     }
@@ -79,6 +86,7 @@ class WeatherRepository @Inject constructor(
                 return
             }
             weatherSpecs = snapshot(loadedSpecs)
+            _updates.value++
         }
     }
 

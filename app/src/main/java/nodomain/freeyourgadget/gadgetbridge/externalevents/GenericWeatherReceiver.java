@@ -22,7 +22,6 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 
@@ -39,8 +38,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather;
 import nodomain.freeyourgadget.gadgetbridge.model.WeatherSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService;
-import nodomain.freeyourgadget.gadgetbridge.util.CompressionUtils;
-import nodomain.freeyourgadget.gadgetbridge.util.GB;
+import org.still.companion.StillWeatherPolicy;
 
 public class GenericWeatherReceiver extends BroadcastReceiver {
     private static final Logger LOG = LoggerFactory.getLogger(GenericWeatherReceiver.class);
@@ -62,22 +60,22 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
             return;
         }
 
-        final Bundle bundle = intent.getExtras();
-        if (bundle == null) {
-            LOG.warn("Intent has no extras");
-            return;
-        }
+        // Keep the receiver discoverable for compatible senders; mainline users opt in before intake.
+        if (!StillWeatherPolicy.acceptGenericWeather(context)) return;
 
         try {
+            final Bundle bundle = intent.getExtras();
+            if (bundle == null) return;
             final ArrayList<WeatherSpec> weathers = new ArrayList<>();
 
             if (bundle.containsKey(EXTRA_WEATHER_GZ)) {
                 LOG.debug("use extra {}", EXTRA_WEATHER_GZ);
                 byte[] compressed = bundle.getByteArray(EXTRA_WEATHER_GZ);
-                String json = CompressionUtils.INSTANCE.gunzipUtf8String(compressed);
+                String json = WeatherPayloadLimits.gunzip(compressed);
 
                 if (json != null && json.length() > 1){
                     JSONArray weather = new JSONArray(json);
+                    requireLocationCount(weather.length());
                     for (int i = 0; i < weather.length(); i++) {
                         weathers.add(weatherFromJson(weather.getJSONObject(i)));
                     }
@@ -89,13 +87,19 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
                     return;
                 }
 
-                final JSONObject primaryWeatherJson = new JSONObject(Objects.requireNonNull(bundle.getString(EXTRA_WEATHER_JSON)));
+                final String primary = Objects.requireNonNull(bundle.getString(EXTRA_WEATHER_JSON));
+                WeatherPayloadLimits.checkJsonEnvelope(primary);
+                final JSONObject primaryWeatherJson = new JSONObject(primary);
                 final WeatherSpec primaryWeather = weatherFromJson(primaryWeatherJson);
 
                 weathers.add(primaryWeather);
 
                 if (bundle.containsKey(EXTRA_WEATHER_SECONDARY_JSON)) {
-                    final JSONArray secondaryWeatherJson = new JSONArray(bundle.getString(EXTRA_WEATHER_SECONDARY_JSON, "[]"));
+                    final String secondary = bundle.getString(EXTRA_WEATHER_SECONDARY_JSON, "[]");
+                    WeatherPayloadLimits.checkJsonEnvelope(secondary);
+                    if (primary.length() + secondary.length() > WeatherPayloadLimits.MAX_EXPANDED) throw new JSONException("Weather JSON size limit exceeded");
+                    final JSONArray secondaryWeatherJson = new JSONArray(secondary);
+                    requireLocationCount(1 + secondaryWeatherJson.length());
 
                     for (int i = 0; i < secondaryWeatherJson.length(); i++) {
                         weathers.add(weatherFromJson(secondaryWeatherJson.getJSONObject(i)));
@@ -103,6 +107,7 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
                 }
             }
 
+            requireLocationCount(weathers.size());
             LOG.info("Got generic weather for {} locations", weathers.size());
 
             // try to avoid TransactionTooLargeException in DeviceService
@@ -116,12 +121,18 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
                 GBApplication.deviceService().onSendWeather();
             }
         } catch (final Exception e) {
-            GB.toast("Gadgetbridge received broken or incompatible weather data", Toast.LENGTH_SHORT, GB.ERROR, e);
+            // Untrusted payloads may contain locations or other private text. Do not log them.
+            LOG.warn("Rejected malformed or oversized generic weather payload");
         }
+    }
+
+    private static void requireLocationCount(int count) throws JSONException {
+        if (count < 1 || count > WeatherPayloadLimits.MAX_LOCATIONS) throw new JSONException("Invalid weather location count");
     }
 
     private WeatherSpec weatherFromJson(final JSONObject weatherJson) throws JSONException {
         final WeatherSpec weatherSpec = new WeatherSpec();
+        if (weatherJson.optString("location", "").length() > 512 || weatherJson.optString("currentCondition", "").length() > 1024) throw new JSONException("Weather text limit exceeded");
 
         weatherSpec.setTimestamp(safelyGet(weatherJson, Integer.class, "timestamp", (int) (System.currentTimeMillis() / 1000)));
         weatherSpec.setLocation(safelyGet(weatherJson, String.class, "location", ""));
@@ -155,6 +166,7 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
 
         if (weatherJson.has("forecasts")) {
             final JSONArray forecastArray = weatherJson.getJSONArray("forecasts");
+            if (forecastArray.length() > WeatherPayloadLimits.MAX_DAYS) throw new JSONException("Daily forecast limit exceeded");
             weatherSpec.setForecasts(new ArrayList<>());
 
             for (int i = 0, l = forecastArray.length(); i < l; i++) {
@@ -188,6 +200,7 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
 
         if (weatherJson.has("hourly")) {
             final JSONArray forecastArray = weatherJson.getJSONArray("hourly");
+            if (forecastArray.length() > WeatherPayloadLimits.MAX_HOURS) throw new JSONException("Hourly forecast limit exceeded");
             weatherSpec.setHourly(new ArrayList<>());
 
             for (int i = 0, l = forecastArray.length(); i < l; i++) {

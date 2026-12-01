@@ -7,6 +7,16 @@ import java.io.File
 import java.time.ZoneId
 
 fun main(args: Array<String>) {
+    val now = 1_800_000_000_000L
+    check(weatherFreshness(now, now) == WeatherFreshness.CURRENT)
+    check(weatherFreshness(now - 6 * 3_600_000L, now) == WeatherFreshness.CURRENT)
+    check(weatherFreshness(now - 6 * 3_600_000L - 1, now) == WeatherFreshness.STALE)
+    check(weatherFreshness(now + 15 * 60_000L + 1, now) == WeatherFreshness.FUTURE)
+    check(weatherFreshness(0, now) == WeatherFreshness.UNKNOWN)
+    check(weatherCelsius(0) == null && weatherCelsius(351) == null)
+    check(kotlin.math.abs(weatherCelsius(273)!! + 0.15) < .001)
+    check(weatherTemperature(20.0, true) == 68.0 && weatherTemperature(-40.0, true) == -40.0)
+    println("PASS: weather freshness boundaries, invalid timestamps, Kelvin sentinel and Celsius/Fahrenheit conversion")
     val zone = ZoneId.of("Europe/Berlin")
     val spring = dayRange(LocalDate.of(2026, 3, 29), zone)
     val autumn = dayRange(LocalDate.of(2026, 10, 25), zone)

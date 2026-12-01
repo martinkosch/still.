@@ -13,6 +13,10 @@ class StillUiPreferences(context: Context) {
             .putString("dashboard_hidden", layout.hidden.joinToString(",") { it.name })
             .putBoolean("dashboard_night", layout.showNight).apply()
     }
+    fun fahrenheit() = prefs.getBoolean("weather_fahrenheit", false)
+    fun saveFahrenheit(enabled: Boolean) { prefs.edit().putBoolean("weather_fahrenheit", enabled).apply() }
+    fun acceptsWeather() = prefs.getBoolean("accept_generic_weather", false)
+    fun saveAcceptsWeather(enabled: Boolean) { prefs.edit().putBoolean("accept_generic_weather", enabled).apply() }
     fun protectScreens() = prefs.getBoolean("protect_still_screens", false)
     fun saveScreenProtection(enabled: Boolean) { prefs.edit().putBoolean("protect_still_screens", enabled).apply() }
 }

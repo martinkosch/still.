@@ -74,13 +74,15 @@ private enum class Tab(val title: String) { TODAY("Today"), HISTORY("History"), 
 private data class LoadState(val request: Request? = null, val snapshot: Snapshot? = null, val loading: Boolean = true, val error: Boolean = false)
 
 @Composable
-fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: StateFlow<Int>,
+fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: StateFlow<Int>, weatherUpdates: StateFlow<Long>,
              openPair: () -> Unit, openSettings: (String) -> Unit, openData: () -> Unit,
              openAppSettings: () -> Unit, openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit,
              preferences: StillUiPreferences, setScreenProtection: (Boolean) -> Unit,
              openPermissions: () -> Unit, openNotificationAccess: () -> Unit, forgetWatch: (Watch, Boolean) -> Unit) {
     MaterialTheme(colorScheme = scheme) {
         var layout by remember { mutableStateOf(preferences.dashboard()) }
+        var acceptsWeather by remember { mutableStateOf(preferences.acceptsWeather()) }
+        var fahrenheit by remember { mutableStateOf(preferences.fahrenheit()) }
         var screenProtected by remember { mutableStateOf(preferences.protectScreens()) }
         var dashboardOpen by remember { mutableStateOf(false) }
         var privacyOpen by remember { mutableStateOf(false) }
@@ -113,6 +115,10 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         // Coalesce bursts of backend broadcasts; reload from the local database, never from a network.
         LaunchedEffect(changes) {
             changes.collectLatest { delay(600); revision++ }
+        }
+        // Weather is a separate local cache; only the Device view needs to reload when it changes.
+        LaunchedEffect(weatherUpdates, tab) {
+            if (tab == Tab.DEVICE.name) weatherUpdates.collectLatest { delay(250); revision++ }
         }
         LaunchedEffect(repository,req,revision) {
             flow.value = LoadState(req,flow.value.snapshot?.takeIf { flow.value.request == req },loading=true)
@@ -175,7 +181,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                     when (Tab.valueOf(tab)) {
                         Tab.TODAY -> Today(daily,zone,loading,layout,{dashboardOpen=true}){detail=it}
                         Tab.HISTORY -> History(daily,snapshot?.trends.orEmpty(),period,{periodText=it.name},zone,loading){detail=it}
-                        Tab.DEVICE -> Device(snapshot,selectedId,{selectedId=it},{revision++},{command(repository::sync)},{command(repository::reconnect)},openLegacy,actionRunning,openPair,openSettings,{backupWarning=true},openAppSettings,openChannel,openWatchAction,{dashboardOpen=true},{privacyOpen=true},{exportWatch=it},{command(repository::disconnect)},{forgetTarget=it}){ item -> watch?.id?.let { pendingSetting=it to item } }
+                        Tab.DEVICE -> Device(snapshot,selectedId,{selectedId=it},{revision++},{command(repository::sync)},{command(repository::reconnect)},openLegacy,actionRunning,openPair,openSettings,{backupWarning=true},openAppSettings,openChannel,openWatchAction,{dashboardOpen=true},{privacyOpen=true},{exportWatch=it},{command(repository::disconnect)},{forgetTarget=it},acceptsWeather,{acceptsWeather=it;preferences.saveAcceptsWeather(it)},fahrenheit,{fahrenheit=it;preferences.saveFahrenheit(it)},{command(repository::sendCachedWeather)}){ item -> watch?.id?.let { pendingSetting=it to item } }
                     }
                     if (tab != Tab.DEVICE.name) TextButton(onClick={revision++},enabled=!loading,modifier=Modifier.align(Alignment.CenterHorizontally)){Text("Refresh local data")}
                     Spacer(Modifier.height(8.dp))
@@ -317,6 +323,59 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         }
     }
 }
+@Composable private fun WeatherPanel(weather: LocalWeather?, watch: Watch?, busy: Boolean,
+    acceptsWeather: Boolean, setAcceptsWeather: (Boolean) -> Unit, fahrenheit: Boolean,
+    setFahrenheit: (Boolean) -> Unit, sendWeather: () -> Unit) {
+    var help by rememberSaveable { mutableStateOf(false) }
+    val unit = if (fahrenheit) "°F" else "°C"
+    fun temp(value: Double) = "${"%.0f".format(weatherTemperature(value, fahrenheit))} $unit"
+    val freshness = weatherFreshness(weather?.at ?: 0L, System.currentTimeMillis())
+    Panel(Modifier.fillMaxWidth()) {
+        Text("Weather", style=MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Accept local weather broadcasts")
+                Text("Breezy Weather / compatible providers", color=Secondary, style=MaterialTheme.typography.labelSmall)
+            }
+            Switch(checked=acceptsWeather, onCheckedChange=setAcceptsWeather)
+        }
+        if (weather == null) {
+            Text("No cached weather yet.", color=Secondary)
+        } else {
+            weather.location?.takeIf { it.isNotBlank() }?.let { Text(it,color=Secondary) }
+            Text(weather.celsius?.let(::temp) ?: "Temperature unavailable", style=if(weather.celsius!=null)valueStyle else MaterialTheme.typography.bodyMedium)
+            weather.condition?.takeIf { it.isNotBlank() }?.let { Text(it,color=Secondary) }
+            val low=weather.lowCelsius; val high=weather.highCelsius
+            if(low!=null && high!=null && low<=high) Text("Low ${temp(low)} · High ${temp(high)}", color=Secondary)
+            if(weather.locationCount>1) Text("First of ${weather.locationCount} cached locations", color=Muted, style=MaterialTheme.typography.labelSmall)
+            if(weather.at>0) Text("Cache timestamp · ${Instant.ofEpochMilli(weather.at).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM))}", color=Muted, style=MaterialTheme.typography.labelSmall)
+            Text(when(freshness) {
+                WeatherFreshness.CURRENT -> "Recent cache · delivery not confirmed"
+                WeatherFreshness.STALE -> "Stale cache · refresh your weather app"
+                WeatherFreshness.FUTURE -> "Timestamp is ahead of this phone's clock"
+                WeatherFreshness.UNKNOWN -> "Cache timestamp unavailable"
+            }, color=Secondary, style=MaterialTheme.typography.labelSmall)
+            Text("Provider not authenticated. Timestamp may use receipt time when omitted.", color=Muted, style=MaterialTheme.typography.labelSmall)
+        }
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text("Display units",Modifier.weight(1f),color=Secondary)
+            FilterChip(selected=!fahrenheit,onClick={setFahrenheit(false)},label={Text("°C")})
+            Spacer(Modifier.width(8.dp))
+            FilterChip(selected=fahrenheit,onClick={setFahrenheit(true)},label={Text("°F")})
+        }
+        OutlinedButton(onClick=sendWeather,enabled=watch?.canSendWeather==true && !busy && freshness==WeatherFreshness.CURRENT && weather?.celsius!=null,modifier=Modifier.fillMaxWidth()){Text("Send cached weather to watch")}
+        TextButton(onClick={help=true}){Text("Set up Breezy Weather")}
+        Text("This app does not fetch forecasts. Turning intake off blocks new generic broadcasts; existing cache and other legacy weather integrations remain.",color=Muted,style=MaterialTheme.typography.labelSmall)
+    }
+    if(help) AlertDialog(onDismissRequest={help=false},title={Text("Local weather setup")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text("1. Enable Accept local weather broadcasts here.")
+        Text("2. In Breezy Weather, enable Gadgetbridge data sharing (usually Settings → External modules, or Data sharing). Refresh your forecast.")
+        Text("3. Choose still. or org.still.companion if your provider offers a target selector. Check that the cache timestamp changes, then check the watch.")
+        Text("If the provider only targets the original Gadgetbridge package, it must be updated to discover compatible receivers or target this app explicitly. An installed app cannot intercept intents addressed to another package.")
+        Text("The generic receiver accepts compatible broadcasts from local apps; the sender is not authenticated. Breezy Weather may use internet/location access separately. No health data is sent back by this receiver.", color=Secondary)
+    }},confirmButton={TextButton(onClick={help=false}){Text("Done")}})
+}
+
 private val groups=linkedMapOf(
     "Watch" to "Watchfaces, apps, brightness, display, buttons, sound, vibration, units",
     "Health monitoring" to "Heart rate intervals, sleep, SpO₂, stress, workouts, sensor options",
@@ -326,7 +385,7 @@ private val groups=linkedMapOf(
     "Advanced" to "Firmware, routes, exports, backups, logs, pairing and reset",
     "App settings" to "Theme, visibility, permissions, storage, licensing and version"
 )
-@Composable private fun Device(snapshot:Snapshot?,selectedId:String?,select:(String)->Unit,refresh:()->Unit,sync:()->Unit,reconnect:()->Unit,legacy:(()->Unit)?,busy:Boolean,openPair:()->Unit,openSettings:(String)->Unit,openData:()->Unit,openAppSettings:()->Unit,openChannel:()->Unit,openWatchAction:(String,WatchAction)->Unit,customize:()->Unit,privacy:()->Unit,export:(Watch)->Unit,disconnect:()->Unit,forget:(Watch)->Unit,onSetting:(WatchPreference)->Unit){
+@Composable private fun Device(snapshot:Snapshot?,selectedId:String?,select:(String)->Unit,refresh:()->Unit,sync:()->Unit,reconnect:()->Unit,legacy:(()->Unit)?,busy:Boolean,openPair:()->Unit,openSettings:(String)->Unit,openData:()->Unit,openAppSettings:()->Unit,openChannel:()->Unit,openWatchAction:(String,WatchAction)->Unit,customize:()->Unit,privacy:()->Unit,export:(Watch)->Unit,disconnect:()->Unit,forget:(Watch)->Unit,acceptsWeather:Boolean,setAcceptsWeather:(Boolean)->Unit, fahrenheit:Boolean,setFahrenheit:(Boolean)->Unit,sendWeather:()->Unit,onSetting:(WatchPreference)->Unit){
     Heading("Your watch.")
     val watch=snapshot?.selected
     Panel(Modifier.fillMaxWidth()){
@@ -344,16 +403,7 @@ private val groups=linkedMapOf(
         if (watch?.canDisconnect == true) OutlinedButton(onClick=disconnect,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Disconnect")}
         OutlinedButton(onClick=refresh,modifier=Modifier.fillMaxWidth()){Text("Refresh local status")}
     }
-    snapshot?.weather?.let { weather -> Panel(Modifier.fillMaxWidth()) {
-        Text("Weather",style=MaterialTheme.typography.titleMedium)
-        weather.location?.takeIf { it.isNotBlank() }?.let { Text(it,color=Secondary) }
-        weather.celsius?.let { Text("${"%.0f".format(it)} °C",style=valueStyle) }
-        weather.condition?.takeIf { it.isNotBlank() }?.let { Text(it,color=Secondary) }
-        val at = Instant.ofEpochMilli(weather.at).atZone(ZoneId.systemDefault())
-        Text("Received forecast · ${at.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM))}",color=Muted,style=MaterialTheme.typography.labelSmall)
-        if(System.currentTimeMillis() - weather.at > 6 * 3_600_000L) Text("Cached forecast may be stale",color=Secondary,style=MaterialTheme.typography.labelSmall)
-        Text("Local weather cache · provider identity not supplied",color=Secondary,style=MaterialTheme.typography.labelSmall)
-    } }
+    WeatherPanel(snapshot?.weather, watch, busy, acceptsWeather, setAcceptsWeather, fahrenheit, setFahrenheit, sendWeather)
     val settings=snapshot?.settings.orEmpty()
     if(watch!=null && settings.isNotEmpty()) Panel(Modifier.fillMaxWidth()) {
         Text("Quick settings",style=MaterialTheme.typography.titleMedium)

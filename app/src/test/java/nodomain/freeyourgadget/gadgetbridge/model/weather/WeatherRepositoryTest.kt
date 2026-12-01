@@ -54,6 +54,18 @@ class WeatherRepositoryTest : TestBase() {
     }
 
     @Test
+    fun revisionFlowReportsAcceptedUpdatesButNotDiscardedCacheLoads() {
+        val firstRevision = repository.updates.value
+        val loadStartedAt = repository.currentVersion()
+        repository.setWeatherSpec(listOf(WeatherSpec.createTestWeather()))
+        assertEquals(firstRevision + 1L, repository.updates.value)
+        repository.onCacheLoaded(loadStartedAt, listOf(WeatherSpec.createTestWeather()))
+        assertEquals(firstRevision + 1L, repository.updates.value)
+        repository.onCacheLoaded(repository.currentVersion(), listOf(WeatherSpec.createTestWeather()))
+        assertEquals(firstRevision + 2L, repository.updates.value)
+    }
+
+    @Test
     fun snapshotsAreNotAffectedByTheSourceCollectionOrCallers() {
         val source = mutableListOf(WeatherSpec.createTestWeather())
         repository.setWeatherSpec(source)

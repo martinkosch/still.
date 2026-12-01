@@ -19,7 +19,7 @@ data class Point(val at: Long, val value: Double)
 data class Reading(val availability: Availability, val value: Double? = null, val at: Long? = null, val source: String? = null) {
     init { require((availability == Availability.AVAILABLE) == (value != null)); require(value == null || value.isFinite()) }
 }
-data class Watch(val id: String, val name: String, val connection: Connection, val battery: Int?, val canSync: Boolean = false, val canReconnect: Boolean = false, val actions: Set<WatchAction> = emptySet(), val modelCode: String = "UNKNOWN", val canDisconnect: Boolean = false, val canForget: Boolean = false)
+data class Watch(val id: String, val name: String, val connection: Connection, val battery: Int?, val canSync: Boolean = false, val canReconnect: Boolean = false, val actions: Set<WatchAction> = emptySet(), val modelCode: String = "UNKNOWN", val canDisconnect: Boolean = false, val canForget: Boolean = false, val canSendWeather: Boolean = false)
 data class Range(val from: Long, val until: Long) { init { require(from < until) }; operator fun contains(at: Long) = at >= from && at < until }
 data class ActivityRecord(val at: Long, val bpm: Int?, val steps: Int?)
 enum class SleepStage(val label: String) { AWAKE("Awake"), REM("REM"), LIGHT("Light"), DEEP("Deep") }
@@ -27,7 +27,17 @@ data class SleepSegment(val from: Long, val until: Long, val stage: SleepStage) 
 data class SleepSummary(val from: Long, val until: Long, val segments: List<SleepSegment>)
 data class Daily(val day: LocalDate, val range: Range, val readings: Map<Metric, Reading> = emptyMap(), val heart: List<Point> = emptyList(), val sleep: SleepSummary? = null)
 data class Trend(val metric: Metric, val range: Range, val readings: List<Point> = emptyList(), val availability: Availability = Availability.UNVERIFIED, val source: String? = null)
-data class LocalWeather(val location: String?, val condition: String?, val celsius: Double?, val at: Long)
+data class LocalWeather(val location: String?, val condition: String?, val celsius: Double?, val at: Long,
+    val lowCelsius: Double? = null, val highCelsius: Double? = null, val locationCount: Int = 1)
+enum class WeatherFreshness { CURRENT, STALE, FUTURE, UNKNOWN }
+fun weatherFreshness(at: Long, now: Long): WeatherFreshness = when {
+    at <= 0 -> WeatherFreshness.UNKNOWN
+    at > now + 15 * 60_000L -> WeatherFreshness.FUTURE
+    now - at > 6 * 3_600_000L -> WeatherFreshness.STALE
+    else -> WeatherFreshness.CURRENT
+}
+fun weatherCelsius(kelvin: Int): Double? = kelvin.takeIf { it in 180..350 }?.let { it - 273.15 }
+fun weatherTemperature(celsius: Double, fahrenheit: Boolean) = if (fahrenheit) celsius * 9.0 / 5.0 + 32 else celsius
 data class Snapshot(val watches: List<Watch> = emptyList(), val selected: Watch? = null, val daily: Daily, val trends: List<Trend> = emptyList(), val backendNote: String? = null, val weather: LocalWeather? = null, val settings: List<WatchPreference> = emptyList())
 data class Request(val deviceId: String?, val day: LocalDate, val period: Period, val zone: ZoneId = ZoneId.systemDefault(), val activityHistory: Boolean = false, val deviceOnly: Boolean = false)
 interface StillRepository {
@@ -37,6 +47,7 @@ interface StillRepository {
     suspend fun sync(deviceId: String): String
     suspend fun reconnect(deviceId: String): String
     suspend fun disconnect(deviceId: String): String
+    suspend fun sendCachedWeather(deviceId: String): String
     suspend fun changeSetting(deviceId: String, setting: WatchSetting, expected: String?, value: String): String
 }
 /** A missing explicit selection must never fall back to another person's/device's records. */

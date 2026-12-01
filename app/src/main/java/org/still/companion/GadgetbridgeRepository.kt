@@ -33,7 +33,8 @@ class GadgetbridgeRepository : StillRepository {
             canReconnect = !device.isConnected && !device.isConnecting && !device.isBusy,
             actions = watchActions(device), modelCode = device.type.name,
             canDisconnect = (device.isConnected || device.isConnecting) && !device.isBusy,
-            canForget = !device.isBusy)
+            canForget = !device.isBusy,
+            canSendWeather = device.isInitialized && !device.isBusy && device.deviceCoordinator.supportsWeather(device))
     }
 
     private fun watchActions(device: GBDevice): Set<WatchAction> = buildSet {
@@ -44,9 +45,22 @@ class GadgetbridgeRepository : StillRepository {
         if (c.getReminderSlotCount(device) > 0) add(WatchAction.REMINDERS)
     }
 
-    private fun localWeather(): LocalWeather? = Weather.getWeatherSpec()?.takeIf { it.timestamp > 0 }?.let {
-        LocalWeather(it.location, it.currentCondition,
-            it.currentTemp.takeIf { k -> k in 180..350 }?.let { k -> k - 273.15 }, it.timestamp * 1000L)
+    private fun localWeather(): LocalWeather? {
+        val all = Weather.getWeatherSpecs()
+        return all.firstOrNull()?.let {
+            LocalWeather(it.location, it.currentCondition, weatherCelsius(it.currentTemp), it.timestamp * 1000L,
+                weatherCelsius(it.todayMinTemp), weatherCelsius(it.todayMaxTemp), all.size)
+        }
+    }
+
+    override suspend fun sendCachedWeather(deviceId: String): String = withContext(Dispatchers.Main.immediate) {
+        val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext "Watch no longer available."
+        if (!watch(device).canSendWeather) return@withContext "Watch not ready for weather updates."
+        val weather = localWeather() ?: return@withContext "No cached weather. Refresh your provider first."
+        if (weatherFreshness(weather.at, System.currentTimeMillis()) != WeatherFreshness.CURRENT || weather.celsius == null)
+            return@withContext "Cached weather is stale, incomplete or has an invalid timestamp. Refresh the provider first."
+        GBApplication.deviceService(device).onSendWeather()
+        "Cached weather update requested. Check the watch; delivery is not confirmed."
     }
 
     override suspend fun changeSetting(deviceId: String, setting: WatchSetting, expected: String?, value: String): String = withContext(Dispatchers.Main.immediate) {
@@ -86,7 +100,8 @@ class GadgetbridgeRepository : StillRepository {
         val selected = watches.firstOrNull { it.id == device?.address }
         if (device == null) return Snapshot(watches, null, Daily(request.day, range),
             backendNote = if (request.deviceId != null && watches.isNotEmpty()) "The selected watch is unavailable. Select another in Device."
-            else "Pair your watch in Device. Existing Gadgetbridge setup and authentication are available there.")
+            else "Pair your watch in Device. Existing Gadgetbridge setup and authentication are available there.",
+            weather = if (request.deviceOnly && includeDeviceExtras) localWeather() else null)
         if (request.deviceOnly) return Snapshot(watches, selected, Daily(request.day, range), weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
         return withContext(Dispatchers.IO) {
             GBApplication.acquireDbReadOnly().use { db ->

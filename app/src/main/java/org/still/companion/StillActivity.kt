@@ -45,7 +45,7 @@ class StillActivity : ComponentActivity() {
         val repository = GadgetbridgeRepository()
         setContent {
             StillApp(repository, openLegacy = { startActivity(Intent(this, ControlCenterv2::class.java)) },
-                changes = changes,
+                changes = changes, weatherUpdates = GBApplication.app().weatherRepository.updates,
                 openPair = { startActivity(Intent(this, DiscoveryActivityV2::class.java)) },
                 openSettings = { id -> GBApplication.app().deviceManager.getDeviceByAddress(id)?.let { DeviceSettingsActivity.start(this, it) } },
                 openData = { startActivity(Intent(this, DataManagementActivity::class.java)) },
