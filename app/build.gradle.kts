@@ -10,6 +10,7 @@ plugins {
     id("gadgetbridge.git")
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.parcelize)
+    alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kaitai)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
@@ -76,7 +77,7 @@ android {
         minSdk = 24
         targetSdk = 35
         manifestPlaceholders["oauthRedirectScheme"] = "nodomain.freeyourgadget.gadgetbridge"
-        applicationId = "nodomain.freeyourgadget.gadgetbridge"
+        applicationId = "org.still.companion"
         // Note: always bump BOTH versionCode and versionName!
         versionName = "2026.11.1"
         versionCode = 257
@@ -93,6 +94,7 @@ android {
         aidl = true
         buildConfig = true
         viewBinding = true
+        compose = true
         resValues = true
     }
 
@@ -128,6 +130,7 @@ android {
     flavorDimensions.add("device_type")
     productFlavors {
         create("mainline") {
+            versionNameSuffix = "-still-dev.1"
             isDefault = true
             dimension = "device_type"
         }
@@ -255,6 +258,13 @@ tasks.withType<Test>().configureEach {
 }
 
 dependencies {
+    implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+    implementation("androidx.activity:activity-compose:${libs.versions.androidx.activity.get()}")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-core")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:${libs.versions.androidx.lifecycle.get()}")
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     // AndroidX & UI

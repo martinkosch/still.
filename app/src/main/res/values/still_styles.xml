@@ -1,0 +1,12 @@
+<resources>
+    <string name="still_name" translatable="false">still.</string>
+    <color name="still_icon_background">#151F19</color>
+    <style name="Theme.Still" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#151F19</item>
+        <item name="android:statusBarColor">#151F19</item>
+        <item name="android:navigationBarColor">#151F19</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">#91B69A</item>
+    </style>
+</resources>

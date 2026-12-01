@@ -57,7 +57,11 @@ public class PebbleContentProvider extends ContentProvider {
 
     @Override
     public Cursor query(@NonNull Uri uri, String[] projection, String selection, String[] selectionArgs, String sortOrder) {
-        if (uri.equals(CONTENT_URI)) {
+        // Match the authority assigned to this variant, allowing still. and upstream to coexist.
+        final Uri expected = nodomain.freeyourgadget.gadgetbridge.BuildConfig.FLAVOR.equals("mainline")
+                ? Uri.parse("content://" + nodomain.freeyourgadget.gadgetbridge.BuildConfig.APPLICATION_ID + ".pebble.provider/state")
+                : CONTENT_URI;
+        if (uri.equals(expected)) {
             MatrixCursor mc = new MatrixCursor(columnNames);
             int connected = 0;
             int pebbleKit = 0;

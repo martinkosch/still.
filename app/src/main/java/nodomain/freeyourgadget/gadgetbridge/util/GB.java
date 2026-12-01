@@ -135,6 +135,11 @@ public class GB {
                     NOTIFICATION_CHANNEL_ID_CONNECTION_STATUS,
                     context.getString(R.string.notification_channel_connection_status_name),
                     NotificationManager.IMPORTANCE_LOW);
+            if (BuildConfig.FLAVOR.equals("mainline")) {
+                channelConnectionStatus.setSound(null, null);
+                channelConnectionStatus.enableVibration(false);
+                channelConnectionStatus.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+            }
             notificationManager.createNotificationChannel(channelConnectionStatus);
 
             NotificationChannel channelScanService = new NotificationChannel(
@@ -202,7 +207,9 @@ public class GB {
     }
 
     private static PendingIntent getContentIntent(Context context) {
-        Intent notificationIntent = new Intent(context, ControlCenterv2.class);
+        Intent notificationIntent = BuildConfig.FLAVOR.equals("mainline")
+                ? new Intent(context, org.still.companion.StillActivity.class)
+                : new Intent(context, ControlCenterv2.class);
         notificationIntent.setPackage(BuildConfig.APPLICATION_ID);
         notificationIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                 | Intent.FLAG_ACTIVITY_CLEAR_TASK);
@@ -325,8 +332,15 @@ public class GB {
             }
         }
 
-        builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
-
+        if (BuildConfig.FLAVOR.equals("mainline")) {
+            builder.setSmallIcon(R.drawable.still_notification)
+                    .setSilent(true)
+                    .setOnlyAlertOnce(true)
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setPriority(NotificationCompat.PRIORITY_LOW);
+        } else {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+        }
         if (GBApplication.minimizeNotification()) {
             builder.setPriority(Notification.PRIORITY_MIN);
         }
@@ -384,8 +398,15 @@ public class GB {
             builder.addAction(R.drawable.ic_notification, context.getString(R.string.controlcenter_connect), reconnectPendingIntent);
         }
 
-        builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
-
+        if (BuildConfig.FLAVOR.equals("mainline")) {
+            builder.setSmallIcon(R.drawable.still_notification)
+                    .setSilent(true)
+                    .setOnlyAlertOnce(true)
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setPriority(NotificationCompat.PRIORITY_LOW);
+        } else {
+            builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
+        }
         if (GBApplication.minimizeNotification()) {
             builder.setPriority(Notification.PRIORITY_MIN);
         }

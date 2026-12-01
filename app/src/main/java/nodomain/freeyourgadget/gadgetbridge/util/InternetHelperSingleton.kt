@@ -69,6 +69,8 @@ object InternetHelperSingleton {
 
     fun ensureInternetHelperBound(): Boolean {
         val context = GBApplication.getContext()
+        // still. does not request the external network helper permission.
+        if (!PermissionsUtils.checkPermission(context, PermissionsUtils.CUSTOM_PERM_INTERNET_HELPER)) return false
         if (!internetHelperBound) {
             val internetHelperPkg = "nodomain.freeyourgadget.internethelper"
             val internetHelperCls = "$internetHelperPkg.HttpService"
