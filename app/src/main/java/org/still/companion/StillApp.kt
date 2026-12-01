@@ -76,7 +76,7 @@ private data class LoadState(val request: Request? = null, val snapshot: Snapsho
 @Composable
 fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: StateFlow<Int>,
              openPair: () -> Unit, openSettings: (String) -> Unit, openData: () -> Unit,
-             openAppSettings: () -> Unit, openChannel: () -> Unit) {
+             openAppSettings: () -> Unit, openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit) {
     MaterialTheme(colorScheme = scheme) {
         var tab by rememberSaveable { mutableStateOf(Tab.TODAY.name) }
         var dayText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
@@ -87,10 +87,11 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         var detail by remember { mutableStateOf<Metric?>(null) }
         var message by remember { mutableStateOf<String?>(null) }
         var actionRunning by remember { mutableStateOf(false) }
+        var pendingSetting by remember { mutableStateOf<Pair<String,WatchPreference>?>(null) }
         val day = LocalDate.parse(dayText)
         val period = Period.valueOf(periodText)
         val zone = ZoneId.systemDefault()
-        val req = Request(selectedId,day,period,zone)
+        val req = Request(selectedId,day,period,zone,activityHistory=tab==Tab.HISTORY.name,deviceOnly=tab==Tab.DEVICE.name)
         val flow = remember(repository) { MutableStateFlow(LoadState()) }
         val loaded by flow.collectAsStateWithLifecycle()
         val owner = LocalLifecycleOwner.current
@@ -134,7 +135,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
             NavigationBar(containerColor = Forest, tonalElevation = 0.dp) {
                 Tab.entries.forEach { item ->
                     val isSelected = tab == item.name
-                    NavigationBarItem(selected = isSelected, onClick = {tab = item.name; detail = null},
+                    NavigationBarItem(selected = isSelected, onClick = {tab = item.name; detail = null; pendingSetting=null},
                         icon = { when(item){
                             Tab.TODAY -> Icon(Icons.Outlined.Home,null)
                             Tab.HISTORY -> Icon(Icons.Outlined.DateRange,null)
@@ -161,12 +162,35 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                     when (Tab.valueOf(tab)) {
                         Tab.TODAY -> Today(daily,zone,loading){detail=it}
                         Tab.HISTORY -> History(daily,snapshot?.trends.orEmpty(),period,{periodText=it.name},zone,loading){detail=it}
-                        Tab.DEVICE -> Device(snapshot,selectedId,{selectedId=it},{revision++},{command(true)},{command(false)},openLegacy,actionRunning,openPair,openSettings,openData,openAppSettings,openChannel)
+                        Tab.DEVICE -> Device(snapshot,selectedId,{selectedId=it},{revision++},{command(true)},{command(false)},openLegacy,actionRunning,openPair,openSettings,openData,openAppSettings,openChannel,openWatchAction){ item -> watch?.id?.let { pendingSetting=it to item } }
                     }
                     if (tab != Tab.DEVICE.name) TextButton(onClick={revision++},enabled=!loading,modifier=Modifier.align(Alignment.CenterHorizontally)){Text("Refresh local data")}
                     Spacer(Modifier.height(8.dp))
                 }
             }
+        }
+        pendingSetting?.let { (id, item) ->
+            // The original device identity is captured when the dialog is opened.
+            AlertDialog(onDismissRequest={pendingSetting=null},title={Text(item.setting.title)},text={Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Text("Cached value: ${item.displayValue}. Changes are sent through the existing watch service; verify the result on the watch.",color=Secondary,style=MaterialTheme.typography.bodySmall)
+                item.options.forEach { option ->
+                    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(enabled=!actionRunning&&item.permits(option.value)) {
+                        pendingSetting=null
+                        if(!actionRunning) {
+                            actionRunning=true
+                            scope.launch {
+                                try { message=repository.changeSetting(id,item.setting,item.cached,option.value); revision++ }
+                                catch(e:CancellationException){throw e}
+                                catch(_:Exception){message="Could not send configuration. Check the original watch settings; a local value may already have changed.";revision++}
+                                finally {actionRunning=false}
+                            }
+                        }
+                    },verticalAlignment=Alignment.CenterVertically){
+                        RadioButton(selected=option.value==item.cached,onClick=null,enabled=item.editable)
+                        Text(option.label,Modifier.padding(start=10.dp))
+                    }
+                }
+            }},confirmButton={TextButton(onClick={pendingSetting=null}){Text("Cancel")}})
         }
         detail?.let { metric -> MetricDetail(metric,daily,snapshot?.trends.orEmpty(),zone){detail=null} }
         message?.let { msg -> AlertDialog(onDismissRequest={message=null},title={Text("Device request")},text={Text(msg)},confirmButton={TextButton(onClick={message=null}){Text("OK")}}) }
@@ -276,7 +300,7 @@ private val groups=linkedMapOf(
     "Advanced" to "Firmware, routes, exports, backups, logs, pairing and reset",
     "App settings" to "Theme, visibility, permissions, storage, licensing and version"
 )
-@Composable private fun Device(snapshot:Snapshot?,selectedId:String?,select:(String)->Unit,refresh:()->Unit,sync:()->Unit,reconnect:()->Unit,legacy:(()->Unit)?,busy:Boolean,openPair:()->Unit,openSettings:(String)->Unit,openData:()->Unit,openAppSettings:()->Unit,openChannel:()->Unit){
+@Composable private fun Device(snapshot:Snapshot?,selectedId:String?,select:(String)->Unit,refresh:()->Unit,sync:()->Unit,reconnect:()->Unit,legacy:(()->Unit)?,busy:Boolean,openPair:()->Unit,openSettings:(String)->Unit,openData:()->Unit,openAppSettings:()->Unit,openChannel:()->Unit,openWatchAction:(String,WatchAction)->Unit,onSetting:(WatchPreference)->Unit){
     Heading("Your watch.")
     val watch=snapshot?.selected
     Panel(Modifier.fillMaxWidth()){
@@ -303,6 +327,19 @@ private val groups=linkedMapOf(
         if(System.currentTimeMillis() - weather.at > 6 * 3_600_000L) Text("Cached forecast may be stale",color=Secondary,style=MaterialTheme.typography.labelSmall)
         Text("Local weather cache · provider identity not supplied",color=Secondary,style=MaterialTheme.typography.labelSmall)
     } }
+    val settings=snapshot?.settings.orEmpty()
+    if(watch!=null && settings.isNotEmpty()) Panel(Modifier.fillMaxWidth()) {
+        Text("Quick settings",style=MaterialTheme.typography.titleMedium)
+        Text("Values are from the existing local settings cache. Only reported capabilities are shown. Changes require a ready watch. Check the result on the watch.",color=Secondary,style=MaterialTheme.typography.bodySmall)
+        settings.forEachIndexed { index,item ->
+            if(index>0) HorizontalDivider(color=Line)
+            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(enabled=item.editable&&!busy){onSetting(item)},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f)) { Text(item.setting.title); if(!item.editable) Text("Use full settings or reconnect",color=Muted,style=MaterialTheme.typography.labelSmall) }
+                Text(item.displayValue,color=Secondary,style=MaterialTheme.typography.bodyMedium)
+                Icon(Icons.Outlined.KeyboardArrowRight,null,tint=Muted)
+            }
+        }
+    }
     if(legacy!=null) Panel(Modifier.fillMaxWidth()){
         Text("More watch controls",style=MaterialTheme.typography.titleMedium)
         Text("Use the existing controls for features not yet redesigned, including pairing and authorization.",color=Secondary,style=MaterialTheme.typography.bodySmall)
@@ -312,6 +349,9 @@ private val groups=linkedMapOf(
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{expanded=!expanded},verticalAlignment=Alignment.CenterVertically){Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Icon(if(expanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,if(expanded)"Collapse $title" else "Expand $title",tint=Secondary)}
         if(expanded){
             HorizontalDivider(color=Line);Text(description,color=Secondary,style=MaterialTheme.typography.bodySmall)
+            if(watch!=null) watch.actions.filter{it.group==title}.forEach{ action ->
+                TextButton(onClick={openWatchAction(watch.id,action)}){Text(action.title)}
+            }
             if(title in listOf("Watch", "Health monitoring", "Everyday features", "Notifications", "Integrations") && watch!=null)
                 TextButton(onClick={openSettings(watch.id)}){Text("Open watch settings")}
             if(title=="Notifications") TextButton(onClick=openChannel){Text("Connection notification settings")}

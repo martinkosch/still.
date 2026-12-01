@@ -4,6 +4,8 @@ package org.still.companion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
@@ -14,7 +16,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather
 import java.time.Instant
 
-/** A thin read-only view over the existing Gadgetbridge database and device service. */
+/** A thin facade over the existing Gadgetbridge database and device service. */
 class GadgetbridgeRepository : StillRepository {
     private fun devices() = GBApplication.app().deviceManager.devices.toList()
     private fun watch(device: GBDevice): Watch {
@@ -27,28 +29,49 @@ class GadgetbridgeRepository : StillRepository {
         return Watch(device.address, device.aliasOrName, state,
             device.getBatteryLevel(0).takeIf { it in 0..100 },
             canSync = device.isInitialized && !device.isBusy && device.deviceCoordinator.supportsDataFetching(device),
-            canReconnect = !device.isConnected && !device.isConnecting && !device.isBusy)
+            canReconnect = !device.isConnected && !device.isConnecting && !device.isBusy,
+            actions = watchActions(device))
+    }
+
+    private fun watchActions(device: GBDevice): Set<WatchAction> = buildSet {
+        val c = device.deviceCoordinator
+        if (device.isInitialized && c.supportsAppsManagement(device) && c.getAppsManagementActivity(device) != null) add(WatchAction.APPS)
+        if (device.isInitialized && (c.supportsAppsManagement(device) || c.supportsFlashing(device))) add(WatchAction.INSTALL)
+        if (c.getAlarmSlotCount(device) > 0) add(WatchAction.ALARMS)
+        if (c.getReminderSlotCount(device) > 0) add(WatchAction.REMINDERS)
+    }
+
+    private fun localWeather(): LocalWeather? = Weather.getWeatherSpec()?.takeIf { it.timestamp > 0 }?.let {
+        LocalWeather(it.location, it.currentCondition,
+            it.currentTemp.takeIf { k -> k in 180..350 }?.let { k -> k - 273.15 }, it.timestamp * 1000L)
+    }
+
+    override suspend fun changeSetting(deviceId: String, setting: WatchSetting, expected: String?, value: String): String = withContext(Dispatchers.Main.immediate) {
+        val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext "Watch no longer available."
+        ZeppSettingsBridge.request(device, setting, expected, value)
     }
 
     override suspend fun load(request: Request): Snapshot {
         // DeviceManager's list is maintained on the main thread. Copy it before DB work.
-        val (device, watches) = withContext(Dispatchers.Main.immediate) {
+        val (device, watches, settings) = withContext(Dispatchers.Main.immediate) {
             val all = devices()
             val selected = all.firstOrNull { it.address == request.deviceId }
                 ?: all.firstOrNull { it.isInitialized } ?: all.firstOrNull()
-            selected to all.map(::watch)
+            Triple(selected, all.map(::watch), selected?.let(ZeppSettingsBridge::read).orEmpty())
         }
         val range = dayRange(request.day, request.zone)
         val selected = watches.firstOrNull { it.id == device?.address }
         if (device == null) return Snapshot(watches, null, Daily(request.day, range),
             backendNote = "Pair your watch in Device. Existing Gadgetbridge setup and authentication are available there.")
+        if (request.deviceOnly) return Snapshot(watches, selected, Daily(request.day, range), weather = localWeather(), settings = settings)
         return withContext(Dispatchers.IO) {
             GBApplication.acquireDbReadOnly().use { db ->
                 val dao = db.daoSession
                 val c = device.deviceCoordinator
-                val span = periodRange(request.day, request.period, request.zone)
+                val span = if (request.activityHistory) periodRange(request.day, request.period, request.zone) else range
                 val readings = mutableMapOf<Metric, Reading>()
                 var heart = emptyList<Point>()
+                val activityHistory = mutableListOf<Trend>()
                 val activitySupported = c.supportsActivityTracking(device)
                 try {
                     if (activitySupported) {
@@ -71,6 +94,38 @@ class GadgetbridgeRepository : StillRepository {
                     readings[Metric.HEART] = Reading(Availability.ERROR)
                     readings[Metric.STEPS] = Reading(Availability.ERROR)
                 }
+                if (request.activityHistory) {
+                    // Read up to seven local days at a time; avoid materializing a year of activity samples.
+                    val metrics = listOf(Metric.HEART, Metric.STEPS)
+                    val supported = mapOf(Metric.HEART to (activitySupported && c.supportsHeartRateMeasurement(device)), Metric.STEPS to (activitySupported && c.supportsStepCounter(device)))
+                    val histories = metrics.associateWith { mutableListOf<Point>() }
+                    var historyError = false
+                    try {
+                        if (supported.values.any { it }) {
+                            val provider = c.getSampleProvider(device, dao) ?: error("No activity provider")
+                            var date = request.day.minusDays(request.period.days - 1)
+                            while (!date.isAfter(request.day)) {
+                                coroutineContext.ensureActive()
+                                val end = minOf(date.plusDays(7), request.day.plusDays(1))
+                                val chunk = Range(dayRange(date, request.zone).from, dayRange(end, request.zone).from)
+                                val records = provider.getAllActivitySamples((chunk.from / 1000).toInt(), ((chunk.until - 1) / 1000).toInt()).map { sample ->
+                                    ActivityRecord(sample.timestamp * 1000L,
+                                        sample.heartRate.takeIf { sample.kind != ActivityKind.NOT_WORN && it in 1..254 },
+                                        sample.steps.takeIf { sample.kind != ActivityKind.NOT_WORN && it >= 0 })
+                                }
+                                activityTrends(records, chunk, request.zone).forEach { (metric, points) -> histories.getValue(metric).addAll(points) }
+                                date = end
+                            }
+                        }
+                    } catch (e: CancellationException) { throw e }
+                      catch (_: Exception) { historyError = true }
+                    metrics.forEach { metric ->
+                        val points = if (historyError || supported[metric] != true) emptyList() else histories.getValue(metric).toList()
+                        val status = when { supported[metric] != true -> Availability.UNSUPPORTED; historyError -> Availability.ERROR; points.isEmpty() -> Availability.MISSING; else -> Availability.AVAILABLE }
+                        activityHistory += Trend(metric, span, points, status,
+                            if (metric == Metric.HEART) "Mean of valid recorded heart-rate samples per local day" else "Sum of recorded step intervals per local day")
+                    }
+                }
                 // Provider capabilities are upstream declarations, not hardware-test results.
                 val sources = listOf(
                     metricSeries(Metric.RESTING, c.supportsHeartRateRestingMeasurement(device), span,
@@ -86,6 +141,7 @@ class GadgetbridgeRepository : StillRepository {
                     readings[s.metric] = reading(s, range)
                     dailyTrend(s, span, request)
                 }.toMutableList()
+                trends.addAll(activityHistory)
                 // Temperature providers may expose absolute values; do not imply a deviation from a baseline.
                 readings[Metric.TEMPERATURE] = Reading(if (c.supportsTemperatureMeasurement(device)) Availability.UNVERIFIED else Availability.UNSUPPORTED)
                 var sleep: SleepSummary? = null
@@ -111,11 +167,7 @@ class GadgetbridgeRepository : StillRepository {
                     readings[Metric.SLEEP] = Reading(Availability.ERROR)
                     trends += Trend(Metric.SLEEP, span, availability = Availability.ERROR)
                 }
-                val weather = Weather.getWeatherSpec()?.takeIf { it.timestamp > 0 }?.let {
-                    LocalWeather(it.location, it.currentCondition,
-                        it.currentTemp.takeIf { k -> k in 180..350 }?.let { k -> k - 273.15 }, it.timestamp * 1000L)
-                }
-                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep), trends, weather = weather)
+                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep), trends, weather = localWeather(), settings = settings)
             }
         }
     }

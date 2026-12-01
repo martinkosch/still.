@@ -29,5 +29,29 @@ fun main() {
     check(runCatching { Reading(Availability.AVAILABLE) }.isFailure)
     check(runCatching { Reading(Availability.AVAILABLE, Double.NaN) }.isFailure)
     check(runCatching { Reading(Availability.MISSING, 1.0) }.isFailure)
-    println("PASS: DST, missing/zero readings, invalid BPM, duplicate/conflicting timestamps, chart gaps/decimation and reading invariants")
+    // A spring-forward day and the following day: daily boundaries, duplicates and measured zero.
+    val next = dayRange(LocalDate.of(2026, 3, 30), zone)
+    val span = Range(spring.from, next.until)
+    val history = activityTrends(listOf(
+        ActivityRecord(spring.from, 60, 2), ActivityRecord(spring.from, 60, 2),
+        ActivityRecord(spring.from + 60_000, 80, 3), ActivityRecord(spring.from + 120_000, 255, null),
+        ActivityRecord(spring.from + 180_000, 70, 5), ActivityRecord(spring.from + 180_000, 71, 6),
+        ActivityRecord(next.from, null, 0), ActivityRecord(next.until, 100, 50)), span, zone)
+    check(history.getValue(Metric.HEART) == listOf(Point(spring.from, 70.0)))
+    check(history.getValue(Metric.STEPS) == listOf(Point(spring.from, 5.0), Point(next.from, 0.0)))
+    check(activityTrends(emptyList(), span, zone).values.all { it.isEmpty() })
+    val hrOptions = settingOptions(WatchSetting.HEART_INTERVAL, listOf("300", "60", "60", "-2", "garbage"))
+    check(hrOptions.map { it.value } == listOf("60", "300"))
+    check(settingOptions(WatchSetting.HEART_INTERVAL).isEmpty())
+    check(settingOptions(WatchSetting.AOD, listOf("off", "automatic", "scheduled")).map { it.value } == listOf("off", "automatic"))
+    val pref = WatchPreference(WatchSetting.HEART_INTERVAL, "300", hrOptions, true)
+    check(pref.displayValue == "5 minutes")
+    check(settingDecision(pref, "300", "60") == SettingDecision.SEND)
+    check(settingDecision(pref, "60", "60") == SettingDecision.STALE)
+    check(settingDecision(pref, "300", "300") == SettingDecision.NO_CHANGE)
+    check(settingDecision(pref, "300", "900") == SettingDecision.UNAVAILABLE)
+    check(settingDecision(pref.copy(editable=false), "300", "60") == SettingDecision.UNAVAILABLE)
+    check(settingDecision(null, "300", "60") == SettingDecision.UNAVAILABLE)
+    check(settingOptions(WatchSetting.OXYGEN).map { it.value } == listOf("false", "true"))
+    println("PASS: DST, missing/zero readings, invalid BPM, duplicate/conflicting timestamps, chart gaps/decimation, daily activity history and capability/stale-request checks")
 }

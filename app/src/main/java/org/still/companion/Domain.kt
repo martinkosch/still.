@@ -19,7 +19,7 @@ data class Point(val at: Long, val value: Double)
 data class Reading(val availability: Availability, val value: Double? = null, val at: Long? = null, val source: String? = null) {
     init { require((availability == Availability.AVAILABLE) == (value != null)); require(value == null || value.isFinite()) }
 }
-data class Watch(val id: String, val name: String, val connection: Connection, val battery: Int?, val canSync: Boolean = false, val canReconnect: Boolean = false)
+data class Watch(val id: String, val name: String, val connection: Connection, val battery: Int?, val canSync: Boolean = false, val canReconnect: Boolean = false, val actions: Set<WatchAction> = emptySet())
 data class Range(val from: Long, val until: Long) { init { require(from < until) }; operator fun contains(at: Long) = at >= from && at < until }
 data class ActivityRecord(val at: Long, val bpm: Int?, val steps: Int?)
 enum class SleepStage(val label: String) { AWAKE("Awake"), REM("REM"), LIGHT("Light"), DEEP("Deep") }
@@ -28,13 +28,14 @@ data class SleepSummary(val from: Long, val until: Long, val segments: List<Slee
 data class Daily(val day: LocalDate, val range: Range, val readings: Map<Metric, Reading> = emptyMap(), val heart: List<Point> = emptyList(), val sleep: SleepSummary? = null)
 data class Trend(val metric: Metric, val range: Range, val readings: List<Point> = emptyList(), val availability: Availability = Availability.UNVERIFIED, val source: String? = null)
 data class LocalWeather(val location: String?, val condition: String?, val celsius: Double?, val at: Long)
-data class Snapshot(val watches: List<Watch> = emptyList(), val selected: Watch? = null, val daily: Daily, val trends: List<Trend> = emptyList(), val backendNote: String? = null, val weather: LocalWeather? = null)
-data class Request(val deviceId: String?, val day: LocalDate, val period: Period, val zone: ZoneId = ZoneId.systemDefault())
+data class Snapshot(val watches: List<Watch> = emptyList(), val selected: Watch? = null, val daily: Daily, val trends: List<Trend> = emptyList(), val backendNote: String? = null, val weather: LocalWeather? = null, val settings: List<WatchPreference> = emptyList())
+data class Request(val deviceId: String?, val day: LocalDate, val period: Period, val zone: ZoneId = ZoneId.systemDefault(), val activityHistory: Boolean = false, val deviceOnly: Boolean = false)
 interface StillRepository {
     suspend fun load(request: Request): Snapshot
     /** The result is a request acknowledgement, not a confirmed watch sync. */
     suspend fun sync(deviceId: String): String
     suspend fun reconnect(deviceId: String): String
+    suspend fun changeSetting(deviceId: String, setting: WatchSetting, expected: String?, value: String): String
 }
 fun dayRange(day: LocalDate, zone: ZoneId): Range = Range(day.atStartOfDay(zone).toInstant().toEpochMilli(), day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
 fun periodRange(day: LocalDate, period: Period, zone: ZoneId) = Range(dayRange(day.minusDays(period.days - 1),zone).from,dayRange(day,zone).until)
@@ -70,4 +71,17 @@ fun formatValue(metric: Metric, value: Double): String = when(metric) {
     Metric.TEMPERATURE -> String.format(java.util.Locale.getDefault(), "%+.1f",value)
     Metric.RESPIRATION -> String.format(java.util.Locale.getDefault(), "%.1f",value)
     else -> java.text.NumberFormat.getIntegerInstance().format(value.roundToInt())
+}
+
+/** Chunked provider reads can use this same local-calendar aggregation, including 23/25-hour days. */
+fun activityTrends(records: List<ActivityRecord>, span: Range, zone: ZoneId): Map<Metric,List<Point>> {
+    val grouped = records.filter { it.at in span }.groupBy { Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate() }
+    val heart = mutableListOf<Point>(); val steps = mutableListOf<Point>()
+    for ((date, dayRecords) in grouped.toSortedMap()) {
+        val range = dayRange(date, zone)
+        val (readings, samples) = readingsForActivity(dayRecords, range)
+        if (samples.isNotEmpty()) heart.add(Point(range.from, samples.map { it.value }.average()))
+        readings[Metric.STEPS]?.value?.let { steps.add(Point(range.from, it)) }
+    }
+    return mapOf(Metric.HEART to heart, Metric.STEPS to steps)
 }

@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.os.Bundle
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -16,6 +17,9 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.activities.ControlCenterv2
+import nodomain.freeyourgadget.gadgetbridge.activities.ConfigureAlarms
+import nodomain.freeyourgadget.gadgetbridge.activities.ConfigureReminders
+import nodomain.freeyourgadget.gadgetbridge.activities.OpenFwAppInstallerActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.DataManagementActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.SettingsActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsActivity
@@ -47,8 +51,26 @@ class StillActivity : ComponentActivity() {
                             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                             .putExtra(Settings.EXTRA_CHANNEL_ID, GB.NOTIFICATION_CHANNEL_ID_CONNECTION_STATUS))
                     } else startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-                })
+                }, openWatchAction = ::openWatchAction)
         }
+    }
+    private fun openWatchAction(id: String, action: WatchAction) {
+        val device = GBApplication.app().deviceManager.getDeviceByAddress(id)
+        val target = device?.let { d ->
+            val c = d.deviceCoordinator
+            when(action) {
+                WatchAction.APPS -> if(d.isInitialized && c.supportsAppsManagement(d)) c.getAppsManagementActivity(d) else null
+                WatchAction.INSTALL -> if(d.isInitialized && (c.supportsAppsManagement(d)||c.supportsFlashing(d))) OpenFwAppInstallerActivity::class.java else null
+                WatchAction.ALARMS -> if(c.getAlarmSlotCount(d)>0) ConfigureAlarms::class.java else null
+                WatchAction.REMINDERS -> if(c.getReminderSlotCount(d)>0) ConfigureReminders::class.java else null
+            }
+        }
+        if(target==null || device==null) {
+            Toast.makeText(this,"This action is not currently available.",Toast.LENGTH_SHORT).show()
+            changes.value++
+            return
+        }
+        startActivity(Intent(this,target).putExtra(GBDevice.EXTRA_DEVICE,device))
     }
     override fun onStart() {
         super.onStart()
