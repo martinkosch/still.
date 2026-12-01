@@ -39,6 +39,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.OpenFwAppInstallerActivit
 import nodomain.freeyourgadget.gadgetbridge.activities.DataManagementActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.DeviceDeleteActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.SettingsActivity
+import nodomain.freeyourgadget.gadgetbridge.activities.AboutUserPreferencesActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryActivityV2
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager
@@ -76,6 +77,7 @@ class StillActivity : ComponentActivity() {
                 openSettings = ::openWatchSettings, openPhoneSettings = ::openPhoneSettings,
                 openData = { startActivity(Intent(this, DataManagementActivity::class.java)) },
                 openAppSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
+                editWatchProfile = { startActivity(Intent(this, AboutUserPreferencesActivity::class.java)) },
                 openChannel = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)

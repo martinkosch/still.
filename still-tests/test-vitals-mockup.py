@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import os
 root=Path(__file__).resolve().parents[1]
-mockup=(root/'still-docs/mockup-dev5.3.html').read_text()
+mockup=(root/'still-docs/mockup-dev5.4.html').read_text()
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=1)
@@ -20,7 +20,7 @@ with sync_playwright() as pw:
     assert page.evaluate("nightValues(0).sleep.v===asleepMinutes(sleepData(0))")
     assert page.evaluate("Object.keys(nightValues(-4)).length===0")
     assert page.evaluate("Object.values(nightValues(0)).every(x=>Number.isFinite(x.v))")
-    vitals.screenshot(path='/mnt/data/still-dev5.3-vitals-preview.png')
+    vitals.screenshot(path='/mnt/data/still-dev5.4-vitals-preview.png')
     vitals.locator('summary').tap();more.locator('summary').tap()
     assert 'VO₂ max estimate' in more.inner_text()
     more.get_by_role('button',name='VO₂ max estimate',exact=False).tap()
@@ -34,7 +34,7 @@ with sync_playwright() as pw:
     assert not fitness.locator('.fold-body').is_visible() and not sleep.locator('.fold-body').is_visible()
     fitness.locator('summary').tap();assert fitness.locator('.plot').count()==3
     assert 'VO₂ max estimate' in fitness.inner_text()
-    fitness.screenshot(path='/mnt/data/still-dev5.3-fitness-preview.png')
+    fitness.screenshot(path='/mnt/data/still-dev5.4-fitness-preview.png')
     page.evaluate('showWorkoutHistory()');dlg.get_by_role('button',name='Outdoor running',exact=False).first.tap()
     summary=dlg.locator('details.measurement-group');assert not summary.locator('.fold-body').is_visible()
     summary.locator('summary').tap();assert 'Aerobic training effect' in summary.inner_text()

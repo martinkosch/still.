@@ -282,6 +282,31 @@ fun main(args: Array<String>) {
     check(Metric.SLEEP !in nightlyValues(gapNight,emptyMap()))
     val prior=(1..28).associate { n -> nightDay.minusDays(n.toLong()) to mapOf(Metric.HEART to NightValue(40.0+n,3)) }
     val summary=buildVitals(nightDay,prior+(nightDay to overnight)+(nightDay.plusDays(1) to mapOf(Metric.HEART to NightValue(200.0,4))),testNight)
+    val nowDate=LocalDate.of(2026,11,30)
+    check(confirmedProfile(null,null,null,null,nowDate)==ReferenceProfile())
+    check(confirmedProfile("2000-01-01","0",null,null,nowDate)==ReferenceProfile())
+    val reviewed=confirmedProfile("1986-12-01","1","1986-12-01","1",nowDate)
+    check(reviewed.ageAt(nowDate)==39 && reviewed.ageAt(nowDate.plusDays(1))==40)
+    check(friendReference(reviewed,nowDate)==FriendReference(30,ReferenceSex.MALE,31.3,38.6,46.5))
+    check(friendReference(reviewed,nowDate.plusDays(1))==FriendReference(40,ReferenceSex.MALE,28.4,34.8,41.8))
+    check(confirmedProfile("1986-12-01","0","1986-12-01","1",nowDate).sex==null)
+    check(confirmedProfile("1986-12-02","1","1986-12-01","1",nowDate).birth==null)
+    check(parseProfileBirth("2026-12-01",nowDate)==null && parseProfileBirth("2000-02-30",nowDate)==null)
+    check(parseReferenceSex("2")==null && parseReferenceSex(null)==null)
+    check(friendReference(ReferenceProfile(LocalDate.of(2007,1,1),ReferenceSex.MALE),nowDate)==null)
+    check(friendReference(ReferenceProfile(LocalDate.of(1936,1,1),ReferenceSex.FEMALE),nowDate)==null)
+    check(friendReference(ReferenceProfile(LocalDate.of(1937,1,1),ReferenceSex.FEMALE),nowDate)==FriendReference(80,ReferenceSex.FEMALE,12.8,15.1,17.2))
+    for (sex in ReferenceSex.entries) for (age in 20..89) {
+        val ref=friendReference(ReferenceProfile(nowDate.minusYears(age.toLong()),sex),nowDate)!!
+        check(ref.ageFrom==age/10*10 && ref.p25<ref.median && ref.median<ref.p75)
+    }
+    check(sleepGuidance(null)==null && sleepGuidance(17)==null && sleepGuidance(18)?.hours=="7 or more hours")
+    check(sleepGuidance(60)?.hours=="7 or more hours" && sleepGuidance(61)?.hours=="7–9 hours" && sleepGuidance(64)?.hours=="7–9 hours" && sleepGuidance(65)?.hours=="7–8 hours")
+    check(summary.history.size==29 && nightDay.plusDays(1) !in summary.history)
+    val historical=vitalHistory(summary,Metric.HEART,zone)
+    check(historical.size==29 && historical.last().at==dayRange(nightDay,zone).from && historical.last().value==overnight.getValue(Metric.HEART).value)
+    check(vitalHistory(summary,Metric.PAI,zone).isEmpty())
+    println("PASS: explicitly reviewed profile, exact birthdays and FRIEND decades, absent/changed demographics, adult sleep age groups, matching overnight chart points")
     val personal=summary.values.single{it.metric==Metric.HEART}.typical!!
     check(personal.nights==28 && personal.median==54.5 && personal.low==43.7 && personal.high==65.3)
     check(personal.relation(56.0)=="Typical" && personal.relation(30.0)=="Below usual")

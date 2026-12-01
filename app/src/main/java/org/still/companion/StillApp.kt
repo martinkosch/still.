@@ -85,7 +85,7 @@ private data class LoadState(val request: Request? = null, val snapshot: Snapsho
 @Composable
 fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: StateFlow<Int>, dataChanges: StateFlow<Int>, weatherUpdates: StateFlow<Long>,
              openPair: () -> Unit, refreshDeviceList: () -> Unit, openSettings: (String, DeviceShortcut?) -> Unit, openPhoneSettings: (PhoneSettingsAction) -> Unit, openData: () -> Unit,
-             openAppSettings: () -> Unit, openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit,
+             openAppSettings: () -> Unit, editWatchProfile: () -> Unit, openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit,
              openFullWorkout: (String, Long) -> Unit,
              preferences: StillUiPreferences,
              openPermissions: () -> Unit, openNotificationAccess: () -> Unit, forgetWatch: (Watch, Boolean) -> Unit) {
@@ -94,6 +94,8 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         var acceptsWeather by remember { mutableStateOf(preferences.acceptsWeather()) }
         var fahrenheit by remember { mutableStateOf(preferences.fahrenheit()) }
         var dashboardOpen by remember { mutableStateOf(false) }
+        var profileOpen by rememberSaveable { mutableStateOf(false) }
+        var profileRevision by remember { mutableIntStateOf(0) }
         var exportWatch by remember { mutableStateOf<Watch?>(null) }
         var forgetTarget by remember { mutableStateOf<Watch?>(null) }
         var backupWarning by remember { mutableStateOf(false) }
@@ -125,6 +127,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         var actionRunning by remember { mutableStateOf(false) }
         var pendingSetting by remember { mutableStateOf<Pair<String,WatchPreference>?>(null) }
         val (today, zone) = calendarClock
+        val profile = remember(today,revision,profileRevision) { preferences.referenceProfile(today) }
         val day = dayText?.let(LocalDate::parse)?.coerceAtMost(today) ?: today
         val period = Period.valueOf(periodText)
         val historyDay = historyText?.let(LocalDate::parse)?.coerceAtMost(today) ?: today
@@ -319,7 +322,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                                 Tab.DEVICE -> Device(deviceSnapshot,selectedId,deviceSection,{deviceSectionName=it?.name},loading,statusReady,inventory.error,connectionPending?.action,zone,
                                     {choose(WatchSelection(it)); detail=null; pendingSetting=null; deviceSectionName=null},{refreshDeviceList(); revision++},
                                     {connectionCommand(ConnectionRequest.SYNC,repository::sync)},{connectionCommand(ConnectionRequest.RECONNECT,repository::reconnect)},openLegacy,actionRunning||pendingConnection!=null,openPair,openSettings,openPhoneSettings,
-                                    {backupWarning=true},openAppSettings,openChannel,openWatchAction,{dashboardOpen=true},openPermissions,openNotificationAccess,
+                                    {backupWarning=true},openAppSettings,{profileOpen=true},openChannel,openWatchAction,{dashboardOpen=true},openPermissions,openNotificationAccess,
                                     {exportWatch=it},{connectionCommand(ConnectionRequest.DISCONNECT,repository::disconnect)},{forgetTarget=it},acceptsWeather,{acceptsWeather=it;preferences.saveAcceptsWeather(it)},
                                     fahrenheit,{fahrenheit=it;preferences.saveFahrenheit(it)},{command(repository::sendCachedWeather)}) { item -> watch?.id?.let { pendingSetting=it to item } }
                             }
@@ -328,6 +331,11 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                     }
                     Spacer(Modifier.height(8.dp))
                 }
+            }
+        }
+        if (profileOpen) {
+            key(revision,profileRevision) {
+                ProfileReviewDialog(preferences,today,profile,editWatchProfile, { profileOpen=false }) { profileRevision++ }
             }
         }
         if (dashboardOpen) DashboardDialog(layout, { layout = it; preferences.saveDashboard(it) }, { dashboardOpen = false }, daily.sleepOnlyRespiration)
@@ -370,7 +378,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         if (workoutsOpen && watch != null && !setup && tab == Tab.HISTORY.name) {
             WorkoutBrowser(repository, watch.id, periodRange(historyDay,period,zone), periodLabel(historyDay,period), zone, openFullWorkout) { workoutsOpen=false }
         }
-        detail?.takeIf { watch != null && !setup && snapshot != null }?.let { metric -> MetricDetail(metric,daily,snapshot?.trends.orEmpty(),zone,tab==Tab.HISTORY.name,periodRange(historyDay,period,zone),today,loading,cursors,sleepCursors){detail=null} }
+        detail?.takeIf { watch != null && !setup && snapshot != null }?.let { metric -> MetricDetail(metric,daily,snapshot?.trends.orEmpty(),zone,tab==Tab.HISTORY.name,periodRange(historyDay,period,zone),today,loading,cursors,sleepCursors,profile,{detail=null;profileOpen=true}){detail=null} }
         message?.let { msg -> AlertDialog(onDismissRequest={message=null},title={Text("Device request")},text={Text(msg)},confirmButton={TextButton(onClick={message=null}){Text("OK")}}) }
     }
 }
@@ -479,11 +487,16 @@ private fun extraMetricTitle(metric:Metric):String = if(metric==Metric.VO2) "VO�
         else if(data.values.isEmpty()) Text(if(data.status==Availability.ERROR)"Could not read overnight data" else "Not enough recorded sleep for this date",color=Secondary)
         else {
             data.session?.let { Text("${sleepTime(it.from,zone)} – ${sleepTime(it.until,zone)}",color=Secondary,style=MaterialTheme.typography.bodySmall) }
+            var expandedMetric by rememberSaveable { mutableStateOf<String?>(null) }
+            val vitalCursors = remember(deviceId,day,zone) { mutableStateMapOf<Metric,Long>() }
             data.values.forEachIndexed { index,vital ->
                 if(index>0)HorizontalDivider(color=Line)
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                val expanded = expandedMetric==vital.metric.name
+                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.Button) { expandedMetric=if(expanded)null else vital.metric.name }
+                    .semantics { stateDescription=if(expanded)"Trend expanded" else "Trend collapsed" },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Text(vitalTitle(vital.metric),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
                     Text(metricValueWithUnit(vital.metric,vital.current.value),style=MaterialTheme.typography.titleMedium)
+                    Icon(Icons.Outlined.KeyboardArrowRight,if(expanded)"Hide trend" else "Show trend",tint=Sage)
                 }
                 val typical=vital.typical
                 if(typical==null) Text("Building reference · ${vital.priorNights} of $VITALS_MIN_NIGHTS required nights",color=Secondary,style=MaterialTheme.typography.bodySmall)
@@ -494,8 +507,15 @@ private fun extraMetricTitle(metric:Metric):String = if(metric==Metric.VO2) "VO�
                     Text("${typical.nights} prior nights",color=Muted,style=MaterialTheme.typography.labelSmall)
                 }
                 if(vital.current.samples>0) Text("Median of ${vital.current.samples} recorded sleep samples",color=Muted,style=MaterialTheme.typography.labelSmall)
+                if(expanded) {
+                    val historyRange=Range(dayRange(day.minusDays(VITALS_BASELINE_DAYS),zone).from,dayRange(day,zone).until)
+                    val points=remember(data,vital.metric,zone) { vitalHistory(data,vital.metric,zone) }
+                    Text("Recorded nights · previous 28 days and selected day",color=Secondary,style=MaterialTheme.typography.labelSmall)
+                    InteractiveTimeline(vital.metric,points,historyRange,zone,vitalCursors,calendar=true,referenceBand=typical)
+                    if(typical!=null) Text("Shading: usual range for ${day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}; not a separate range for each earlier date.",color=Muted,style=MaterialTheme.typography.labelSmall)
+                }
             }
-            Text("Previous 28 days; at least 14 recorded nights per metric. Usual range = 10th–90th percentile. Main sleep must contain at least 3 hours asleep. Personal comparisons, not medical limits.",color=Secondary,style=MaterialTheme.typography.bodySmall)
+            ReferenceMethod("Previous 28 days; at least 14 recorded nights per metric. Usual range = 10th–90th percentile. Main sleep must contain at least 3 hours asleep. The range describes past readings, not medical limits; about 20% can fall outside by construction. Sparse sensor readings may not represent a full night.")
         }
     } }
 }
@@ -521,7 +541,7 @@ private fun selectedTime(at:Long,zone:ZoneId):String {
 private fun sleepTime(at:Long,zone:ZoneId) = Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM HH:mm")) + if(zone.rules.getValidOffsets(Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()).size>1) " ${Instant.ofEpochMilli(at).atZone(zone).offset}" else ""
 private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(metric){Metric.VO2->"VO₂ max estimate";Metric.HEART->"Average heart rate";Metric.STRESS->"Stress · latest daily";else->metricTitle(metric,sleepOnlyRespiration)}
 @Composable private fun InteractiveTimeline(metric:Metric,points:List<Point>,range:Range,zone:ZoneId,cursors:MutableMap<Metric,Long>,
-    calendar:Boolean=false,loading:Boolean=false,availability:Availability?=null,large:Boolean=false,expanded:Boolean=false,historyToday:LocalDate?=null){
+    calendar:Boolean=false,loading:Boolean=false,availability:Availability?=null,large:Boolean=false,expanded:Boolean=false,historyToday:LocalDate?=null, referenceBand:TypicalRange?=null){
     val axis=remember(range,calendar,zone){TimelineAxis(range,if(calendar)zone else null)}
     val samples=remember(points,range){timelinePoints(points,range)}
     val target=cursors[metric]?.takeIf { it in range }
@@ -547,7 +567,7 @@ private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(
     if(samples.isEmpty() && !calendar){Box(Modifier.fillMaxWidth().height(80.dp).background(Forest,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Text(if(loading) "Reading local data…" else availability?.takeIf { it!=Availability.AVAILABLE }?.label ?: "No recorded values",color=Secondary)};return}
     val bars=calendar && metric in listOf(Metric.STEPS,Metric.SLEEP,Metric.INTENSITY)
     val segments=remember(samples,axis,bars){if(calendar)calendarSegments(samples,axis) else chartSegments(samples,range,5*60_000L)}
-    val low=samples.minOfOrNull{it.value} ?: 0.0;val high=samples.maxOfOrNull{it.value} ?: 1.0
+    val low=minOf(samples.minOfOrNull{it.value} ?: 0.0,referenceBand?.low ?: Double.POSITIVE_INFINITY);val high=maxOf(samples.maxOfOrNull{it.value} ?: 1.0,referenceBand?.high ?: Double.NEGATIVE_INFINITY)
     val pad=((high-low)*.12).coerceAtLeast(1.0);val ymin=if(bars||metric in listOf(Metric.STRESS,Metric.SLEEP_SCORE))0.0 else low-pad;val ymax=if(metric in listOf(Metric.STRESS,Metric.SLEEP_SCORE))100.0 else if(bars)high.coerceAtLeast(1.0)*1.08 else high+pad
     fun move(delta:Int):Boolean {
         if(calendar){val index=at?.let(axis::index) ?: (axis.days-1);val next=(index+delta).coerceIn(0,axis.days-1);if(next==index)return false;setTarget(dayRange(axis.dayAt(next),zone).from);return true}
@@ -563,6 +583,12 @@ private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(
         val w=size.width;val h=size.height
         fun pos(p:Point)=Offset((axis.fraction(p.at)*w).toFloat().coerceIn(0f,w),((ymax-p.value)/(ymax-ymin)*h).toFloat().coerceIn(0f,h))
         for(i in 0..3){val y=h*i/3f;drawLine(Line,Offset(0f,y),Offset(w,y),1.dp.toPx())}
+        referenceBand?.let { band ->
+            val top=((ymax-band.high)/(ymax-ymin)*h).toFloat().coerceIn(0f,h)
+            val bottom=((ymax-band.low)/(ymax-ymin)*h).toFloat().coerceIn(0f,h)
+            if(bottom>top) drawRect(Sage.copy(alpha=.16f),Offset(0f,top),Size(w,bottom-top))
+            else drawLine(Sage.copy(alpha=.45f),Offset(0f,top),Offset(w,top),1.dp.toPx())
+        }
         if(bars){val width=(w/axis.days*.66f).coerceAtLeast(.5f);samples.forEach{p->val q=pos(p);val barHeight=(h-q.y).coerceAtLeast(1.dp.toPx());drawRect(if(p==point)TextGreen else ChartGreen,Offset(q.x-width/2,h-barHeight),Size(width,barHeight))}}
         else segments.forEach{segment->
             if(segment.size>1){val path=Path();val p=pos(segment.first());path.moveTo(p.x,p.y);segment.drop(1).forEach{val q=pos(it);path.lineTo(q.x,q.y)};drawPath(path,ChartGreen,style=Stroke(1.7.dp.toPx()))}
@@ -734,7 +760,7 @@ private fun periodLabel(day:LocalDate,period:Period):String {
     loading: Boolean, statusReady: Boolean, statusError: Boolean, pending: ConnectionRequest?, zone: ZoneId,
     select: (String) -> Unit, refresh: () -> Unit, sync: () -> Unit, reconnect: () -> Unit,
     legacy: (() -> Unit)?, busy: Boolean, openPair: () -> Unit, openSettings: (String, DeviceShortcut?) -> Unit,
-    openPhoneSettings: (PhoneSettingsAction) -> Unit, openData: () -> Unit, openAppSettings: () -> Unit,
+    openPhoneSettings: (PhoneSettingsAction) -> Unit, openData: () -> Unit, openAppSettings: () -> Unit, openProfile: () -> Unit,
     openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit, customize: () -> Unit,
     openPermissions: () -> Unit, openNotificationAccess: () -> Unit, export: (Watch) -> Unit,
     disconnect: () -> Unit, forget: (Watch) -> Unit, acceptsWeather: Boolean, setAcceptsWeather: (Boolean) -> Unit,
@@ -829,6 +855,7 @@ private fun periodLabel(day:LocalDate,period:Period):String {
                 add(DeviceRow("Backup & restore", "Local backup files") { openData() })
             }
             DeviceSection.APP -> {
+                add(DeviceRow("Profile", "Optional fitness and sleep references") { openProfile() })
                 add(DeviceRow("Customize dashboard") { customize() })
                 add(DeviceRow("Permissions", "Android app settings") { openPermissions() })
                 add(DeviceRow("All app settings") { openAppSettings() })
@@ -871,7 +898,7 @@ private data class DeviceRow(val title: String, val subtitle: String? = null, va
         Icon(Icons.Outlined.KeyboardArrowRight,null,tint=color)
     }
 }
-@Composable private fun MetricDetail(metric:Metric,daily:Daily,trends:List<Trend>,zone:ZoneId,history:Boolean,historyRange:Range,today:LocalDate,loading:Boolean,cursors:MutableMap<Metric,Long>,sleepCursors:MutableMap<Long,Long>,dismiss:()->Unit){
+@Composable private fun MetricDetail(metric:Metric,daily:Daily,trends:List<Trend>,zone:ZoneId,history:Boolean,historyRange:Range,today:LocalDate,loading:Boolean,cursors:MutableMap<Metric,Long>,sleepCursors:MutableMap<Long,Long>,profile:ReferenceProfile,openProfile:()->Unit,dismiss:()->Unit){
     val reading=daily.readings[metric]; val trend=trends.find{it.metric==metric}
     AlertDialog(onDismissRequest=dismiss,title={Text(if(history)historyTitle(metric,daily.sleepOnlyRespiration) else metricTitle(metric,daily.sleepOnlyRespiration))},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
         if(history){
@@ -884,6 +911,14 @@ private data class DeviceRow(val title: String, val subtitle: String? = null, va
             reading?.source?.let{Text("Source: $it",color=Secondary)}
             if(metric==Metric.SLEEP){Text("Main sleep",style=MaterialTheme.typography.titleMedium);SleepDayContent(daily,zone,sleepCursors,showAdditionalTimelines=true)}
         }
+        val referenceRange=if(history)historyRange else daily.range
+        val referencePoints=if(history)trend?.readings.orEmpty() else daily.series[metric].orEmpty()
+        val clean=timelinePoints(referencePoints,referenceRange)
+        val selected=cursors[metric]?.takeIf{it in referenceRange}?.let { selectTimelinePoint(clean,TimelineAxis(referenceRange,if(history)zone else null),it,30*60_000L) }
+        val observed=if(selected==null)clean.lastOrNull() else selected.point
+        val referenceDate=(selected?.at ?: observed?.at ?: if(!history)reading?.at else null)?.let{Instant.ofEpochMilli(it).atZone(zone).toLocalDate()} ?: if(history)null else daily.day
+        val hasValue=if(selected!=null||history||clean.isNotEmpty())observed!=null else reading?.availability==Availability.AVAILABLE
+        EvidenceContext(metric,profile,referenceDate?.takeIf{it<=today},hasValue,openProfile)
     }},confirmButton={TextButton(onClick=dismiss){Text("Close")}})
 }
 

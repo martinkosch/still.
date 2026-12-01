@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 import os
 import tempfile
 root=Path(__file__).resolve().parents[1]
-mockup=(root/'still-docs/mockup-dev5.3.html').read_text()
+mockup=(root/'still-docs/mockup-dev5.4.html').read_text()
 preview_dir=Path(os.environ.get('STILL_PREVIEW_DIR', tempfile.gettempdir()))
 preview_dir.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:

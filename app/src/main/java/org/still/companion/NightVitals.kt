@@ -14,7 +14,7 @@ data class TypicalRange(val low: Double, val median: Double, val high: Double, v
 }
 data class NightValue(val value: Double, val samples: Int)
 data class Vital(val metric: Metric, val current: NightValue, val typical: TypicalRange?, val priorNights: Int)
-data class VitalsSummary(val day: LocalDate, val session: SleepSummary?, val values: List<Vital> = emptyList(), val status: Availability = Availability.MISSING)
+data class VitalsSummary(val day: LocalDate, val session: SleepSummary?, val values: List<Vital> = emptyList(), val status: Availability = Availability.MISSING, val history: Map<LocalDate,Map<Metric,NightValue>> = emptyMap())
 val vitalMetrics = listOf(Metric.SLEEP, Metric.HEART, Metric.HRV, Metric.OXYGEN, Metric.RESPIRATION, Metric.WRIST_TEMPERATURE)
 fun vitalTitle(metric: Metric) = when(metric) {
     Metric.SLEEP -> "Main sleep duration"
@@ -73,7 +73,7 @@ fun buildVitals(day: LocalDate, nights: Map<LocalDate,Map<Metric,NightValue>>, s
         val past = previous.values.mapNotNull { it[metric]?.value }
         Vital(metric,reading,typicalRange(past),past.size)
     }
-    return VitalsSummary(day,session,values,if(values.isEmpty()) Availability.MISSING else Availability.AVAILABLE)
+    return VitalsSummary(day,session,values,if(values.isEmpty()) Availability.MISSING else Availability.AVAILABLE,previous + (day to current))
 }
 // Absolute skin temperature, not body temperature or weather. Reject sentinel/implausible values.
 fun validWristTemperature(value: Double): Double? = value.takeIf { it.isFinite() && it in 10.0..45.0 }
@@ -96,3 +96,9 @@ fun recordedAwakenings(session: SleepSummary): Int? {
     return clean.segments.indices.count { i -> i>0 && i<clean.segments.lastIndex && clean.segments[i].stage==SleepStage.AWAKE &&
         clean.segments[i-1].stage!=SleepStage.AWAKE && clean.segments[i+1].stage!=SleepStage.AWAKE }
 }
+
+/** Historical points have the same overnight semantics as the selected value and reference. */
+fun vitalHistory(summary: VitalsSummary, metric: Metric, zone: java.time.ZoneId): List<Point> =
+    summary.history.entries.sortedBy { it.key }.mapNotNull { (date,values) ->
+        values[metric]?.value?.takeIf(Double::isFinite)?.let { Point(dayRange(date,zone).from,it) }
+    }
