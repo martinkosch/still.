@@ -236,11 +236,16 @@ fun main(args: Array<String>) {
         Metric.SLEEP to Reading(Availability.AVAILABLE, total.totalMinutes!!, total.lastEnd, SLEEP_SOURCE),
         Metric.RESPIRATION to Reading(Availability.UNVERIFIED),
         Metric.STRESS to Reading(Availability.AVAILABLE, 42.0, spring.from + 60_000, "Watch stress samples (latest per day)"),
-        Metric.TEMPERATURE to Reading(Availability.AVAILABLE, -0.5, spring.from + 60_000, "=synthetic_formula")),
+        Metric.TEMPERATURE to Reading(Availability.AVAILABLE, -0.5, spring.from + 60_000, "=synthetic_formula"),
+        Metric.WRIST_TEMPERATURE to Reading(Availability.AVAILABLE, 32.5, spring.from + 60_000, "Watch wrist skin temperature"),
+        Metric.SLEEP_SCORE to Reading(Availability.AVAILABLE, 85.0, spring.from + 60_000, "Watch sleep score estimate"),
+        Metric.PAI to Reading(Availability.AVAILABLE, 0.0, spring.from + 60_000, "Watch PAI total"),
+        Metric.INTENSITY to Reading(Availability.AVAILABLE, 30.0, spring.from + 60_000, "Watch PAI intensity minutes"),
+        Metric.VO2 to Reading(Availability.AVAILABLE, 42.5, spring.from + 60_000, "Watch workout VO2 max estimate")),
         heart = listOf(Point(spring.from + 60_000, 199.0)))
     val second = Daily(selection.last, next, mapOf(Metric.HEART to Reading(Availability.MISSING)))
     val export = HealthExport("AMAZFITACTIVE2ROUND", selection, created, listOf(first, second))
-    check(export.rowCount == 18 && export.recordedCount == 5 && export.errorCount == 1)
+    check(export.rowCount == 28 && export.recordedCount == 10 && export.errorCount == 1)
     check(runCatching { HealthExport("Alias with private name", selection, created, listOf(first, second)) }.isFailure)
     check(runCatching { HealthExport("MODEL", selection, created, listOf(second, first)) }.isFailure)
     check(runCatching { HealthExport("MODEL", selection, created, listOf(first, second.copy(range=spring))) }.isFailure)
@@ -256,6 +261,37 @@ fun main(args: Array<String>) {
         File(args[0], "fixture.csv").writeText(csv, Charsets.UTF_8)
         File(args[0], "fixture.json").writeText(json, Charsets.UTF_8)
     }
+    // Vitals reference excludes the current and future dates, and uses one value per prior night.
+    val nightDay=LocalDate.of(2026,11,30)
+    val nightEnd=dayRange(nightDay,zone).from+7*3_600_000L
+    val nightStart=nightEnd-8*3_600_000L
+    val testNight=SleepSummary(nightStart,nightEnd,listOf(
+        SleepSegment(nightStart,nightStart+3*3_600_000L,SleepStage.LIGHT),
+        SleepSegment(nightStart+3*3_600_000L,nightStart+4*3_600_000L,SleepStage.AWAKE),
+        SleepSegment(nightStart+4*3_600_000L,nightEnd,SleepStage.UNCLASSIFIED)))
+    val pulse=listOf(Point(nightStart,54.0),Point(nightStart+30*60_000L,58.0),Point(nightStart+60*60_000L,56.0),
+        Point(nightStart+3*3_600_000L,220.0),Point(nightEnd,230.0),Point(nightStart+60*60_000L,56.0))
+    val overnight=nightlyValues(testNight,mapOf(Metric.HEART to pulse,Metric.HRV to listOf(Point(nightStart,42.0)),
+        Metric.OXYGEN to listOf(Point(nightStart,0.0),Point(nightEnd-1,98.0)),Metric.WRIST_TEMPERATURE to listOf(Point(nightStart,31.0))))
+    check(overnight[Metric.HEART]==NightValue(56.0,3) && overnight[Metric.SLEEP]?.value==420.0)
+    check(overnight[Metric.OXYGEN]==NightValue(98.0,1) && overnight[Metric.WRIST_TEMPERATURE]==null)
+    check(overnight[Metric.HRV]==NightValue(42.0,1))
+    check(recordedSleepEfficiency(testNight)==87.5 && recordedAwakenings(testNight)==1)
+    val gapNight=testNight.copy(segments=testNight.segments.drop(1))
+    check(recordedSleepEfficiency(gapNight)==null && recordedAwakenings(gapNight)==null)
+    check(Metric.SLEEP !in nightlyValues(gapNight,emptyMap()))
+    val prior=(1..28).associate { n -> nightDay.minusDays(n.toLong()) to mapOf(Metric.HEART to NightValue(40.0+n,3)) }
+    val summary=buildVitals(nightDay,prior+(nightDay to overnight)+(nightDay.plusDays(1) to mapOf(Metric.HEART to NightValue(200.0,4))),testNight)
+    val personal=summary.values.single{it.metric==Metric.HEART}.typical!!
+    check(personal.nights==28 && personal.median==54.5 && personal.low==43.7 && personal.high==65.3)
+    check(personal.relation(56.0)=="Typical" && personal.relation(30.0)=="Below usual")
+    check(typicalRange(List(13){50.0})==null && typicalRange(List(14){50.0})?.relation(50.0)=="Typical")
+    check(summary.values.single{it.metric==Metric.HRV}.typical==null)
+    check(validWristTemperature(0.0)==null && validWristTemperature(32.4)==32.4 && validSleepScore(0)==null)
+    check(validPai(0.0)==0.0 && validPai(Double.NaN)==null && intensityMinutes(20,5)==25.0 && intensityMinutes(-1,5)==null)
+    check(!WorkoutExtra.VO2.valid(0.0) && WorkoutExtra.VO2.valid(45.0) && !WorkoutExtra.AEROBIC.valid(6.0) && !WorkoutExtra.AEROBIC.valid(0.0))
+    check(WorkoutExtra.PACE.display(300.0)=="5:00 /km")
+    println("PASS: main-sleep reference, asleep-only samples, minimum nights, percentiles, exclusions, sparse sensor samples, efficiency, interruptions and workout field validation")
     println("PASS: strict device selection, dashboard migration, visibility, reorder, reset, range bounds, schema invariants, safe CSV/JSON escaping, status/zero and export scope")
     println("PASS: DST, missing/zero readings, invalid BPM, duplicate/conflicting timestamps, chart gaps/decimation, daily activity history and capability/stale-request checks")
 }

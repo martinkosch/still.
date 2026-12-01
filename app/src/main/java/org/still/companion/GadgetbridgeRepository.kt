@@ -19,6 +19,9 @@ import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import nodomain.freeyourgadget.gadgetbridge.util.GB
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import nodomain.freeyourgadget.gadgetbridge.model.TemperatureSample
 import java.util.Date
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummaryDao
@@ -164,13 +167,18 @@ class GadgetbridgeRepository : StillRepository {
             val record = workoutRecord(summary) ?: return@withContext null
             // Use existing persisted summary metadata, no reparsing/mutation of the stored row.
             val data = runCatching { ActivitySummaryData.fromJson(summary.summaryData) }.getOrNull()
-            fun number(key: String, unit: String): Double? {
-                val stored = data ?: return null
-                return runCatching {
-                    val entry = stored.get(key) as? ActivitySummarySimpleEntry ?: return@runCatching null
-                    stored.getNumber(key, Double.NaN).toDouble().takeIf { entry.unit == unit && it.isFinite() && it >= 0 }
-                }.getOrNull()
-            }
+            fun number(key: String, unit: String): Double? = summaryNumber(data,key,unit)
+            val extra = listOf(
+                Triple(WorkoutExtra.VO2, ActivitySummaryEntries.MAXIMUM_OXYGEN_UPTAKE, ActivitySummaryEntries.UNIT_ML_KG_MIN),
+                Triple(WorkoutExtra.LOAD, ActivitySummaryEntries.WORKOUT_LOAD, ActivitySummaryEntries.UNIT_NONE),
+                Triple(WorkoutExtra.AEROBIC, ActivitySummaryEntries.TRAINING_EFFECT_AEROBIC, ActivitySummaryEntries.UNIT_NONE),
+                Triple(WorkoutExtra.ANAEROBIC, ActivitySummaryEntries.TRAINING_EFFECT_ANAEROBIC, ActivitySummaryEntries.UNIT_NONE),
+                Triple(WorkoutExtra.PACE, ActivitySummaryEntries.PACE_AVG_SECONDS_KM, ActivitySummaryEntries.UNIT_SECONDS_PER_KM),
+                Triple(WorkoutExtra.CADENCE, ActivitySummaryEntries.CADENCE_AVG, ActivitySummaryEntries.UNIT_SPM),
+                Triple(WorkoutExtra.STRIDE, ActivitySummaryEntries.STRIDE_AVG, ActivitySummaryEntries.UNIT_CM),
+                Triple(WorkoutExtra.GAIN, ActivitySummaryEntries.ELEVATION_GAIN, ActivitySummaryEntries.UNIT_METERS),
+                Triple(WorkoutExtra.CALORIES, ActivitySummaryEntries.CALORIES_BURNT, ActivitySummaryEntries.UNIT_KCAL)
+            ).mapNotNull { (field,key,unit) -> number(key,unit)?.takeIf(field::valid)?.let { field to it } }.toMap()
             val distance = number(ActivitySummaryEntries.DISTANCE_METERS, ActivitySummaryEntries.UNIT_METERS)
             val active = number(ActivitySummaryEntries.ACTIVE_SECONDS, ActivitySummaryEntries.UNIT_SECONDS)
                 ?.takeIf { it <= record.elapsedMs / 1000.0 + 1.0 }
@@ -194,7 +202,7 @@ class GadgetbridgeRepository : StillRepository {
                 }
             } catch (e: CancellationException) { throw e }
               catch (_: Exception) { status = Availability.ERROR; emptyList() }
-            WorkoutDetail(record, frames, status, distance, active, avg)
+            WorkoutDetail(record, frames, status, distance, active, avg, extra)
         }
     }
 
@@ -303,7 +311,19 @@ class GadgetbridgeRepository : StillRepository {
                     metricSeries(Metric.STRESS, c.supportsStressMeasurement(device), span,
                         "Watch stress samples (latest per day)", { c.getStressSampleProvider(device, dao) }) { stressValue(it.stress) },
                     metricSeries(Metric.RESPIRATION, c.supportsRespiratoryRate(device) || c.supportsSleepRespiratoryRate(device), span,
-                        if (sleepOnlyRespiration) "Watch sleeping respiratory-rate samples" else "Watch respiratory-rate samples", { c.getRespiratoryRateSampleProvider(device, dao) }) { it.respiratoryRate.toDouble().takeIf { v -> v.isFinite() && v > 0 } }
+                        if (sleepOnlyRespiration) "Watch sleeping respiratory-rate samples" else "Watch respiratory-rate samples", { c.getRespiratoryRateSampleProvider(device, dao) }) { it.respiratoryRate.toDouble().takeIf { v -> v.isFinite() && v > 0 } },
+                    metricSeries(Metric.WRIST_TEMPERATURE, c.supportsTemperatureMeasurement(device), span,
+                        "Watch wrist skin temperature in °C (latest per day)", { c.getTemperatureSampleProvider(device, dao) }, historyZone = request.zone.takeIf { request.activityHistory }) {
+                        if (it.temperatureType == TemperatureSample.TYPE_SKIN && it.temperatureLocation == TemperatureSample.LOCATION_WRIST)
+                            validWristTemperature(it.temperature.toDouble()) else null
+                    },
+                    metricSeries(Metric.SLEEP_SCORE, c.supportsSleepScore(device), span,
+                        "Watch sleep score estimate (latest per day)", { c.getSleepScoreProvider(device, dao) }) { validSleepScore(it.sleepScore) },
+                    metricSeries(Metric.PAI, c.supportsPai(device), span,
+                        "Watch PAI total (latest per day; not summed)", { c.getPaiSampleProvider(device, dao) }) { validPai(it.paiTotal.toDouble()) },
+                    metricSeries(Metric.INTENSITY, c.supportsPai(device) && c.supportsPaiTime(device), span,
+                        "Watch PAI moderate and high intensity minutes (latest per day; not summed)", { c.getPaiSampleProvider(device, dao) }) { intensityMinutes(it.timeModerate,it.timeHigh) },
+                    vo2Series(device, dao, span)
                 )
                 val trends = sources.map { s ->
                     readings[s.metric] = reading(s, range)
@@ -345,16 +365,103 @@ class GadgetbridgeRepository : StillRepository {
         }
     }
 
+    private fun summaryNumber(data: ActivitySummaryData?, key: String, unit: String): Double? {
+        val stored = data ?: return null
+        return runCatching {
+            val entry = stored.get(key) as? ActivitySummarySimpleEntry ?: return@runCatching null
+            stored.getNumber(key, Double.NaN).toDouble().takeIf { entry.unit == unit && it.isFinite() && it >= 0 }
+        }.getOrNull()
+    }
+
+    private fun vo2Series(device: GBDevice, dao: nodomain.freeyourgadget.gadgetbridge.entities.DaoSession, span: Range): Series {
+        val source = "Watch workout VO₂ max estimate; latest recorded workout ending per local day"
+        if (!device.deviceCoordinator.supportsRecordedActivities(device)) return Series(Metric.VO2, emptyList(), Availability.UNSUPPORTED, source)
+        return try {
+            val id = DBHelper.findDevice(device,dao)?.id ?: return Series(Metric.VO2, emptyList(), Availability.MISSING, source)
+            val rows = dao.baseActivitySummaryDao.queryBuilder().where(BaseActivitySummaryDao.Properties.DeviceId.eq(id),
+                BaseActivitySummaryDao.Properties.EndTime.ge(Date(span.from)), BaseActivitySummaryDao.Properties.EndTime.lt(Date(span.until)))
+                .orderAsc(BaseActivitySummaryDao.Properties.EndTime).list()
+            val points = timelinePoints(rows.mapNotNull { row ->
+                val at = row.endTime?.time ?: return@mapNotNull null
+                val data = runCatching { ActivitySummaryData.fromJson(row.summaryData) }.getOrNull()
+                summaryNumber(data,ActivitySummaryEntries.MAXIMUM_OXYGEN_UPTAKE,ActivitySummaryEntries.UNIT_ML_KG_MIN)
+                    ?.takeIf(WorkoutExtra.VO2::valid)?.let { Point(at,it) }
+            },span)
+            Series(Metric.VO2,points,if(points.isEmpty()) Availability.MISSING else Availability.AVAILABLE,source)
+        } catch (_: Exception) { Series(Metric.VO2,emptyList(),Availability.ERROR,source) }
+    }
+
+    /** Query only when the Vitals section is open. No baseline reads during export or normal dashboard refresh. */
+    override suspend fun loadVitals(deviceId: String, day: LocalDate, zone: ZoneId): VitalsSummary {
+        val device = withContext(Dispatchers.Main.immediate) { devices().firstOrNull { it.address == deviceId } }
+            ?: return VitalsSummary(day,null,status=Availability.ERROR)
+        return withContext(Dispatchers.IO) {
+            try {
+                val now=System.currentTimeMillis()
+                val first=day.minusDays(VITALS_BASELINE_DAYS)
+                val from=dayRange(first,zone).from
+                val until=minOf(dayRange(day,zone).until,now+1)
+                if(until<=from || !device.deviceCoordinator.supportsSleepMeasurement(device))
+                    return@withContext VitalsSummary(day,null,status=Availability.UNSUPPORTED)
+                GBApplication.acquireDbReadOnly().use { db ->
+                    val dao=db.daoSession; val c=device.deviceCoordinator
+                    val lookFrom=(from/1000-86_401).coerceAtLeast(Int.MIN_VALUE.toLong()+86_401).toInt()
+                    val lookTo=((until-1)/1000+86_400).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                    val sessions=sleepDays(c.getSleepSessionProvider(device,dao).getSleepSessionsEndingIn(lookFrom,lookTo)
+                        .map(::sleepSummary).filter { it.until<=now },zone)
+                        .filterKeys { it>=first && it<=day }
+                    val mains=sessions.mapNotNull { (date,sleep) -> sleep.main?.takeIf { it.asleepMillis>=3*3_600_000L }?.let { date to it } }.toMap()
+                    val current=mains[day] ?: return@use VitalsSummary(day,null,status=sessions[day]?.status ?: Availability.MISSING)
+                    val values=mutableMapOf<LocalDate,Map<Metric,NightValue>>()
+                    val activity=if(c.supportsActivityTracking(device) && c.supportsHeartRateMeasurement(device)) c.getSampleProvider(device,dao) else null
+                    // At most 29 short, per-session reads; avoids reading a whole month of minute-level activity into memory.
+                    for((date,session) in mains) {
+                        coroutineContext.ensureActive()
+                        val range=Range(session.from,session.until)
+                        val heart=activity?.getAllActivitySamples((range.from/1000).toInt(),((range.until-1)/1000).toInt()).orEmpty()
+                            .mapNotNull { sample -> sample.heartRate.takeIf { sample.kind!=ActivityKind.NOT_WORN && it in 1..254 }?.let { Point(sample.timestamp*1000L,it.toDouble()) } }
+                        val series=listOf(
+                            metricSeries(Metric.HRV,c.supportsHrvMeasurement(device),range,"Watch HRV",{c.getHrvValueSampleProvider(device,dao)}) { it.value.toDouble().takeIf { v->v>0 } },
+                            metricSeries(Metric.OXYGEN,c.supportsSpo2(device),range,"Watch SpO₂",{c.getSpo2SampleProvider(device,dao)}) { it.spo2.toDouble().takeIf { v->v in 1.0..100.0 } },
+                            metricSeries(Metric.RESPIRATION,c.supportsRespiratoryRate(device)||c.supportsSleepRespiratoryRate(device),range,"Watch respiration",{c.getRespiratoryRateSampleProvider(device,dao)}) { it.respiratoryRate.toDouble().takeIf { v->v.isFinite() && v>0 } },
+                            metricSeries(Metric.WRIST_TEMPERATURE,c.supportsTemperatureMeasurement(device),range,"Watch wrist temperature",{c.getTemperatureSampleProvider(device,dao)}) {
+                                if(it.temperatureType==TemperatureSample.TYPE_SKIN && it.temperatureLocation==TemperatureSample.LOCATION_WRIST) validWristTemperature(it.temperature.toDouble()) else null
+                            }
+                        ).associate { it.metric to it.values } + (Metric.HEART to heart)
+                        values[date]=nightlyValues(session,series)
+                    }
+                    buildVitals(day,values,current)
+                }
+            } catch(e: CancellationException) { throw e }
+              catch(_: Exception) { VitalsSummary(day,null,status=Availability.ERROR) }
+        }
+    }
+
     private data class Series(val metric: Metric, val values: List<Point>, val status: Availability, val source: String)
 
-    private fun <T : TimeSample> metricSeries(metric: Metric, supported: Boolean, range: Range,
-        source: String, provider: () -> TimeSampleProvider<out T>?, value: (T) -> Double?): Series {
+    private suspend fun <T : TimeSample> metricSeries(metric: Metric, supported: Boolean, range: Range,
+        source: String, provider: () -> TimeSampleProvider<out T>?, historyZone: ZoneId? = null, value: (T) -> Double?): Series {
         if (!supported) return Series(metric, emptyList(), Availability.UNSUPPORTED, source)
         return try {
             val p = provider() ?: return Series(metric, emptyList(), Availability.UNVERIFIED, source)
-            val points = timelinePoints(p.getAllSamples(range.from, range.until - 1).mapNotNull { sample ->
-                value(sample)?.takeIf { it.isFinite() && sample.timestamp in range }?.let { Point(sample.timestamp, it) }
-            }, range)
+            fun read(part: Range) = timelinePoints(p.getAllSamples(part.from, part.until - 1).mapNotNull { sample ->
+                value(sample)?.takeIf { it.isFinite() && sample.timestamp in part }?.let { Point(sample.timestamp, it) }
+            }, part)
+            // Minute-level temperature can be dense. Calendar trends need just the latest valid
+            // value per day; bound query size and do not retain a year's worth of intraday samples.
+            val points = if(historyZone == null) read(range) else {
+                val result = mutableListOf<Point>()
+                var start = range.from
+                while(start < range.until) {
+                    coroutineContext.ensureActive()
+                    val day = Instant.ofEpochMilli(start).atZone(historyZone).toLocalDate()
+                    val end = minOf(range.until, dayRange(day.plusDays(7),historyZone).from)
+                    val part = read(Range(start,end))
+                    result.addAll(part.groupBy { Instant.ofEpochMilli(it.at).atZone(historyZone).toLocalDate() }.values.map { it.last() })
+                    start=end
+                }
+                result
+            }
             Series(metric, points, if (points.isEmpty()) Availability.MISSING else Availability.AVAILABLE, source)
         } catch (e: CancellationException) { throw e }
           catch (_: Exception) { Series(metric, emptyList(), Availability.ERROR, source) }

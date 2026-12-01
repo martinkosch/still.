@@ -7,7 +7,9 @@ import kotlin.math.roundToInt
 enum class Metric(val title: String, val unit: String) {
     HEART("Heart rate", "bpm"), RESTING("Resting heart rate", "bpm"), HRV("HRV", "ms"),
     STEPS("Steps", "steps"), SLEEP("Total sleep", "min"), OXYGEN("Blood oxygen", "%"),
-    RESPIRATION("Respiration", "/min"), TEMPERATURE("Skin temperature deviation", "°C"), STRESS("Stress", "/100")
+    RESPIRATION("Respiration", "/min"), TEMPERATURE("Skin temperature deviation", "°C"), STRESS("Stress", "/100"),
+    WRIST_TEMPERATURE("Wrist temperature", "°C"), SLEEP_SCORE("Sleep score", "/100"),
+    PAI("PAI", ""), INTENSITY("Moderate + high intensity", "min"), VO2("VO₂ max estimate", "ml/kg/min")
 }
 fun metricTitle(metric: Metric, sleepOnlyRespiration: Boolean = false): String =
     if (metric == Metric.RESPIRATION && sleepOnlyRespiration) "Sleeping respiratory rate" else metric.title
@@ -46,6 +48,7 @@ fun weatherTemperature(celsius: Double, fahrenheit: Boolean) = if (fahrenheit) c
 data class Snapshot(val watches: List<Watch> = emptyList(), val selected: Watch? = null, val daily: Daily, val trends: List<Trend> = emptyList(), val backendNote: String? = null, val weather: LocalWeather? = null, val settings: List<WatchPreference> = emptyList(), val shortcuts: Set<DeviceShortcut> = emptySet())
 data class Request(val deviceId: String?, val day: LocalDate, val period: Period, val zone: ZoneId = ZoneId.systemDefault(), val activityHistory: Boolean = false, val deviceOnly: Boolean = false, val allowDefaultSelection: Boolean = true)
 interface StillRepository {
+    suspend fun loadVitals(deviceId: String, day: LocalDate, zone: ZoneId): VitalsSummary
     suspend fun loadWatches(selectedId: String?): List<Watch>
     suspend fun load(request: Request): Snapshot
     suspend fun loadWorkoutPage(deviceId: String, range: Range, page: Int): WorkoutPage
@@ -107,7 +110,7 @@ fun chartSegments(points: List<Point>, range: Range, maxGapMs: Long, maxBuckets:
 fun formatValue(metric: Metric, value: Double): String = when(metric) {
     Metric.SLEEP -> { val m = value.roundToInt(); "${m/60}h ${m%60}m" }
     Metric.TEMPERATURE -> String.format(java.util.Locale.getDefault(), "%+.1f",value)
-    Metric.RESPIRATION -> String.format(java.util.Locale.getDefault(), "%.1f",value)
+    Metric.RESPIRATION, Metric.WRIST_TEMPERATURE, Metric.VO2 -> String.format(java.util.Locale.getDefault(), "%.1f",value)
     Metric.HRV -> java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(value)
     else -> java.text.NumberFormat.getIntegerInstance().format(value.roundToInt())
 }

@@ -146,7 +146,7 @@ private fun ExportConfigDialog(watch: Watch, zone: ZoneId, endDay: LocalDate, cl
     AlertDialog(onDismissRequest = close, title = { Text("Export daily summaries") }, text = {
         Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(watch.name, style = MaterialTheme.typography.titleSmall)
-            Text("One watch. Up to 31 consecutive local dates. All nine daily metric statuses, independent of dashboard visibility. No raw samples, sleep stages or workout routes. Use the existing full backup for restoring data.", style = MaterialTheme.typography.bodySmall)
+            Text("One watch. Up to 31 consecutive local dates. All daily metric statuses, independent of dashboard visibility. No raw samples, sleep stages or workout routes. Use the existing full backup for restoring data.", style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(1L, 7L, 30L).forEach { days ->
                     FilterChip(selected = selection != null && selection.days == days && selection.last == end,

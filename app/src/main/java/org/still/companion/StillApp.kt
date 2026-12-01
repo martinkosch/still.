@@ -312,7 +312,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                                 Heading(if(tab == Tab.TODAY.name) "Your day." else "Your trends.")
                                 if (!dataError) Notice("Reading local data…")
                             } else when (Tab.valueOf(tab)) {
-                                Tab.TODAY -> Today(daily,zone,loading,layout,cursors,sleepCursors,{dashboardOpen=true}){detail=it}
+                                Tab.TODAY -> Today(daily,zone,loading,layout,cursors,sleepCursors,repository,watch?.id,healthRevision,{dashboardOpen=true}){detail=it}
                                 Tab.HISTORY -> History(snapshot?.trends.orEmpty(),historyDay,today,period,{ next ->
                                     historyText=historyDate(historyDay,next,today)?.toString(); periodText=next.name
                                 },{ delta -> historyText=historyDate(shiftPeriod(historyDay,period,delta),period,today)?.toString() },{historyText=null},zone,loading,daily.sleepOnlyRespiration,cursors,{workoutsOpen=true}){detail=it}
@@ -414,11 +414,11 @@ private fun readingCaption(metric:Metric,r:Reading?,zone:ZoneId,loading:Boolean)
 @Composable private fun ReadingText(metric:Metric,r:Reading?,loading:Boolean,zone:ZoneId,large:Boolean=false){
     Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(5.dp)){
         Text(r?.value?.let{formatValue(metric,it)} ?: "—",style=if(large)largeValueStyle else valueStyle,color=TextGreen)
-        if(metric!=Metric.SLEEP && metric!=Metric.STEPS) Text(metric.unit,Modifier.padding(bottom=5.dp),color=Secondary,style=MaterialTheme.typography.labelMedium)
+        if(metric!=Metric.SLEEP && metric!=Metric.STEPS && metric.unit.isNotBlank()) Text(metric.unit,Modifier.padding(bottom=5.dp),color=Secondary,style=MaterialTheme.typography.labelMedium)
     }
     Text(readingCaption(metric,r,zone,loading),color=Secondary,style=MaterialTheme.typography.labelSmall)
 }
-@Composable private fun Today(d:Daily,zone:ZoneId,loading:Boolean,layout:DashboardLayout,cursors:MutableMap<Metric,Long>,sleepCursors:MutableMap<Long,Long>,customize:()->Unit,onMetric:(Metric)->Unit){
+@Composable private fun Today(d:Daily,zone:ZoneId,loading:Boolean,layout:DashboardLayout,cursors:MutableMap<Metric,Long>,sleepCursors:MutableMap<Long,Long>,repository:StillRepository,deviceId:String?,healthRevision:Int,customize:()->Unit,onMetric:(Metric)->Unit){
     Heading(if(d.day==LocalDate.now(zone))"Your day." else "Your day.")
     Panel(Modifier.fillMaxWidth()){
         Text("Heart rate",color=Secondary,style=MaterialTheme.typography.titleSmall)
@@ -442,8 +442,64 @@ private fun readingCaption(metric:Metric,r:Reading?,zone:ZoneId,loading:Boolean)
         SleepDayContent(d,zone,sleepCursors,showAdditionalTimelines=false)
         TextButton(onClick={onMetric(Metric.SLEEP)}){Text("Details")}
     }
+    if(deviceId!=null && d.readings[Metric.SLEEP]?.availability!=Availability.UNSUPPORTED)
+        VitalsPanel(repository,deviceId,d.day,zone,healthRevision)
+    val extra = listOf(Metric.WRIST_TEMPERATURE,Metric.PAI,Metric.INTENSITY,Metric.VO2).filter { d.readings[it]?.availability==Availability.AVAILABLE }
+    if(extra.isNotEmpty()) ExpandableMeasurements("More measurements", "Recorded health and activity data") {
+        extra.forEach { metric ->
+            val reading=d.readings.getValue(metric)
+            DataActionRow(extraMetricTitle(metric),readingCaption(metric,reading,zone,loading),value=metricValueWithUnit(metric,reading.value!!)){onMetric(metric)}
+        }
+    }
     TextButton(onClick=customize,modifier=Modifier.fillMaxWidth()){Text("Customize dashboard")}
 }
+private fun metricValueWithUnit(metric:Metric,value:Double):String = formatValue(metric,value) +
+    if(metric==Metric.SLEEP || metric.unit.isBlank()) "" else " ${metric.unit}"
+private fun extraMetricTitle(metric:Metric):String = if(metric==Metric.VO2) "VO₂ max estimate" else metric.title
+
+@Composable private fun ExpandableMeasurements(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Panel(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.Button){open=!open}.semantics{stateDescription=if(open)"Expanded" else "Collapsed"},verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(subtitle,color=Secondary,style=MaterialTheme.typography.bodySmall)}
+            Text(if(open)"Hide" else "Show",color=Sage,style=MaterialTheme.typography.labelLarge)
+        }
+        if(open) { HorizontalDivider(color=Line);content() }
+    }
+}
+@Composable private fun VitalsPanel(repository:StillRepository,deviceId:String,day:LocalDate,zone:ZoneId,revision:Int) {
+    key(deviceId,day,zone) { ExpandableMeasurements("Vitals","Compare your main sleep with your usual values") {
+        val result by produceState<VitalsSummary?>(null,repository,deviceId,day,zone,revision) {
+            value=null
+            value=try { repository.loadVitals(deviceId,day,zone) } catch(e:CancellationException) { throw e } catch(_:Exception) { VitalsSummary(day,null,status=Availability.ERROR) }
+        }
+        // Never show a prior date's summary while a new query is starting.
+        val data=result?.takeIf{it.day==day}
+        if(data==null) Text("Reading recorded nights…",color=Secondary)
+        else if(data.values.isEmpty()) Text(if(data.status==Availability.ERROR)"Could not read overnight data" else "Not enough recorded sleep for this date",color=Secondary)
+        else {
+            data.session?.let { Text("${sleepTime(it.from,zone)} – ${sleepTime(it.until,zone)}",color=Secondary,style=MaterialTheme.typography.bodySmall) }
+            data.values.forEachIndexed { index,vital ->
+                if(index>0)HorizontalDivider(color=Line)
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text(vitalTitle(vital.metric),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
+                    Text(metricValueWithUnit(vital.metric,vital.current.value),style=MaterialTheme.typography.titleMedium)
+                }
+                val typical=vital.typical
+                if(typical==null) Text("Building reference · ${vital.priorNights} of $VITALS_MIN_NIGHTS required nights",color=Secondary,style=MaterialTheme.typography.bodySmall)
+                else {
+                    val lo=formatValue(vital.metric,typical.low);val hi=metricValueWithUnit(vital.metric,typical.high)
+                    Text("${typical.relation(vital.current.value)} · Usual $lo–$hi",color=Secondary,style=MaterialTheme.typography.bodySmall)
+                    if(vital.metric==Metric.WRIST_TEMPERATURE) Text("%+.1f °C vs usual median".format(vital.current.value-typical.median),color=Secondary,style=MaterialTheme.typography.bodySmall)
+                    Text("${typical.nights} prior nights",color=Muted,style=MaterialTheme.typography.labelSmall)
+                }
+                if(vital.current.samples>0) Text("Median of ${vital.current.samples} recorded sleep samples",color=Muted,style=MaterialTheme.typography.labelSmall)
+            }
+            Text("Previous 28 days; at least 14 recorded nights per metric. Usual range = 10th–90th percentile. Main sleep must contain at least 3 hours asleep. Personal comparisons, not medical limits.",color=Secondary,style=MaterialTheme.typography.bodySmall)
+        }
+    } }
+}
+
 /** Shared touch input for time-series and sleep stage timelines. Horizontal scrubbing
  * wins horizontal drags; vertical drags still scroll the surrounding dashboard. */
 @Composable private fun Modifier.scrub(axis:TimelineAxis, onTarget:(Long)->Unit):Modifier {
@@ -463,7 +519,7 @@ private fun selectedTime(at:Long,zone:ZoneId):String {
         dateTime.format(DateTimeFormatter.ofPattern("HH:mm xxx")) else time(at,zone)
 }
 private fun sleepTime(at:Long,zone:ZoneId) = Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM HH:mm")) + if(zone.rules.getValidOffsets(Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()).size>1) " ${Instant.ofEpochMilli(at).atZone(zone).offset}" else ""
-private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(metric){Metric.HEART->"Average heart rate";Metric.STRESS->"Stress · latest daily";else->metricTitle(metric,sleepOnlyRespiration)}
+private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(metric){Metric.VO2->"VO₂ max estimate";Metric.HEART->"Average heart rate";Metric.STRESS->"Stress · latest daily";else->metricTitle(metric,sleepOnlyRespiration)}
 @Composable private fun InteractiveTimeline(metric:Metric,points:List<Point>,range:Range,zone:ZoneId,cursors:MutableMap<Metric,Long>,
     calendar:Boolean=false,loading:Boolean=false,availability:Availability?=null,large:Boolean=false,expanded:Boolean=false,historyToday:LocalDate?=null){
     val axis=remember(range,calendar,zone){TimelineAxis(range,if(calendar)zone else null)}
@@ -484,15 +540,15 @@ private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(
     val caption=if(at!=null && point==null && !future) "$dateCaption · ${availability?.takeIf{it!=Availability.AVAILABLE}?.label ?: "No recorded value"}" else dateCaption
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
         Text(point?.value?.let{formatValue(metric,it)} ?: "—",style=if(large)largeValueStyle else valueStyle,color=TextGreen)
-        if(metric!=Metric.SLEEP && metric!=Metric.STEPS)Text(metric.unit,color=Secondary,style=MaterialTheme.typography.labelMedium)
+        if(metric!=Metric.SLEEP && metric!=Metric.STEPS && metric.unit.isNotBlank())Text(metric.unit,color=Secondary,style=MaterialTheme.typography.labelMedium)
         if(target!=null){Spacer(Modifier.weight(1f));TextButton(onClick={setTarget(null)}){Text("Latest")}}
     }
     Text(caption,color=Secondary,style=MaterialTheme.typography.bodySmall)
     if(samples.isEmpty() && !calendar){Box(Modifier.fillMaxWidth().height(80.dp).background(Forest,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Text(if(loading) "Reading local data…" else availability?.takeIf { it!=Availability.AVAILABLE }?.label ?: "No recorded values",color=Secondary)};return}
-    val bars=calendar && metric in listOf(Metric.STEPS,Metric.SLEEP)
+    val bars=calendar && metric in listOf(Metric.STEPS,Metric.SLEEP,Metric.INTENSITY)
     val segments=remember(samples,axis,bars){if(calendar)calendarSegments(samples,axis) else chartSegments(samples,range,5*60_000L)}
     val low=samples.minOfOrNull{it.value} ?: 0.0;val high=samples.maxOfOrNull{it.value} ?: 1.0
-    val pad=((high-low)*.12).coerceAtLeast(1.0);val ymin=if(bars||metric==Metric.STRESS)0.0 else low-pad;val ymax=if(metric==Metric.STRESS)100.0 else if(bars)high.coerceAtLeast(1.0)*1.08 else high+pad
+    val pad=((high-low)*.12).coerceAtLeast(1.0);val ymin=if(bars||metric in listOf(Metric.STRESS,Metric.SLEEP_SCORE))0.0 else low-pad;val ymax=if(metric in listOf(Metric.STRESS,Metric.SLEEP_SCORE))100.0 else if(bars)high.coerceAtLeast(1.0)*1.08 else high+pad
     fun move(delta:Int):Boolean {
         if(calendar){val index=at?.let(axis::index) ?: (axis.days-1);val next=(index+delta).coerceIn(0,axis.days-1);if(next==index)return false;setTarget(dayRange(axis.dayAt(next),zone).from);return true}
         val next=if(delta<0)samples.lastOrNull{it.at < (at ?: Long.MAX_VALUE)} else samples.firstOrNull{it.at > (at ?: Long.MIN_VALUE)}
@@ -531,6 +587,14 @@ private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(
     if(main==null){Text(daily.readings[Metric.SLEEP]?.availability?.label ?: "No recorded sleep",color=Secondary,style=MaterialTheme.typography.bodySmall);return}
     Text(formatValue(Metric.SLEEP,main.asleepMillis/60_000.0),style=valueStyle,color=TextGreen)
     SleepTimeline(main,zone,cursors)
+    daily.readings[Metric.SLEEP_SCORE]?.takeIf{it.availability==Availability.AVAILABLE}?.let { reading ->
+        Text("Sleep score · ${formatValue(Metric.SLEEP_SCORE,reading.value!!)} /100 · Watch estimate",color=Secondary,style=MaterialTheme.typography.bodySmall)
+    }
+    if(showAdditionalTimelines){
+        recordedSleepEfficiency(main)?.let{Text("Recorded sleep efficiency · ${"%.0f".format(it)}% of session",color=Secondary,style=MaterialTheme.typography.bodySmall)}
+        stageMillis(main,SleepStage.AWAKE)?.let{Text("Recorded awake time · ${formatValue(Metric.SLEEP,it/60_000.0)}",color=Secondary,style=MaterialTheme.typography.bodySmall)}
+        recordedAwakenings(main)?.let{Text("Recorded awakenings · $it",color=Secondary,style=MaterialTheme.typography.bodySmall)}
+    }
     val additional=daily.additionalSleep
     if(additional.isNotEmpty()){
         HorizontalDivider(color=Line)
@@ -599,6 +663,20 @@ private fun periodLabel(day:LocalDate,period:Period):String {
             TextButton(onClick={onMetric(metric)}){Text("Details")}
         }
     }
+    val categories=listOf("Sleep & temperature" to listOf(Metric.SLEEP_SCORE,Metric.WRIST_TEMPERATURE),
+        "Fitness & activity" to listOf(Metric.VO2,Metric.PAI,Metric.INTENSITY))
+    categories.forEach { (title,metrics) ->
+        val recorded=metrics.mapNotNull { metric -> trends.find{it.metric==metric && it.availability==Availability.AVAILABLE && it.readings.isNotEmpty()} }
+        if(recorded.isNotEmpty()) key(title){ ExpandableMeasurements(title,"${recorded.size} recorded metrics") {
+            recorded.forEachIndexed { index,trend ->
+                if(index>0)HorizontalDivider(color=Line)
+                Text(extraMetricTitle(trend.metric),color=Secondary,style=MaterialTheme.typography.titleSmall)
+                InteractiveTimeline(trend.metric,trend.readings,periodRange(day,period,zone),zone,cursors,calendar=true,loading=loading,availability=trend.availability,historyToday=today)
+                TextButton(onClick={onMetric(trend.metric)}){Text("Details")}
+            }
+        } }
+    }
+
 }
 @Composable private fun WeatherPanel(weather: LocalWeather?, watch: Watch?, busy: Boolean,
     acceptsWeather: Boolean, setAcceptsWeather: (Boolean) -> Unit, fahrenheit: Boolean,
@@ -887,6 +965,15 @@ private data class DeviceRow(val title: String, val subtitle: String? = null, va
     }
     detail.activeSeconds?.let { Text("Recorded active time · ${workoutElapsed((it*1000).toLong())}",color=Secondary,style=MaterialTheme.typography.bodySmall) }
     detail.averageHeartRate?.let { Text("Recorded average heart rate · ${WorkoutField.HEART.format(it)} bpm",color=Secondary,style=MaterialTheme.typography.bodySmall) }
+    if(detail.extra.isNotEmpty()) ExpandableMeasurements("Workout statistics","Recorded estimates and totals") {
+        detail.extra.forEach { (field,value) ->
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
+                Text(field.title,Modifier.weight(1f),color=Secondary,style=MaterialTheme.typography.bodyMedium)
+                Text(field.display(value),style=MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Text("Training effect, load and VO₂ max are watch estimates, not clinical measurements.",color=Muted,style=MaterialTheme.typography.labelSmall)
+    }
     if(detail.frames.isEmpty()) {
         Text(when(detail.availability){Availability.ERROR->"Could not read the recorded track.";Availability.UNVERIFIED->"Track is too large for this view.";else->"No supported timeline samples recorded."},color=Secondary)
         Text("Open full workout details for additional recorded fields and original tools.",color=Secondary,style=MaterialTheme.typography.bodySmall)

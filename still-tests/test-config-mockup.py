@@ -6,7 +6,7 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1050,'height':930})
     errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
-    page.set_content((root/'still-docs/mockup-dev5.2.7.html').read_text());page.wait_for_selector('h2')
+    page.set_content((root/'still-docs/mockup-dev5.3.html').read_text());page.wait_for_selector('h2')
     screen=page.locator('#screen');dlg=page.locator('#dialog')
     page.evaluate("go('Device');openSection('Health monitoring')")
     def choose(value):

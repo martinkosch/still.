@@ -33,8 +33,28 @@ data class WorkoutSample(val at: Long, val segment: Int, val values: Map<Workout
 data class WorkoutFrame(val at: Long, val segment: Int?, val values: Map<WorkoutField, Double>)
 data class WorkoutSelection(val at: Long, val frame: WorkoutFrame?)
 data class WorkoutChart(val segments: List<List<Point>>, val min: Double, val max: Double)
+enum class WorkoutExtra(val title: String, val unit: String) {
+    VO2("VO₂ max estimate", "ml/kg/min"), LOAD("Workout load", ""), AEROBIC("Aerobic training effect", "/5"),
+    ANAEROBIC("Anaerobic training effect", "/5"), PACE("Average pace", "/km"), CADENCE("Average cadence", "spm"),
+    STRIDE("Average stride", "cm"), GAIN("Elevation gain", "m"), CALORIES("Active calories", "kcal");
+    fun valid(value: Double) = value.isFinite() && when(this) {
+        VO2 -> value in 1.0..100.0
+        // These proto3 numeric fields have no presence bits in the upstream parser.
+        // Omit ambiguous default zeros rather than claiming the watch measured zero effect.
+        AEROBIC, ANAEROBIC -> value > 0 && value <= 5.0
+        LOAD -> value > 0 && value <= 100_000
+        PACE -> value > 0 && value <= 86_400
+        CADENCE, STRIDE -> value > 0 && value <= 1000
+        GAIN, CALORIES -> value > 0 && value <= 1_000_000
+    }
+    fun display(value: Double): String = when(this) {
+        PACE -> workoutElapsed((value*1000).toLong()) + " /km"
+        VO2, AEROBIC, ANAEROBIC -> "%.1f".format(value) + " " + unit
+        else -> java.text.NumberFormat.getIntegerInstance().format(value.roundToInt()) + if(unit.isEmpty()) "" else " $unit"
+    }
+}
 data class WorkoutDetail(val record: WorkoutRecord, val frames: List<WorkoutFrame>, val availability: Availability,
-    val distanceMeters: Double? = null, val activeSeconds: Double? = null, val averageHeartRate: Double? = null) {
+    val distanceMeters: Double? = null, val activeSeconds: Double? = null, val averageHeartRate: Double? = null, val extra: Map<WorkoutExtra,Double> = emptyMap()) {
     // Constructed on the repository IO dispatcher, not during chart drawing or pointer events.
     val charts: Map<WorkoutField, WorkoutChart> = WorkoutField.entries.mapNotNull { field ->
         val values = frames.mapNotNull { it.values[field] }
