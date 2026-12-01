@@ -1,4 +1,4 @@
-# still. — Dev 5.4
+# still. — Dev 5.6
 
 Private forest-green Android companion based on the supplied Gadgetbridge source.
 
@@ -27,3 +27,5 @@ Dev 5.2.7 is a corrections-only increment: shared timeline selection, explicit w
 Dev 5.3 adds a collapsed Vitals section with personal sleep-period references, five supplemental daily metrics, compact sleep details, and optional recorded workout statistics. See [health insight notes](still-docs/DEV5.3-INSIGHTS.md) and [previous interactive mockup](still-docs/mockup-dev5.3.html). No new tabs, database, sensor polling or network permissions. Daily export schema 4.
 
 Dev 5.4 adds optional explicitly reviewed upstream profile inputs, local scientific reference context in metric details, and expandable overnight trends with personal reference bands. See [reference notes](still-docs/DEV5.4-REFERENCES.md) and [current interactive mockup](still-docs/mockup-dev5.4.html). No new network permission or export schema change.
+
+Dev 5.6 replaces the existing mainline foreground-service notification with a compact daily-activity view and an expanded six-slot layout. The approved notification replaces the proposed Dev 5.5 home widgets; this archive is based on the last complete Dev 5.4 source. No additional home widget, BLE polling, service, network permission, or export schema change. See [notification notes](still-docs/DEV5.6-NOTIFICATION.md) and [browser preview](still-docs/notification-dev5.6.html).

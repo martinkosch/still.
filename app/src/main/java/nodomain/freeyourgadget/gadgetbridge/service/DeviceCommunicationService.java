@@ -354,7 +354,8 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         updateReceiversState();
         if (permissions.contains(GBPermission.GADGETBRIDGE_NOTIFICATIONS.name())) {
             // Show the service notification right away
-            GB.updateNotification(GBApplication.app().getDeviceManager().getSelectedDevices(), this);
+            if (BuildConfig.PRIVATE_STILL) org.still.companion.StillActivityNotification.refreshAppearance();
+            else GB.updateNotification(GBApplication.app().getDeviceManager().getSelectedDevices(), this);
         }
         if (permissions.contains(GBPermission.BLUETOOTH.name())) {
             // Without the Bluetooth permission, the service did not start in the foreground
@@ -906,6 +907,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         } else {
             ServiceCompat.startForeground(this, GB.NOTIFICATION_ID, GB.createNotification(getString(R.string.gadgetbridge_running), this), 0);
         }
+        if (BuildConfig.PRIVATE_STILL) org.still.companion.StillActivityNotification.start(this);
     }
 
     private boolean isDeviceConnected(String deviceAddress) {
@@ -1052,6 +1054,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
     @Override
     public void onDestroy() {
+        if (BuildConfig.PRIVATE_STILL) org.still.companion.StillActivityNotification.stop();
         if (hasPrefs()) {
             getPrefs().getPreferences().unregisterOnSharedPreferenceChangeListener(this);
         }
@@ -1091,6 +1094,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         if (key == null) return;
 
         switch (key) {
+            case "minimize_priority" -> {
+                if (BuildConfig.PRIVATE_STILL) org.still.companion.StillActivityNotification.refreshAppearance();
+            }
             case GBPrefs.DEVICE_AUTO_RECONNECT -> {
                 for (DeviceStruct deviceStruct : deviceStructs) {
                     boolean autoReconnect = getPrefs().getAutoReconnect(deviceStruct.getDevice());

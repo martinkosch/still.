@@ -83,7 +83,7 @@ private data class InventoryState(val watches: List<Watch>? = null, val loading:
 private data class LoadState(val request: Request? = null, val snapshot: Snapshot? = null, val loading: Boolean = true, val error: Boolean = false)
 
 @Composable
-fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: StateFlow<Int>, dataChanges: StateFlow<Int>, weatherUpdates: StateFlow<Long>,
+fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: StateFlow<Int>, dataChanges: StateFlow<Int>, todayOpenRequests: StateFlow<Int>, weatherUpdates: StateFlow<Long>,
              openPair: () -> Unit, refreshDeviceList: () -> Unit, openSettings: (String, DeviceShortcut?) -> Unit, openPhoneSettings: (PhoneSettingsAction) -> Unit, openData: () -> Unit,
              openAppSettings: () -> Unit, editWatchProfile: () -> Unit, openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit,
              openFullWorkout: (String, Long) -> Unit,
@@ -152,6 +152,24 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         }
         // Connection/battery events refresh the lightweight inventory, not the health database.
         // Conflation during the delay bounds the refresh rate without starving a busy transfer.
+        LaunchedEffect(todayOpenRequests) {
+            todayOpenRequests.collect { count ->
+                if (count > 0) {
+                    tab = Tab.TODAY.name
+                    dayText = null
+                    detail = null
+                    workoutsOpen = false
+                    deviceSectionName = null
+                    dashboardOpen = false
+                    profileOpen = false
+                    pendingSetting = null
+                    forgetTarget = null
+                    exportWatch = null
+                    backupWarning = false
+                    message = null
+                }
+            }
+        }
         LaunchedEffect(changes) { changes.collect { deviceRevision++; delay(350) } }
         LaunchedEffect(dataChanges) { dataChanges.collect { healthRevision++; delay(600) } }
         LaunchedEffect(weatherUpdates, tab) {

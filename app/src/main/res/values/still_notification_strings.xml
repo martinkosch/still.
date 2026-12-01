@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="still_notification_starting">Starting activity service…</string>
+    <string name="still_notification_no_watch">Select a watch</string>
+    <string name="still_notification_read_error">Could not read activity</string>
+    <string name="still_notification_loading">Loading today’s activity…</string>
+    <string name="still_notification_no_data">No recorded activity today</string>
+    <string name="still_notification_daily">Today’s activity</string>
+    <string name="still_notification_public">Activity service running</string>
+    <string name="still_notification_steps">steps</string>
+    <string name="still_notification_calories">active kcal</string>
+    <string name="still_notification_battery">watch battery</string>
+    <string name="still_notification_distance">distance · km</string>
+    <string name="still_notification_intensity">intensity · min</string>
+    <string name="still_notification_floors">floors</string>
+</resources>

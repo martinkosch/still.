@@ -220,6 +220,7 @@ public class GB {
     }
 
     public static Notification createNotification(List<GBDevice> devices, Context context) {
+        if (BuildConfig.PRIVATE_STILL) return org.still.companion.StillActivityNotification.initial(context);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID_CONNECTION_STATUS);
         if (devices.isEmpty()){
             builder.setContentTitle(context.getString(R.string.info_no_devices_connected))
@@ -373,6 +374,7 @@ public class GB {
     }
 
     public static Notification createNotification(CharSequence text, Context context) {
+        if (BuildConfig.PRIVATE_STILL) return org.still.companion.StillActivityNotification.initial(context);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID_CONNECTION_STATUS);
         builder.setTicker(text)
                 .setContentText(text)
@@ -416,6 +418,10 @@ public class GB {
     }
 
     public static void updateNotification(List<GBDevice> devices, Context context) {
+        if (BuildConfig.PRIVATE_STILL) {
+            org.still.companion.StillActivityNotification.requestRefresh();
+            return;
+        }
         Notification notification = createNotification(devices, context);
         notify(NOTIFICATION_ID, notification, context);
     }

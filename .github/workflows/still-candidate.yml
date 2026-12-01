@@ -48,7 +48,7 @@ jobs:
         if: ${{ success() }}
         uses: actions/upload-artifact@v4
         with:
-          name: still-dev5.4-debug-and-static-evidence
+          name: still-dev5.6-debug-and-static-evidence
           path: |
             app/build/outputs/apk/mainline/debug/*.apk
             app/build/still-verification/ci-debug/
@@ -58,7 +58,7 @@ jobs:
         if: ${{ success() && inputs.candidate }}
         uses: actions/upload-artifact@v4
         with:
-          name: still-dev5.4-UNSIGNED-release-not-installable
+          name: still-dev5.6-UNSIGNED-release-not-installable
           path: app/build/outputs/apk/mainline/release/*-unsigned.apk
           if-no-files-found: error
           retention-days: 7

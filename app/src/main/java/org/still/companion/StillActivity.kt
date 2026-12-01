@@ -50,6 +50,18 @@ import nodomain.freeyourgadget.gadgetbridge.util.GB
 class StillActivity : ComponentActivity() {
     private val changes = MutableStateFlow(0)
     private val dataChanges = MutableStateFlow(0)
+    private val todayOpenRequests = MutableStateFlow(0)
+    private fun handleNotificationIntent(intent: Intent?) {
+        if (intent?.action == StillActivityNotification.OPEN_TODAY) {
+            todayOpenRequests.value++
+            intent.action = null
+        }
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             changes.value++
@@ -63,12 +75,13 @@ class StillActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleNotificationIntent(intent)
         enableEdgeToEdge(SystemBarStyle.dark(0xFF151F19.toInt()), SystemBarStyle.dark(0xFF151F19.toInt()))
         val preferences = StillUiPreferences(this)
         val repository = GadgetbridgeRepository()
         setContent {
             StillApp(repository, openLegacy = { startActivity(Intent(this, ControlCenterv2::class.java)) },
-                changes = changes, dataChanges = dataChanges, weatherUpdates = GBApplication.app().weatherRepository.updates,
+                changes = changes, dataChanges = dataChanges, todayOpenRequests = todayOpenRequests, weatherUpdates = GBApplication.app().weatherRepository.updates,
                 openPair = { startActivity(Intent(this, DiscoveryActivityV2::class.java)) },
                 refreshDeviceList = {
                     LocalBroadcastManager.getInstance(this).sendBroadcast(Intent(DeviceManager.ACTION_REFRESH_DEVICELIST))
