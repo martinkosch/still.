@@ -651,7 +651,7 @@ open class GBApplication : Application() {
 
         @JvmStatic
         fun hasDirectInternetAccess(): Boolean {
-            return PermissionsUtils.checkPermission(app(), Manifest.permission.INTERNET)
+            return !BuildConfig.PRIVATE_STILL && PermissionsUtils.checkPermission(app(), Manifest.permission.INTERNET)
         }
 
         @JvmStatic

@@ -1,0 +1,4989 @@
+{
+  "scope": "source manifest layers only; dependencies, merger, compiled resources and runtime not inspected",
+  "layers": [
+    {
+      "layer": "base",
+      "explicitlyExported": [
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ControlCenterv2",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ExternalPebbleJSActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.VIEW"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.GpxReceiverActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.SEND",
+            "android.intent.action.SEND_MULTIPLE"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.PermissionsRationaleActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.TextReceiverActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.SEND"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.dashboard.LauncherWidgetConfigureActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.appwidget.action.APPWIDGET_CONFIGURE"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.fit.FitViewerActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.install.FileInstallerActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.SEND",
+            "android.intent.action.SEND_MULTIPLE",
+            "android.intent.action.VIEW"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.QuickSettingsPreferencesActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE_PREFERENCES"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.SolarEquipmentStatusActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.binary_sensor.activity.DataActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.cycling_sensor.activity.CyclingLiveDataActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.garmin.actions.GarminSendWaypointActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.SEND",
+            "android.intent.action.VIEW"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.AppsManagementActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.FileManagementActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.HRConfigActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.ImageEditActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.QHybridAppChooserActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.QHybridNotificationsConfigActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.supercars.ControlActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.um25.Activity.DataActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalevents.opentracks.OpenTracksController",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalservices.ExternalServiceOAuthCallbackActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.VIEW"
+          ]
+        },
+        {
+          "type": "activity-alias",
+          "name": "nodomain.freeyourgadget.gadgetbridge.ViewPermissionUsageActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.START_VIEW_PERMISSION_USAGE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": ".activities.PermissionsRationaleActivity",
+          "actions": [
+            "android.intent.action.VIEW_PERMISSION_USAGE"
+          ]
+        },
+        {
+          "type": "provider",
+          "name": "nodomain.freeyourgadget.gadgetbridge.contentprovider.PebbleContentProvider",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": "@string/pebble_content_provider",
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalevents.BluetoothStateChangeReceiver",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BLUETOOTH,android.permission.BLUETOOTH_ADMIN",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.bluetooth.adapter.action.CONNECTION_STATE_CHANGED",
+            "android.bluetooth.adapter.action.STATE_CHANGED",
+            "android.bluetooth.device.action.ACL_CONNECTED",
+            "android.bluetooth.device.action.ACL_DISCONNECTED",
+            "android.bluetooth.device.action.ACL_DISCONNECT_REQUESTED"
+          ]
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalevents.GenericWeatherReceiver",
+          "exported": "true",
+          "enabled": "true",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER"
+          ]
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalevents.UsbAttachReceiver",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.hardware.usb.action.USB_ACCESSORY_ATTACHED",
+            "android.hardware.usb.action.USB_ACCESSORY_DETACHED"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService0",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService1",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService2",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService3",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService4",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService5",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService6",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService7",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService8",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService9",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.GBCompanionDeviceService",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_COMPANION_DEVICE_SERVICE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.companion.CompanionDeviceService"
+          ]
+        }
+      ],
+      "componentsWithUnspecifiedExport": [
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.AboutActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.AboutUserPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ActivitySummariesFilter",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.AlarmDetails",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.AuthKeyActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.BackupRestoreProgressActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.BatteryInfoActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.CalendarSelectionActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ConfigureAlarms",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ConfigureContacts",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ConfigureReminders",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ConfigureWorldClocks",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ContactDetails",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ContactPickerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.DashboardPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.DataManagementActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.FindPhoneActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.InternetHelperPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.NotificationManagementActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.NotificationsAppIconUploadActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.OpenFwAppInstallerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.PermissionsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ReminderDetails",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.SettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.SleepAsAndroidPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.UsbAccessoryConnectActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.VibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.WakeActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.WidgetAlarmsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.WorldClockDetails",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.aawireless.AAWirelessPairedPhonesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.appmanager.AppManagerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.appmanager.PebbleAppStoreActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.appmanager.config.DynamicAppConfigActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.audiorecordings.AudioRecordingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.automations.AutoExportDbSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.automations.AutoExportFitSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.automations.AutoExportGpxSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.automations.AutoExportZipSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.automations.AutomationsSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.casio.CasioIntervalTimerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.casio.CasioLocationIndicatorActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.charts.ActivityChartsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.charts.ChartsPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.charts.EcgDetailActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.dashboard.DashboardCalendarActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.dashboard.WidgetInstanceSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.dashboard.WidgetPickerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.debug.DebugActivityV2",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.debug.preferences.PreferenceManagerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceCardItemsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.discovery.DeviceCandidateDetailsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.discovery.DeviceTypePickerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryActivityV2",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryPairingPreferenceActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryRequirementsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.elevation.ElevationSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.externalservices.OnlineFitnessTrackersPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.files.FileManagerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.files.FtpFileBrowserActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.files.TextFileViewerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.gallery.GalleryActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.heartratezones.HeartRateSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.install.FwAppInstallerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.install.GpxRouteInstallerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.install.InstallSessionActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.internet.InternetFirewallActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.licenses.LicensesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.loyaltycards.LoyaltyCardsSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.maps.MapsSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.maps.MapsTrackActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.multipoint.MultipointPairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.musicmanager.MusicManagerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.notifications.apps.NotificationAppFilterEntriesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.notifications.apps.NotificationAppListActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.notifications.apps.NotificationAppReplacementActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.notifications.apps.NotificationAppReplacementsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.notifications.apps.NotificationAppSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.pairing.DevicePairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.permissions.DevicePermissionsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.preferences.HealthConnectPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.soundpeats.SoundpeatsEqEditorActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.vendorimport.VendorDataImportActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.vendorimport.VendorDataImportDeviceActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.welcome.WelcomeActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.widgets.WidgetScreenDetailsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.widgets.WidgetScreensListActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutDetailsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutListActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.charts.WorkoutChartsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.statistics.WorkoutStatisticsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.templates.WorkoutExercisePickerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.templates.WorkoutStepEditActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.templates.WorkoutTemplateEditActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.templates.WorkoutTemplateListActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.xiaomi.XiaomiVibrationPatternsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.banglejs.AppsManagementActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.evenrealities.G1PairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminAuthExpiredActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminRealtimeSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.generic_scale.GenericWeightScaleMeasurementActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.gree.GreeAcPairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.huawei.ui.HuaweiStressCalibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.idasen.IdasenControlActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.lenovo.watch9.Watch9CalibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.lenovo.watch9.Watch9PairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.lenovo.watchxplus.LenovoWatchCalibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.lenovo.watchxplus.LenovoWatchPairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.miband.MiBandPairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.pebble.PebblePairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.CalibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.CommuteActionsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.HybridHRWatchfaceDesignerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.HybridHRWatchfaceSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.HybridHRWatchfaceWidgetActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.WidgetSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.test.TestFeaturesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.thermalprinter.SendToPrinterActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.ultrahuman.UltrahumanBreathingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.vesc.VescControlActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.withingssteelhr.WithingsCalibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.pinetime.PineTimeDFUService",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.NotificationCollectorMonitorService",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        }
+      ],
+      "allComponents": [
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.AboutActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.AboutUserPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ActivitySummariesFilter",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.AlarmDetails",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.AuthKeyActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.BackupRestoreProgressActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.BatteryInfoActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.CalendarSelectionActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.CameraActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ConfigureAlarms",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ConfigureContacts",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ConfigureReminders",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ConfigureWorldClocks",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ContactDetails",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ContactPickerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ControlCenterv2",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.DashboardPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.DataManagementActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.DeviceDeleteActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ExternalPebbleJSActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.VIEW"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.FindPhoneActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.GpxReceiverActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.SEND",
+            "android.intent.action.SEND_MULTIPLE"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.InternetHelperPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.NotificationManagementActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.NotificationsAppIconUploadActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.OpenFwAppInstallerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.PermissionsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.PermissionsRationaleActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.ReminderDetails",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.SettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.SleepAlarmWidgetConfigurationActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.appwidget.action.APPWIDGET_CONFIGURE"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.SleepAsAndroidPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.TextReceiverActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.SEND"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.UsbAccessoryConnectActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.VibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.WakeActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.WidgetAlarmsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.WidgetConfigurationActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.appwidget.action.APPWIDGET_CONFIGURE"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.WorldClockDetails",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.aawireless.AAWirelessPairedPhonesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.app_specific_notifications.AppSpecificNotificationSettingsActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            ".SonyWena3PerAppNotificationSettingsActivity"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.app_specific_notifications.AppSpecificNotificationSettingsDetailActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.appmanager.AppManagerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.appmanager.PebbleAppStoreActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.appmanager.config.DynamicAppConfigActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.audiorecordings.AudioRecordingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.automations.AutoExportDbSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.automations.AutoExportFitSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.automations.AutoExportGpxSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.automations.AutoExportZipSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.automations.AutomationsSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.casio.CasioIntervalTimerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.casio.CasioLocationIndicatorActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.charts.ActivityChartsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.charts.ChartsPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.charts.EcgDetailActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.dashboard.DashboardCalendarActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.dashboard.LauncherWidgetClickActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.dashboard.LauncherWidgetConfigureActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.appwidget.action.APPWIDGET_CONFIGURE"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.dashboard.WidgetInstanceSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.dashboard.WidgetPickerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.debug.DebugActivityV2",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.debug.preferences.PreferenceManagerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceCardItemsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.discovery.DeviceCandidateDetailsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.discovery.DeviceTypePickerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryActivityV2",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryPairingPreferenceActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryRequirementsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.elevation.ElevationSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.externalservices.OnlineFitnessTrackersPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.files.FileManagerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.files.FtpFileBrowserActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.files.TextFileViewerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.fit.FitViewerActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.gallery.GalleryActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.heartratezones.HeartRateSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.hipee.XiaomiHipeeP1HistoryActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.hipee.XiaomiHipeeP1LivePostureActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.install.FileInstallerActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.SEND",
+            "android.intent.action.SEND_MULTIPLE",
+            "android.intent.action.VIEW"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.install.FwAppInstallerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.install.GpxRouteInstallerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.install.InstallSessionActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.internet.InternetFirewallActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.licenses.LicensesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.loyaltycards.LoyaltyCardsSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.maps.MapsSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.maps.MapsTrackActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.multipoint.MultipointPairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.musicmanager.MusicManagerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.notifications.apps.NotificationAppFilterEntriesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.notifications.apps.NotificationAppListActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.notifications.apps.NotificationAppReplacementActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.notifications.apps.NotificationAppReplacementsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.notifications.apps.NotificationAppSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.pairing.DevicePairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.permissions.DevicePermissionsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.preferences.HealthConnectPreferencesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.QuickSettingsPreferencesActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE_PREFERENCES"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.QuickSettingsTilesActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.soundpeats.SoundpeatsEqEditorActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.vendorimport.VendorDataImportActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.vendorimport.VendorDataImportDeviceActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.welcome.WelcomeActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.widgets.WidgetScreenDetailsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.widgets.WidgetScreensListActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutDetailsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutListActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.charts.WorkoutChartsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.statistics.WorkoutStatisticsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.templates.WorkoutExercisePickerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.templates.WorkoutStepEditActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.templates.WorkoutTemplateEditActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.workouts.templates.WorkoutTemplateListActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.xiaomi.XiaomiVibrationPatternsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.SolarEquipmentStatusActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.banglejs.AppsManagementActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.binary_sensor.activity.DataActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.cycling_sensor.activity.CyclingLiveDataActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.evenrealities.G1PairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminAuthExpiredActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminRealtimeSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.garmin.actions.GarminSendWaypointActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.SEND",
+            "android.intent.action.VIEW"
+          ]
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.garmin.actions.GarminWaypointMapActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.generic_scale.GenericWeightScaleMeasurementActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.gree.GreeAcPairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.huawei.ui.HuaweiStressCalibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.idasen.IdasenControlActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.lenovo.watch9.Watch9CalibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.lenovo.watch9.Watch9PairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.lenovo.watchxplus.LenovoWatchCalibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.lenovo.watchxplus.LenovoWatchPairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.miband.MiBandPairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.pebble.PebblePairingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.AppsManagementActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.CalibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.CommuteActionsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.FileManagementActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.HRConfigActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.HybridHRWatchfaceDesignerActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.HybridHRWatchfaceSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.HybridHRWatchfaceWidgetActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.ImageEditActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.QHybridAppChooserActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.QHybridNotificationsConfigActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.WidgetSettingsActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.supercars.ControlActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.test.TestFeaturesActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.thermalprinter.SendToPrinterActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.ultrahuman.UltrahumanBreathingActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.um25.Activity.DataActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.vesc.VescControlActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.withingssteelhr.WithingsCalibrationActivity",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalevents.opentracks.OpenTracksController",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalservices.ExternalServiceOAuthCallbackActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.VIEW"
+          ]
+        },
+        {
+          "type": "activity-alias",
+          "name": "nodomain.freeyourgadget.gadgetbridge.ViewPermissionUsageActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.START_VIEW_PERMISSION_USAGE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": ".activities.PermissionsRationaleActivity",
+          "actions": [
+            "android.intent.action.VIEW_PERMISSION_USAGE"
+          ]
+        },
+        {
+          "type": "provider",
+          "name": "androidx.core.content.FileProvider",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": "${applicationId}.screenshot_provider",
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "provider",
+          "name": "nodomain.freeyourgadget.gadgetbridge.contentprovider.PebbleContentProvider",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": "@string/pebble_content_provider",
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.SleepAlarmWidget",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.appwidget.action.APPWIDGET_UPDATE",
+            "nodomain.freeyourgadget.gadgetbridge.SLEEP_ALARM_WIDGET_CLICK"
+          ]
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.Widget",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.appwidget.action.APPWIDGET_DELETED",
+            "android.appwidget.action.APPWIDGET_DISABLED",
+            "android.appwidget.action.APPWIDGET_UPDATE",
+            "nodomain.freeyourgadget.gadgetbridge.WidgetClick"
+          ]
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalevents.AutoStartReceiver",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": "android.permission.RECEIVE_BOOT_COMPLETED",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.BOOT_COMPLETED",
+            "android.intent.action.MY_PACKAGE_REPLACED"
+          ]
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalevents.BluetoothStateChangeReceiver",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BLUETOOTH,android.permission.BLUETOOTH_ADMIN",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.bluetooth.adapter.action.CONNECTION_STATE_CHANGED",
+            "android.bluetooth.adapter.action.STATE_CHANGED",
+            "android.bluetooth.device.action.ACL_CONNECTED",
+            "android.bluetooth.device.action.ACL_DISCONNECTED",
+            "android.bluetooth.device.action.ACL_DISCONNECT_REQUESTED"
+          ]
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalevents.GenericWeatherReceiver",
+          "exported": "true",
+          "enabled": "true",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "nodomain.freeyourgadget.gadgetbridge.ACTION_GENERIC_WEATHER"
+          ]
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalevents.UsbAttachReceiver",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.hardware.usb.action.USB_ACCESSORY_ATTACHED",
+            "android.hardware.usb.action.USB_ACCESSORY_DETACHED"
+          ]
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.gallery.GalleryDownloadCancelReceiver",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.receivers.GBCallControlReceiver",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "nodomain.freeyourgadget.gadgetbridge.callcontrol"
+          ]
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.receivers.GBMusicControlReceiver",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "nodomain.freeyourgadget.gadgetbridge.musiccontrol"
+          ]
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.wifi.WifiSessionStopReceiver",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "receiver",
+          "name": "nodomain.freeyourgadget.gadgetbridge.widgets.launcher.LauncherWidgetProvider",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.appwidget.action.APPWIDGET_UPDATE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "androidx.work.impl.foreground.SystemForegroundService",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService0",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService1",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService2",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService3",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService4",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService5",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService6",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService7",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService8",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.DeviceTileService9",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_QUICK_SETTINGS_TILE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.quicksettings.action.QS_TILE"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.devices.pinetime.PineTimeDFUService",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.externalevents.NotificationListener",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.service.notification.NotificationListenerService"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.GBCompanionDeviceService",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": "android.permission.BIND_COMPANION_DEVICE_SERVICE",
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.companion.CompanionDeviceService"
+          ]
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.NotificationCollectorMonitorService",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.btle.BLEScanService",
+          "exported": "false",
+          "enabled": "true",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "service",
+          "name": "nodomain.freeyourgadget.gadgetbridge.service.devices.pebble.webview.PebbleJsService",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        }
+      ],
+      "permissionDeclarations": [
+        {
+          "type": "uses-permission",
+          "name": "android.permission.BLUETOOTH",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.BLUETOOTH_ADMIN",
+          "operation": "declare",
+          "maxSdkVersion": "30"
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.BLUETOOTH_SCAN",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.BLUETOOTH_CONNECT",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.ACCESS_COARSE_LOCATION",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.ACCESS_FINE_LOCATION",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.ACCESS_BACKGROUND_LOCATION",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.READ_CALL_LOG",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.READ_PHONE_STATE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.PROCESS_OUTGOING_CALLS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.ACCESS_NOTIFICATION_POLICY",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.CALL_PHONE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.ANSWER_PHONE_CALLS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.RECEIVE_SMS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.SEND_SMS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.READ_CONTACTS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.SCHEDULE_EXACT_ALARM",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.WAKE_LOCK",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "me.hackerchick.catima.READ_CARDS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "me.hackerchick.catima.debug.READ_CARDS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "nz.eloque.foss_wallet.READ_CARDS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "nz.eloque.foss_wallet.dev.READ_CARDS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.INTERNET",
+          "operation": "remove",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "nodomain.freeyourgadget.internethelper.INTERNET",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.READ_EXTERNAL_STORAGE",
+          "operation": "declare",
+          "maxSdkVersion": "32"
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.WRITE_EXTERNAL_STORAGE",
+          "operation": "declare",
+          "maxSdkVersion": "28"
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.READ_CALENDAR",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.MEDIA_CONTENT_CONTROL",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "com.termux.permission.RUN_COMMAND",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.RECEIVE_BOOT_COMPLETED",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.FOREGROUND_SERVICE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.REQUEST_OBSERVE_COMPANION_DEVICE_PRESENCE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.VIBRATE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "cyanogenmod.permission.ACCESS_WEATHER_MANAGER",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "cyanogenmod.permission.READ_WEATHER",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "lineageos.permission.ACCESS_WEATHER_MANAGER",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "lineageos.permission.READ_WEATHER",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "org.omnirom.omnijaws.READ_WEATHER",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "app.comaps.permission.READ_NAVIGATION_DATA",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "app.comaps.fdroid.permission.READ_NAVIGATION_DATA",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "app.comaps.google.permission.READ_NAVIGATION_DATA",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.SYSTEM_ALERT_WINDOW",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.CAMERA",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.QUERY_ALL_PACKAGES",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.POST_NOTIFICATIONS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_ACTIVE_CALORIES_BURNED",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_HEART_RATE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_STEPS",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_EXERCISE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_SLEEP",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_TOTAL_CALORIES_BURNED",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_DISTANCE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_VO2_MAX",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_HEART_RATE_VARIABILITY",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_WEIGHT",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_OXYGEN_SATURATION",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_BODY_TEMPERATURE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_SKIN_TEMPERATURE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_ELEVATION_GAINED",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_SPEED",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_POWER",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_EXERCISE_ROUTE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_RESPIRATORY_RATE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_RESTING_HEART_RATE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_BASAL_METABOLIC_RATE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_BLOOD_GLUCOSE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_BLOOD_PRESSURE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_HYDRATION",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_STEPS_CADENCE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission",
+          "name": "android.permission.health.WRITE_CYCLING_PEDALING_CADENCE",
+          "operation": "declare",
+          "maxSdkVersion": null
+        }
+      ]
+    },
+    {
+      "layer": "mainline-overlay",
+      "explicitlyExported": [
+        {
+          "type": "activity",
+          "name": "org.still.companion.StillActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.MAIN"
+          ]
+        }
+      ],
+      "componentsWithUnspecifiedExport": [
+        {
+          "type": "provider",
+          "name": "nodomain.freeyourgadget.gadgetbridge.contentprovider.PebbleContentProvider",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": "${applicationId}.pebble.provider",
+          "targetActivity": null,
+          "actions": []
+        }
+      ],
+      "allComponents": [
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.AuthKeyActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.BackupRestoreProgressActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.DataManagementActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.DeviceDeleteActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "nodomain.freeyourgadget.gadgetbridge.activities.debug.preferences.PreferenceManagerActivity",
+          "exported": "false",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": []
+        },
+        {
+          "type": "activity",
+          "name": "org.still.companion.StillActivity",
+          "exported": "true",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": null,
+          "targetActivity": null,
+          "actions": [
+            "android.intent.action.MAIN"
+          ]
+        },
+        {
+          "type": "provider",
+          "name": "nodomain.freeyourgadget.gadgetbridge.contentprovider.PebbleContentProvider",
+          "exported": "unspecified",
+          "enabled": "unspecified",
+          "permission": null,
+          "readPermission": null,
+          "writePermission": null,
+          "authorities": "${applicationId}.pebble.provider",
+          "targetActivity": null,
+          "actions": []
+        }
+      ],
+      "permissionDeclarations": [
+        {
+          "type": "uses-permission",
+          "name": "nodomain.freeyourgadget.internethelper.INTERNET",
+          "operation": "remove",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission-sdk-23",
+          "name": "android.permission.INTERNET",
+          "operation": "remove",
+          "maxSdkVersion": null
+        },
+        {
+          "type": "uses-permission-sdk-23",
+          "name": "nodomain.freeyourgadget.internethelper.INTERNET",
+          "operation": "remove",
+          "maxSdkVersion": null
+        }
+      ]
+    }
+  ],
+  "removalDirectives": [
+    [
+      "uses-permission",
+      "android.permission.INTERNET"
+    ],
+    [
+      "uses-permission",
+      "nodomain.freeyourgadget.internethelper.INTERNET"
+    ],
+    [
+      "uses-permission-sdk-23",
+      "android.permission.INTERNET"
+    ],
+    [
+      "uses-permission-sdk-23",
+      "nodomain.freeyourgadget.internethelper.INTERNET"
+    ]
+  ],
+  "errors": []
+}

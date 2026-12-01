@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.content.edit
 import androidx.core.net.toUri
@@ -27,6 +28,8 @@ class AuthKeyActivity : AbstractGBActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Authentication credentials must not appear in screenshots or recents.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         binding = ActivityAuthKeyBinding.inflate(layoutInflater)
         setContentView(binding.root)
 

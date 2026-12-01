@@ -90,7 +90,7 @@ public class ZeppOsAuthenticationService extends AbstractZeppOsService {
                     finalSharedSessionAES[i] = (byte) (sharedEC[i + 8] ^ secretKey[i]);
                 }
 
-                LOG.debug("Shared Session Key: {}", GB.hexdump(finalSharedSessionAES));
+                // Session keys must never be written to diagnostic logs.
                 getSupport().setEncryptionParameters(encryptedSequenceNumber, finalSharedSessionAES);
 
                 try {

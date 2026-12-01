@@ -1,5 +1,7 @@
 <resources>
     <string name="still_name" translatable="false">still.</string>
+    <string name="still_sensitive_export_title">Sensitive local export</string>
+    <string name="still_sensitive_export_message">This export is not encrypted. It may contain health records, watch authentication keys, device identifiers, and private settings. Choose a trusted local location, protect the file, and do not share it with support or upload it to a cloud provider.</string>
     <color name="still_icon_background">#151F19</color>
     <style name="Theme.Still" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">#151F19</item>

@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="nodomain.freeyourgadget.internethelper.INTERNET" tools:node="remove" />
+    <uses-permission-sdk-23 android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission-sdk-23 android:name="nodomain.freeyourgadget.internethelper.INTERNET" tools:node="remove" />
     <application android:dataExtractionRules="@xml/still_data_extraction" android:icon="@mipmap/still_icon" android:roundIcon="@mipmap/still_icon" android:label="@string/still_name" tools:replace="android:icon,android:roundIcon,android:label">
         <provider android:name=".contentprovider.PebbleContentProvider" android:authorities="${applicationId}.pebble.provider" tools:replace="android:authorities" />
+        <activity android:name=".activities.AuthKeyActivity" android:exported="false" />
+        <activity android:name=".activities.DeviceDeleteActivity" android:exported="false" />
+        <activity android:name=".activities.BackupRestoreProgressActivity" android:exported="false" />
+        <activity android:name=".activities.DataManagementActivity" android:exported="false" />
+        <activity android:name=".activities.debug.preferences.PreferenceManagerActivity" android:exported="false" />
         <activity android:name="org.still.companion.StillActivity" android:exported="true" android:label="@string/still_name" android:theme="@style/Theme.Still" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

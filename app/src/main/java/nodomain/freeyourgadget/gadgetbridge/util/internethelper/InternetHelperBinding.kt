@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils
 import nodomain.freeyourgadget.gadgetbridge.util.InternetUtils
@@ -35,6 +36,7 @@ class InternetHelperBinding<T> private constructor(
 
         @Throws(InternetHelperException::class)
         fun <T> bind(action: String, asInterface: (IBinder) -> T, timeoutMs: Long = 5000): InternetHelperBinding<T> {
+            if (BuildConfig.PRIVATE_STILL) throw InternetHelperException("External network helper disabled in still.")
             val context = GBApplication.getContext()
             val installed = AndroidUtils.isPackageInstalled(PermissionsUtils.PACKAGE_INTERNET_HELPER)
             val hasPermission = PermissionsUtils.checkPermission(context, PermissionsUtils.CUSTOM_PERM_INTERNET_HELPER)

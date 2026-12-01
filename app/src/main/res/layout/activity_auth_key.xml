@@ -23,6 +23,7 @@
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/auth_key_input_layout"
         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        app:endIconMode="password_toggle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
@@ -35,12 +36,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/pref_title_authkey"
-            android:inputType="textVisiblePassword" />
+            android:inputType="textPassword|textNoSuggestions"
+            android:saveEnabled="false"
+            android:importantForAutofill="no" />
     </com.google.android.material.textfield.TextInputLayout>
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/secondary_auth_key_input_layout"
         style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+        app:endIconMode="password_toggle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
@@ -53,7 +57,9 @@
             android:id="@+id/secondary_auth_key_edit_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:inputType="textVisiblePassword" />
+            android:inputType="textPassword|textNoSuggestions"
+            android:saveEnabled="false"
+            android:importantForAutofill="no" />
     </com.google.android.material.textfield.TextInputLayout>
 
     <Button

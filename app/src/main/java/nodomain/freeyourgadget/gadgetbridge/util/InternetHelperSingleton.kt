@@ -26,6 +26,7 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import android.webkit.WebResourceResponse
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.internethelper.aidl.http.HttpRequest
 import nodomain.freeyourgadget.internethelper.aidl.http.HttpResponse
@@ -64,10 +65,11 @@ object InternetHelperSingleton {
     }
 
     fun getHttpService(): IHttpService? {
-        return internetHelper
+        return if (BuildConfig.PRIVATE_STILL) null else internetHelper
     }
 
     fun ensureInternetHelperBound(): Boolean {
+        if (BuildConfig.PRIVATE_STILL) return false
         val context = GBApplication.getContext()
         // still. does not request the external network helper permission.
         if (!PermissionsUtils.checkPermission(context, PermissionsUtils.CUSTOM_PERM_INTERNET_HELPER)) return false
@@ -98,6 +100,7 @@ object InternetHelperSingleton {
      * and fails even though the helper is installed and permitted. Returns true once usable.
      */
     fun ensureInternetHelperBoundBlocking(timeoutMs: Long = 3000): Boolean {
+        if (BuildConfig.PRIVATE_STILL) return false
         if (internetHelper != null) return true
         if (!AndroidUtils.isPackageInstalled(PermissionsUtils.PACKAGE_INTERNET_HELPER)
             || !PermissionsUtils.checkPermission(GBApplication.getContext(), PermissionsUtils.CUSTOM_PERM_INTERNET_HELPER)
@@ -122,6 +125,7 @@ object InternetHelperSingleton {
         body: ByteArray?,
         allowInsecure: Boolean = false,
     ): WebResourceResponse? {
+        if (BuildConfig.PRIVATE_STILL) return null
         if (internetHelper == null) {
             // The bind is asynchronous — give it a moment to connect before giving up.
             ensureInternetHelperBoundBlocking()

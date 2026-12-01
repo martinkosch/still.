@@ -26,6 +26,7 @@ import android.view.Menu;
 import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -71,7 +72,7 @@ public class PreferenceManagerActivity extends AbstractGBActivity implements Men
     private final ActivityResultLauncher<String> exportFileChooser = registerForActivityResult(
             new ActivityResultContracts.CreateDocument("application/json"),
             uri -> {
-                LOG.info("Got target export file: {}", uri);
+                // Do not log a user-selected document URI.
                 if (uri != null) {
                     exportPreferences(uri);
                 }
@@ -81,7 +82,7 @@ public class PreferenceManagerActivity extends AbstractGBActivity implements Men
     private final ActivityResultLauncher<String[]> importFileChooser = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
             uri -> {
-                LOG.info("Got import file: {}", uri);
+                // Do not log a user-selected document URI.
                 if (uri != null) {
                     importPreferences(uri);
                 }
@@ -91,6 +92,7 @@ public class PreferenceManagerActivity extends AbstractGBActivity implements Men
     @Override
     protected void onCreate(final Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.activity_debug_preferences);
         addMenuProvider(this);
 
@@ -176,7 +178,12 @@ public class PreferenceManagerActivity extends AbstractGBActivity implements Men
             final String defaultFilename = String.format(Locale.ROOT, "%s_%s.json", sharedPreferencesName, sdf.format(new Date()))
                     .replace(":", "_")
                     .toLowerCase(Locale.ROOT);
-            exportFileChooser.launch(defaultFilename);
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.still_sensitive_export_title)
+                    .setMessage(R.string.still_sensitive_export_message)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.ok, (dialog, which) -> exportFileChooser.launch(defaultFilename))
+                    .show();
             return true;
         } else if (itemId == R.id.debug_preferences_import) {
             importFileChooser.launch(new String[]{"application/json"});

@@ -1,11 +1,11 @@
-# still. — development build 4
+# still. — development build 5
 
 Native Android source integration, based on the supplied Gadgetbridge source archive. This is a development snapshot, **not a compiled APK or a hardware-tested release**.
 
 ## Baseline and architecture
 
 - Upstream archive commit: `e5507037086e5dd7388a47f731f8ed80f03a1823` (archive metadata), version `2026.11.1`.
-- Build the `mainline` flavor. Its package ID is `org.still.companion` and version suffix is `-still-dev.4` (mainline versionCode 260). The internal Gadgetbridge Java/Kotlin namespace, database, BLE transport, device coordinators, services and legacy activities are retained. The separate upstream Bangle.js variant retains its original launcher and network-permission declarations; it is not the private still. build.
+- Build the `mainline` flavor. Its package ID is `org.still.companion` and version suffix is `-still-dev.5` (mainline versionCode 261). The internal Gadgetbridge Java/Kotlin namespace, database, BLE transport, device coordinators, services and legacy activities are retained. The separate upstream Bangle.js variant retains its original launcher and network-permission declarations; it is not the private still. build.
 - `app/src/main/java/org/still/companion/StillActivity.kt` is the new launcher; `StillApp.kt` is the Compose UI, `Domain.kt` is the presentation model, and `GadgetbridgeRepository.kt` maps the existing backend. No independent Bluetooth connection or second database is introduced.
 - The entire original upstream source and license notices are retained, with a small set of integration edits. The archive is an upstream snapshot, not a Git clone; initialize a local Git repository or apply the accompanying patch to an exact upstream checkout to retain history. Do not invent a Git commit or reset an existing checkout.
 
@@ -16,6 +16,10 @@ Native Android source integration, based on the supplied Gadgetbridge source arc
 3. If successful, find the debug APK in `app/build/outputs/apk/mainline/debug/` and install with `adb install -r <path-to-apk>`. Debug signing is for local testing, not distribution. A release requires a private signing key and additional privacy, licensing and device testing.
 4. Open still., go to Device > Pair a watch. Use the existing discovery and authentication screens. The development plan describes the one-time Zepp provisioning/authentication-key step. Never paste the key into issue reports or source code. If migrating from upstream, use an explicit local backup/restore flow; this build cannot read another app's private data directly. Do not reset or unpair a working watch solely to test this build.
 5. The supplied ZIP has empty `external/jerryscript` and `external/fossil-hr-gbapps` submodule directories. If a build task needs them, obtain the exact pinned submodules from a checkout of the upstream commit (`git submodule update --init --recursive`). The archive does not contain their contents or Git history. Do not replace them with arbitrary latest revisions.
+
+## Dev 5 — release preparation
+
+Start with [DEV5-RELEASE.md](DEV5-RELEASE.md). Run `bash still-tests/preflight.sh` and `bash still-tests/build-debug.sh` on a machine with the pinned Android SDK/JDK. New scripts verify actual signed APKs, include a local signing path and create an inspectable manifest/component report. An optional manually dispatched GitHub workflow is included; it was not run here. `DEV5-HARDWARE.md` is the NOT RUN feature-parity and hardware checklist. Dev 5 removed two session-key debug logs, masked credential entry, added screenshot/view-state/autofill protection and plaintext-export warnings, explicitly marked five sensitive activities private, and added compile-time network-helper guards. These do not replace Keystore migration or runtime verification. All local regression tests passed; the SDK remains absent, network DNS failed, and no APK or ZAB is available. Do not distribute as a verified release.
 
 ## What's new in Dev 4 — weather and watchface
 

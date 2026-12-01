@@ -1,0 +1,63 @@
+# Optional manually dispatched build for a user-controlled GitHub fork.
+# No publishing, signing keys, health data or automatic execution.
+name: still. Android candidate
+on:
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: Also run upstream unit tests, lint, and build unsigned release
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      STILL_REPORT_DIR: app/build/still-verification/ci-debug
+      SDK_BUILD_TOOLS_VERSION: 37.0.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install pinned Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' 'platform-tools'
+      - name: Source and verification tool checks
+        run: |
+          python3 still-tests/source-audit.py
+          python3 still-tests/check-apk-manifest.py --self-test
+          python3 still-tests/test-release-tools.py
+          bash still-tests/run-weather-checks.sh
+          node still-watchface/tools/check_face.js
+      - name: Build and verify debug APK
+        if: ${{ !inputs.candidate }}
+        run: bash still-tests/build-debug.sh
+      - name: Build full unsigned candidate
+        if: ${{ inputs.candidate }}
+        run: bash still-tests/build-candidate.sh
+      - name: Upload statically verified debug APK and evidence
+        if: ${{ success() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: still-dev5-debug-and-static-evidence
+          path: |
+            app/build/outputs/apk/mainline/debug/*.apk
+            app/build/still-verification/ci-debug/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload unsigned release candidate
+        if: ${{ success() && inputs.candidate }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: still-dev5-UNSIGNED-release-not-installable
+          path: app/build/outputs/apk/mainline/release/*-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7

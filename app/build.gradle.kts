@@ -82,6 +82,7 @@ android {
         versionName = "2026.11.1"
         versionCode = 257
         buildConfigField("boolean", "INTERNET_ACCESS", "false")
+        buildConfigField("boolean", "PRIVATE_STILL", "true")
     }
 
     compileOptions {
@@ -130,8 +131,8 @@ android {
     flavorDimensions.add("device_type")
     productFlavors {
         create("mainline") {
-            versionNameSuffix = "-still-dev.4"
-            versionCode = 260
+            versionNameSuffix = "-still-dev.5"
+            versionCode = 261
             isDefault = true
             dimension = "device_type"
         }
@@ -142,6 +143,7 @@ android {
             applicationIdSuffix = ".banglejs"
             versionNameSuffix = "-banglejs"
             buildConfigField("boolean", "INTERNET_ACCESS", "true")
+            buildConfigField("boolean", "PRIVATE_STILL", "false")
         }
     }
 

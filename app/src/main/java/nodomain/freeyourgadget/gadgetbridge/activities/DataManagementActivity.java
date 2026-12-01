@@ -69,7 +69,7 @@ public class DataManagementActivity extends AbstractGBActivity {
         final ActivityResultLauncher<String> backupZipFileChooser = registerForActivityResult(
                 new ActivityResultContracts.CreateDocument("application/zip"),
                 uri -> {
-                    LOG.info("Got target backup file: {}", uri);
+                    // Do not log a user-selected document URI.
                     if (uri != null) {
                         final Intent startBackupIntent = new Intent(DataManagementActivity.this, BackupRestoreProgressActivity.class);
                         startBackupIntent.putExtra(BackupRestoreProgressActivity.EXTRA_URI, uri);
@@ -83,13 +83,18 @@ public class DataManagementActivity extends AbstractGBActivity {
         backupToZipButton.setOnClickListener(v -> {
             final SimpleDateFormat sdf = new SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault());
             final String defaultFilename = String.format(Locale.ROOT, "gadgetbridge_%s.zip", sdf.format(new Date()));
-            backupZipFileChooser.launch(defaultFilename);
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.still_sensitive_export_title)
+                    .setMessage(R.string.still_sensitive_export_message)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.ok, (dialog, which) -> backupZipFileChooser.launch(defaultFilename))
+                    .show();
         });
 
         final ActivityResultLauncher<String[]> restoreFileChooser = registerForActivityResult(
                 new ActivityResultContracts.OpenDocument(),
                 uri -> {
-                    LOG.info("Got restore file: {}", uri);
+                    // Do not log a user-selected document URI.
 
                     if (uri == null) {
                         return;
@@ -231,7 +236,7 @@ public class DataManagementActivity extends AbstractGBActivity {
                 .setCancelable(true)
                 .setIcon(R.drawable.ic_warning)
                 .setTitle(R.string.dbmanagementactivity_export_data_title)
-                .setMessage(R.string.dbmanagementactivity_export_confirmation)
+                .setMessage(getString(R.string.dbmanagementactivity_export_confirmation) + "\n\n" + getString(R.string.still_sensitive_export_message))
                 .setPositiveButton(R.string.activity_DB_ExportButton, (dialog, which) -> {
                     exportShared();
 

@@ -1,0 +1,3 @@
+base: 39 explicitly exported declarations; 125 unspecified
+mainline-overlay: 1 explicitly exported declarations; 1 unspecified
+PASS: selected source privacy invariants (not merged APK or runtime checks)
