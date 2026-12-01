@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+package org.still.companion
+
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+const val WORKOUT_PAGE_SIZE = 50
+const val MAX_WORKOUT_POINTS = 200_000
+const val WORKOUT_SNAP_MS = 15_000L
+const val WORKOUT_LINE_GAP_MS = 60_000L
+
+/** Values are the upstream track's native units; display conversion happens only in the UI. */
+enum class WorkoutField(val title: String, val unit: String) {
+    HEART("Heart rate", "bpm"), SPEED("Speed", "km/h"), ELEVATION("Elevation", "m");
+    fun valid(value: Double) = value.isFinite() && when (this) {
+        HEART -> value in 1.0..254.0
+        SPEED -> value >= 0.0
+        ELEVATION -> value > -20_000.0
+    }
+    fun format(value: Double): String = when (this) {
+        SPEED -> String.format(java.util.Locale.getDefault(), "%.1f", value * 3.6)
+        else -> java.text.NumberFormat.getIntegerInstance().format(value.roundToInt())
+    }
+}
+
+data class WorkoutRecord(val id: Long, val title: String, val start: Long, val end: Long) {
+    init { require(start >= 0 && end > start && end < Long.MAX_VALUE) }
+    val range get() = Range(start, end + 1)
+    val elapsedMs get() = end - start
+}
+data class WorkoutPage(val records: List<WorkoutRecord>, val more: Boolean, val availability: Availability, val skipped: Int = 0)
+data class WorkoutSample(val at: Long, val segment: Int, val values: Map<WorkoutField, Double>)
+data class WorkoutFrame(val at: Long, val segment: Int?, val values: Map<WorkoutField, Double>)
+data class WorkoutSelection(val at: Long, val frame: WorkoutFrame?)
+data class WorkoutChart(val segments: List<List<Point>>, val min: Double, val max: Double)
+data class WorkoutDetail(val record: WorkoutRecord, val frames: List<WorkoutFrame>, val availability: Availability,
+    val distanceMeters: Double? = null, val activeSeconds: Double? = null, val averageHeartRate: Double? = null) {
+    // Constructed on the repository IO dispatcher, not during chart drawing or pointer events.
+    val charts: Map<WorkoutField, WorkoutChart> = WorkoutField.entries.mapNotNull { field ->
+        val values = frames.mapNotNull { it.values[field] }
+        if (values.isEmpty()) null else field to WorkoutChart(workoutChartSegments(frames, field, record.range), values.min(), values.max())
+    }.toMap()
+}
+
+/** Merge only measurements recorded at the identical timestamp. Conflicting duplicates are unknown. */
+fun workoutFrames(samples: List<WorkoutSample>, range: Range): List<WorkoutFrame> = samples.filter { it.at in range }
+    .groupBy { it.at }.entries.sortedBy { it.key }.mapNotNull { (at, group) ->
+        val values = WorkoutField.entries.mapNotNull { field ->
+            val candidates = group.mapNotNull { it.values[field]?.takeIf(field::valid) }.distinct()
+            candidates.singleOrNull()?.let { field to it }
+        }.toMap()
+        if (values.isEmpty()) null else WorkoutFrame(at, group.map { it.segment }.distinct().singleOrNull(), values)
+    }
+
+/** One cursor for every chart. Never use a different nearest timestamp for each metric. */
+fun selectWorkoutFrame(frames: List<WorkoutFrame>, range: Range, target: Long): WorkoutSelection {
+    val at = target.coerceIn(range.from, range.until - 1)
+    val i = frames.binarySearchBy(at) { it.at }
+    val insertion = if (i >= 0) i else -i - 1
+    val near = listOfNotNull(frames.getOrNull(insertion - 1), frames.getOrNull(insertion))
+        .minByOrNull { abs(it.at - at) }?.takeIf { abs(it.at - at) <= WORKOUT_SNAP_MS }
+    return WorkoutSelection(near?.at ?: at, near)
+}
+
+/** Preserve pause/segment boundaries and unrecorded intervals. Decimation is drawing-only. */
+fun workoutChartSegments(frames: List<WorkoutFrame>, field: WorkoutField, range: Range): List<List<Point>> {
+    val groups = mutableListOf<MutableList<Point>>()
+    var previous: WorkoutFrame? = null
+    for (frame in frames) {
+        val value = frame.values[field] ?: continue
+        val prev = previous
+        if (prev == null || prev.segment == null || frame.segment == null || prev.segment != frame.segment || frame.at - prev.at > WORKOUT_LINE_GAP_MS) {
+            groups.add(mutableListOf())
+        }
+        groups.last().add(Point(frame.at, value))
+        previous = frame
+    }
+    val segments = groups.flatMap { chartSegments(it, range, WORKOUT_LINE_GAP_MS) }
+    // A heavily fragmented track must not render hundreds of thousands of separate marks.
+    // Preserve each drawn segment's identity; retain all original samples for selection.
+    if (segments.size <= 1000 && segments.sumOf { it.size } <= 4000) return segments
+    val flattened = segments.flatMapIndexed { index, points -> points.map { index to it } }
+    val bucket = ((range.until - range.from) / 800).coerceAtLeast(1L)
+    return flattened.groupBy { (_, point) -> (point.at - range.from) / bucket }.values
+        .flatMap { bin -> listOf(bin.first(), bin.minBy { it.second.value }, bin.maxBy { it.second.value }, bin.last()).distinct() }
+        .sortedBy { it.second.at }.groupBy { it.first }.values.map { group -> group.map { it.second } }
+}
+
+fun adjacentWorkoutFrame(frames: List<WorkoutFrame>, at: Long, delta: Int): WorkoutFrame? {
+    require(delta == -1 || delta == 1)
+    val index = frames.binarySearchBy(at) { it.at }
+    val insertion = if (index >= 0) index else -index - 1
+    return frames.getOrNull(if (delta < 0) insertion - 1 else if (index >= 0) index + 1 else insertion)
+}
+
+// Upstream daily stress plots treat zero and out-of-range values as missing, not a stress reading.
+fun stressValue(raw: Int): Double? = raw.takeIf { it in 1..100 }?.toDouble()
+
+fun workoutElapsed(ms: Long): String {
+    val seconds = ms / 1000
+    return if (seconds >= 3600) "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60)
+    else "%d:%02d".format(seconds / 60, seconds % 60)
+}

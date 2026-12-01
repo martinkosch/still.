@@ -12,12 +12,12 @@ with (root / "fixture.csv").open(encoding="utf-8", newline="") as handle:
     csv_rows = list(csv.DictReader(handle))
 with (root / "fixture.json").open(encoding="utf-8") as handle:
     doc = json.load(handle)
-assert doc["schema_version"] == 2 and doc["kind"] == "daily_summaries"
+assert doc["schema_version"] == 3 and doc["kind"] == "daily_summaries"
 assert doc["device_model_code"] == "AMAZFITACTIVE2ROUND"
 assert doc["time_zone"] == "Europe/Berlin"
 assert doc["first_local_date"] == "2026-03-29" and doc["last_local_date"] == "2026-03-30"
-assert len(csv_rows) == len(doc["rows"]) == 16
-assert len({(r["local_date"], r["metric"]) for r in csv_rows}) == 16
+assert len(csv_rows) == len(doc["rows"]) == 18
+assert len({(r["local_date"], r["metric"]) for r in csv_rows}) == 18
 assert all(len(row) == 13 and None not in row for row in csv_rows)
 for left, right in zip(csv_rows, doc["rows"]):
     for key in ("schema_version", "exported_at_utc", "device_model_code", "time_zone"):
@@ -35,6 +35,7 @@ for left, right in zip(csv_rows, doc["rows"]):
     assert set(right) == {"local_date", "day_start_utc", "day_end_utc_exclusive", "metric", "value", "unit", "availability", "recorded_at_utc", "source"}
 rows = {r["metric"]: r for r in doc["rows"] if r["local_date"] == "2026-03-29"}
 assert rows["STEPS"]["value"] == 0.0
+assert rows["STRESS"]["value"] == 42.0 and rows["STRESS"]["unit"] == "/100"
 assert rows["SLEEP"]["value"] == 420.0 and "Sum of non-overlapping" in rows["SLEEP"]["source"]
 assert rows["HRV"]["availability"] == "ERROR"
 assert rows["OXYGEN"]["availability"] == "UNSUPPORTED"

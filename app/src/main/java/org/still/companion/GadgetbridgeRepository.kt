@@ -19,6 +19,12 @@ import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import nodomain.freeyourgadget.gadgetbridge.util.GB
 import java.time.Instant
+import java.util.Date
+import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
+import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummaryDao
+import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData
+import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummarySimpleEntry
 
 /** A thin facade over the existing Gadgetbridge database and device service. */
 class GadgetbridgeRepository : StillRepository {
@@ -104,6 +110,92 @@ class GadgetbridgeRepository : StillRepository {
             days += snapshot.daily.copy(heart = emptyList(), sleep = null, series = emptyMap(), additionalSleep = emptyList())
         }
         return HealthExport(model, selection, Instant.now(), days.toList())
+    }
+
+    private fun workoutRecord(summary: BaseActivitySummary): WorkoutRecord? {
+        val id = summary.id ?: return null
+        val start = summary.startTime?.time ?: return null
+        val end = summary.endTime?.time ?: return null
+        if (start < 0 || end <= start || end == Long.MAX_VALUE) return null
+        return WorkoutRecord(id, ActivityKind.fromCode(summary.activityKind).getLabel(GBApplication.app()), start, end)
+    }
+
+    override suspend fun loadWorkoutPage(deviceId: String, range: Range, page: Int): WorkoutPage {
+        require(page in 0..10_000)
+        val device = withContext(Dispatchers.Main.immediate) { devices().firstOrNull { it.address == deviceId } }
+            ?: return WorkoutPage(emptyList(), false, Availability.ERROR)
+        return withContext(Dispatchers.IO) {
+            try {
+                GBApplication.acquireDbReadOnly().use { db ->
+                    val dao = db.daoSession
+                    val dbId = DBHelper.findDevice(device, dao)?.id ?: return@use WorkoutPage(emptyList(), false, Availability.ERROR)
+                    val p = dao.baseActivitySummaryDao.queryBuilder()
+                        .where(BaseActivitySummaryDao.Properties.DeviceId.eq(dbId),
+                            BaseActivitySummaryDao.Properties.StartTime.ge(Date(range.from)),
+                            BaseActivitySummaryDao.Properties.StartTime.lt(Date(minOf(range.until, System.currentTimeMillis()+1))))
+                        .orderDesc(BaseActivitySummaryDao.Properties.StartTime, BaseActivitySummaryDao.Properties.Id)
+                        .offset(page * WORKOUT_PAGE_SIZE).limit(WORKOUT_PAGE_SIZE + 1).list()
+                    val records = p.take(WORKOUT_PAGE_SIZE).mapNotNull(::workoutRecord)
+                    WorkoutPage(records, p.size > WORKOUT_PAGE_SIZE, when {
+                        records.isNotEmpty() -> Availability.AVAILABLE
+                        p.isNotEmpty() -> Availability.ERROR
+                        !device.deviceCoordinator.supportsRecordedActivities(device) -> Availability.UNSUPPORTED
+                        else -> Availability.MISSING
+                    }, p.take(WORKOUT_PAGE_SIZE).size - records.size)
+                }
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { WorkoutPage(emptyList(), false, Availability.ERROR) }
+        }
+    }
+
+    override suspend fun loadWorkout(deviceId: String, id: Long): WorkoutDetail? {
+        val device = withContext(Dispatchers.Main.immediate) { devices().firstOrNull { it.address == deviceId } } ?: return null
+        return withContext(Dispatchers.IO) {
+            val summary = GBApplication.acquireDbReadOnly().use { db ->
+                val dao = db.daoSession
+                val dbId = DBHelper.findDevice(device, dao)?.id ?: return@use null
+                // Require both IDs; never retrieve another watch's workout via an arbitrary row ID.
+                dao.baseActivitySummaryDao.queryBuilder().where(BaseActivitySummaryDao.Properties.DeviceId.eq(dbId),
+                    BaseActivitySummaryDao.Properties.Id.eq(id)).unique()?.also { row ->
+                    // The Zepp parser uses these lazy relationships; resolve them while the DB is open.
+                    row.user; row.device
+                }
+            } ?: return@withContext null
+            val record = workoutRecord(summary) ?: return@withContext null
+            // Use existing persisted summary metadata, no reparsing/mutation of the stored row.
+            val data = runCatching { ActivitySummaryData.fromJson(summary.summaryData) }.getOrNull()
+            fun number(key: String, unit: String): Double? {
+                val stored = data ?: return null
+                return runCatching {
+                    val entry = stored.get(key) as? ActivitySummarySimpleEntry ?: return@runCatching null
+                    stored.getNumber(key, Double.NaN).toDouble().takeIf { entry.unit == unit && it.isFinite() && it >= 0 }
+                }.getOrNull()
+            }
+            val distance = number(ActivitySummaryEntries.DISTANCE_METERS, ActivitySummaryEntries.UNIT_METERS)
+            val active = number(ActivitySummaryEntries.ACTIVE_SECONDS, ActivitySummaryEntries.UNIT_SECONDS)
+                ?.takeIf { it <= record.elapsedMs / 1000.0 + 1.0 }
+            val avg = number(ActivitySummaryEntries.HR_AVG, ActivitySummaryEntries.UNIT_BPM)?.takeIf(WorkoutField.HEART::valid)
+            var status = Availability.MISSING
+            val frames = try {
+                val track = device.deviceCoordinator.getActivityTrackProvider(device, GBApplication.app())?.getActivityTrack(summary)
+                if (track == null) emptyList() else if (track.segments.sumOf { it.size.toLong() } > MAX_WORKOUT_POINTS) {
+                    status = Availability.UNVERIFIED; emptyList()
+                } else {
+                    val samples = mutableListOf<WorkoutSample>()
+                    track.segments.forEachIndexed { index, segment ->
+                        coroutineContext.ensureActive()
+                        segment.forEach { point ->
+                            val at = point.time?.time ?: return@forEach
+                            samples += WorkoutSample(at, index, mapOf(WorkoutField.HEART to point.heartRate.toDouble(),
+                                WorkoutField.SPEED to point.speed.toDouble(), WorkoutField.ELEVATION to point.altitude))
+                        }
+                    }
+                    workoutFrames(samples, record.range).also { if (it.isNotEmpty()) status = Availability.AVAILABLE }
+                }
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { status = Availability.ERROR; emptyList() }
+            WorkoutDetail(record, frames, status, distance, active, avg)
+        }
     }
 
     override suspend fun load(request: Request): Snapshot = loadLocal(request, includeDeviceExtras = true)
@@ -206,6 +298,8 @@ class GadgetbridgeRepository : StillRepository {
                         "Watch HRV samples (latest per day)", { c.getHrvValueSampleProvider(device, dao) }) { it.value.toDouble().takeIf { v -> v > 0 } },
                     metricSeries(Metric.OXYGEN, c.supportsSpo2(device), span,
                         "Watch SpO₂ samples", { c.getSpo2SampleProvider(device, dao) }) { it.spo2.toDouble().takeIf { v -> v in 1.0..100.0 } },
+                    metricSeries(Metric.STRESS, c.supportsStressMeasurement(device), span,
+                        "Watch stress samples (latest per day)", { c.getStressSampleProvider(device, dao) }) { stressValue(it.stress) },
                     metricSeries(Metric.RESPIRATION, c.supportsRespiratoryRate(device) || c.supportsSleepRespiratoryRate(device), span,
                         if (sleepOnlyRespiration) "Watch sleeping respiratory-rate samples" else "Watch respiratory-rate samples", { c.getRespiratoryRateSampleProvider(device, dao) }) { it.respiratoryRate.toDouble().takeIf { v -> v.isFinite() && v > 0 } }
                 )

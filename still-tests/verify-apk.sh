@@ -19,7 +19,7 @@ mkdir -p "$report"
 "$analyzer" manifest print "$apk" > "$report/manifest.xml"
 "$analyzer" resources xml --file /res/xml/still_data_extraction.xml "$apk" > "$report/data-extraction.xml"
 python3 "$script_dir/check-apk-manifest.py" "$report/manifest.xml" --mode "$mode" \
-    --version-code "${STILL_VERSION_CODE:-266}" --extraction-rules "$report/data-extraction.xml" \
+    --version-code "${STILL_VERSION_CODE:-267}" --extraction-rules "$report/data-extraction.xml" \
     --inventory "$report/components.json" | tee "$report/manifest-check.txt"
 # For a release, pin the signer digest independently (not the digest copied from this candidate).
 if [[ "$mode" == release ]]; then

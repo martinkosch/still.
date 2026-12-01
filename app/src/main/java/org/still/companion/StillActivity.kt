@@ -15,6 +15,14 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutDetailsActivity
+import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
+import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummaryDao
 import kotlinx.coroutines.flow.MutableStateFlow
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
@@ -68,11 +76,30 @@ class StillActivity : ComponentActivity() {
                             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                             .putExtra(Settings.EXTRA_CHANNEL_ID, GB.NOTIFICATION_CHANNEL_ID_CONNECTION_STATUS))
                     } else startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-                }, openWatchAction = ::openWatchAction,
+                }, openWatchAction = ::openWatchAction, openFullWorkout = ::openFullWorkout,
                 preferences = preferences,
                 openPermissions = { openSystemSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) },
                 openNotificationAccess = { openSystemSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
                 forgetWatch = ::forgetWatch)
+        }
+    }
+    private fun openFullWorkout(deviceId: String, workoutId: Long) {
+        val device = GBApplication.app().deviceManager.getDeviceByAddress(deviceId) ?: return
+        lifecycleScope.launch {
+            val exists = try {
+                withContext(Dispatchers.IO) {
+                    GBApplication.acquireDbReadOnly().use { db ->
+                        val dao = db.daoSession
+                        val dbId = DBHelper.findDevice(device, dao)?.id ?: return@use false
+                        dao.baseActivitySummaryDao.queryBuilder().where(BaseActivitySummaryDao.Properties.Id.eq(workoutId),
+                            BaseActivitySummaryDao.Properties.DeviceId.eq(dbId)).count() == 1L
+                    }
+                }
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { false }
+            val current = GBApplication.app().deviceManager.getDeviceByAddress(deviceId)
+            if (exists && current != null) startActivity(WorkoutDetailsActivity.createSingleWorkoutIntent(this@StillActivity, workoutId, current))
+            else Toast.makeText(this@StillActivity, "This workout is unavailable.", Toast.LENGTH_SHORT).show()
         }
     }
     private fun openWatchSettings(id: String, shortcut: DeviceShortcut?) {

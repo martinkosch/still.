@@ -7,6 +7,45 @@ import java.io.File
 import java.time.ZoneId
 
 fun main(args: Array<String>) {
+    // Workout selection must share one exact timestamp across all metrics, including sparse data.
+    val workoutRange = Range(1000L, 200_001L)
+    val h = WorkoutField.HEART; val speed = WorkoutField.SPEED; val elevation = WorkoutField.ELEVATION
+    val frames = workoutFrames(listOf(
+        WorkoutSample(1000,0,mapOf(h to 80.0, speed to 0.0, elevation to -12.0)),
+        WorkoutSample(6000,0,mapOf(h to 95.0)),
+        WorkoutSample(6000,0,mapOf(speed to 2.5, elevation to -20_000.0)),
+        WorkoutSample(6000,0,mapOf(h to 96.0)), // conflicting HR, speed still usable
+        WorkoutSample(11000,0,mapOf(h to 110.0,speed to 3.0)),
+        WorkoutSample(21000,1,mapOf(h to 120.0,speed to -1.0,elevation to Double.NaN)),
+        WorkoutSample(190000,1,mapOf(h to 85.0,elevation to 15.0)),
+        WorkoutSample(200002,1,mapOf(h to 99.0)),
+        WorkoutSample(999,0,mapOf(h to 99.0)),
+        WorkoutSample(22000,1,mapOf(h to 0.0,speed to -1.0,elevation to -20_000.0))
+    ),workoutRange)
+    check(frames.map { it.at } == listOf(1000L,6000L,11000L,21000L,190000L))
+    check(frames[0].values[speed] == 0.0 && frames[0].values[elevation] == -12.0)
+    check(frames[1].values == mapOf(speed to 2.5))
+    check(selectWorkoutFrame(frames,workoutRange,6500).frame?.values == mapOf(speed to 2.5))
+    check(selectWorkoutFrame(frames,workoutRange,100000) == WorkoutSelection(100000,null))
+    check(selectWorkoutFrame(frames,workoutRange,21000).frame?.values == mapOf(h to 120.0))
+    val hrSegments = workoutChartSegments(frames,h,workoutRange)
+    check(hrSegments.size == 3 && hrSegments[0].map{it.at} == listOf(1000L,11000L))
+    check(hrSegments[1].single().at == 21000L && hrSegments[2].single().at == 190000L)
+    val boundary = workoutFrames(listOf(WorkoutSample(1000,0,mapOf(h to 100.0)),WorkoutSample(1000,1,mapOf(speed to 0.0))),workoutRange)
+    check(boundary.single().segment == null && boundary.single().values.size == 2)
+    check(adjacentWorkoutFrame(frames,6000,1)?.at == 11000L)
+    check(adjacentWorkoutFrame(frames,6000,-1)?.at == 1000L)
+    check(adjacentWorkoutFrame(frames,100000,1)?.at == 190000L && adjacentWorkoutFrame(frames,100000,-1)?.at == 21000L)
+    check(adjacentWorkoutFrame(frames,1000,-1)==null && adjacentWorkoutFrame(frames,190000,1)==null)
+    val fragmented=(0 until 5000).map { i->WorkoutFrame(1000L+i*1000L,i,mapOf(h to (70+i%100).toDouble())) }
+    val fragmentedChart=workoutChartSegments(fragmented,h,Range(1000,5_001_000))
+    check(fragmentedChart.sumOf { it.size } <= 3210 && fragmentedChart.all { it.size==1 })
+    val details=WorkoutDetail(WorkoutRecord(1,"Run",1000,200000),frames,Availability.AVAILABLE)
+    check(details.charts.keys==setOf(h,speed,elevation) && details.charts.getValue(speed).min==0.0)
+    check(listOf(-1,0,101,255).all { stressValue(it)==null } && stressValue(1)==1.0 && stressValue(100)==100.0)
+    check(workoutElapsed(3_661_000)=="1:01:01" && workoutElapsed(65_000)=="1:05")
+    check(runCatching { WorkoutRecord(1,"Incomplete",2000,2000) }.isFailure)
+    println("PASS: workout exact-time selection, conflicting and missing fields, segment gaps, zero speed, below-sea-level elevation, stress bounds")
     val connected = Watch("fixture", "Test watch", Connection.CONNECTED, 70, canSync = true, canDisconnect = true)
     val disconnected = connected.copy(connection = Connection.DISCONNECTED, canSync = false, canReconnect = true, canDisconnect = false)
     check(devicePrimary(null, false) == DevicePrimary.NONE)
@@ -160,7 +199,7 @@ fun main(args: Array<String>) {
     val defaultLayout = DashboardLayout.decode()
     check(defaultLayout.visible == dashboardMetrics && defaultLayout.showNight && Metric.TEMPERATURE !in defaultLayout.visible)
     val migrated = DashboardLayout.decode("STEPS,BOGUS,STEPS,HRV,HEART", "HEART,HRV,UNKNOWN", false)
-    check(migrated.order == listOf(Metric.STEPS, Metric.HRV, Metric.SLEEP, Metric.OXYGEN, Metric.RESPIRATION))
+    check(migrated.order == listOf(Metric.STEPS, Metric.HRV, Metric.SLEEP, Metric.OXYGEN, Metric.RESPIRATION, Metric.STRESS))
     check(migrated.hidden == setOf(Metric.HRV) && !migrated.showNight)
     check(migrated.toggle(Metric.HEART) == migrated)
     check(migrated.toggle(Metric.HRV).visible == migrated.order)
@@ -189,11 +228,12 @@ fun main(args: Array<String>) {
         Metric.OXYGEN to Reading(Availability.UNSUPPORTED),
         Metric.SLEEP to Reading(Availability.AVAILABLE, total.totalMinutes!!, total.lastEnd, SLEEP_SOURCE),
         Metric.RESPIRATION to Reading(Availability.UNVERIFIED),
+        Metric.STRESS to Reading(Availability.AVAILABLE, 42.0, spring.from + 60_000, "Watch stress samples (latest per day)"),
         Metric.TEMPERATURE to Reading(Availability.AVAILABLE, -0.5, spring.from + 60_000, "=synthetic_formula")),
         heart = listOf(Point(spring.from + 60_000, 199.0)))
     val second = Daily(selection.last, next, mapOf(Metric.HEART to Reading(Availability.MISSING)))
     val export = HealthExport("AMAZFITACTIVE2ROUND", selection, created, listOf(first, second))
-    check(export.rowCount == 16 && export.recordedCount == 4 && export.errorCount == 1)
+    check(export.rowCount == 18 && export.recordedCount == 5 && export.errorCount == 1)
     check(runCatching { HealthExport("Alias with private name", selection, created, listOf(first, second)) }.isFailure)
     check(runCatching { HealthExport("MODEL", selection, created, listOf(second, first)) }.isFailure)
     check(runCatching { HealthExport("MODEL", selection, created, listOf(first, second.copy(range=spring))) }.isFailure)

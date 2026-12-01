@@ -4,18 +4,18 @@
 
 ## Use the new export
 
-1. Open Device > Your data > Export CSV / JSON. Check the named watch in the dialog. When several watches exist, choose the intended one in Device first. Device addresses are not included in the exported file or saved in activity state.
+1. Open Device > Data management > Export health data. Check the named watch in the dialog. When several watches exist, choose the intended one in Device first. Device addresses are not included in the exported file or saved in activity state.
 2. Enter first and last local dates (inclusive), 1–31 consecutive dates; or use the 1d / 7d / 30d presets ending on the date last selected in the health view. Future dates and dates outside the existing signed epoch-second provider range are rejected. The displayed time zone is captured for the date range.
 3. Choose CSV or JSON and Review export. The preview reports the count of daily metric rows, rows with recorded values, and any read-error rows. The export only writes after Choose location and successful document-picker selection.
 4. Select an on-device folder if the file should remain local. The filename contains only the date range and extension. The selected Android document provider can access the file; a cloud provider may upload it. The output is unencrypted UTF-8 health data. Store it privately, encrypt it at rest if needed, and delete external copies separately when no longer wanted.
 
 If a read fails completely, no export file is created. If individual metrics cannot be read, ERROR rows remain in the file and are counted in the review. The date range is read a day at a time; it is not an atomic historical snapshot if new sync data arrives during the operation. Device selection is exact and preparation fails if the chosen watch disappears before a subsequent day's read. Existing records on a disconnected watch may still be exported. A failed/interrupted document write may leave an empty or partial file. An activity recreation discards the in-memory prepared data; a delayed picker result without matching prepared data is not written. Check the final document after saving.
 
-## Schema version 2 (Dev 5.2.2)
+## Schema version 3 (Dev 5.2.6)
 
-The schema 1 format is retained structurally, but the SLEEP value now represents total recorded non-overlapping sleep on the wake date rather than only the longest session. Treat these schemas as semantically different.
+Schema 3 retains schema 2 fields and sleep semantics, adding the STRESS metric identifier. Schema 2 revised the SLEEP value to total recorded non-overlapping sleep on the wake date rather than only the longest session in schema 1. Treat the schemas as semantically different; fixed row-count readers must update.
 
-Both formats use the same eight metric identifiers for every day. JSON stores export metadata once and daily records in `rows`. CSV repeats the metadata in every row, with the following headers:
+Both formats use the same nine metric identifiers for every day. JSON stores export metadata once and daily records in `rows`. CSV repeats the metadata in every row, with the following headers:
 
 ```
 schema_version,exported_at_utc,device_model_code,time_zone,local_date,day_start_utc,day_end_utc_exclusive,metric,value,unit,availability,recorded_at_utc,source
@@ -23,7 +23,7 @@ schema_version,exported_at_utc,device_model_code,time_zone,local_date,day_start_
 
 | Field | Meaning |
 | --- | --- |
-| `schema_version` | Integer 2 |
+| `schema_version` | Integer 3 |
 | `exported_at_utc` | UTC ISO-8601 instant when preparation completed |
 | `device_model_code` | Stable upstream DeviceType enum name, not a unique identifier or user alias |
 | `time_zone` | ZoneId used for the local calendar boundaries |
@@ -49,6 +49,7 @@ JSON also has `kind: daily_summaries`, `first_local_date`, `last_local_date`, an
 | OXYGEN | % | Latest valid upstream SpO2 sample |
 | RESPIRATION | /min | Latest valid upstream respiratory-rate sample; source identifies sleep-only capability when applicable |
 | TEMPERATURE | °C | Skin-temperature deviation remains unverified/unsupported; no fabricated value |
+| STRESS | /100 | Latest valid watch stress sample (1–100); upstream zero/invalid sentinels excluded; device estimate, not a diagnosis |
 
 `AVAILABLE` means a finite value was mapped. `MISSING` means no valid recorded value, not a measured zero. `UNSUPPORTED` reflects upstream capability, not independent firmware proof. `UNVERIFIED` means no validated mapping. `ERROR` means the metric provider read failed or sleep records conflict. Sleep stages and other manufacturer estimates are not clinical measurements. The mapped sources and status must be compared to original Gadgetbridge on the same watch and firmware before relying on them. These exports are not intended for restoring the upstream database; use the existing full backup/restore if necessary.
 
@@ -69,7 +70,7 @@ Before using real records, compile and verify the actual private APK with `bash 
 | Clean install, upgrade Dev 2, app relaunch | Launcher remains still.; default layout for new install; existing database and pairing remain with same package/signature |
 | Hide, reorder, restore cards; restart app | Layout saved, heart/resting stay fixed; hidden metrics still accessible in History and export; no watch settings modified |
 | Multi-watch selection | Named watch correct; disappearing explicit selection shows unavailable, never another watch's data; manually select another |
-| Exports, empty/zero/missing/error metrics | CSV and JSON parse; 8 rows/day; values match corresponding Today cards and units; null differs from zero; error count shown |
+| Exports, empty/zero/missing/error metrics | CSV and JSON parse; 9 rows/day; values match corresponding Today cards and units; null differs from zero; error count shown |
 | Spring/fall local time changes | UTC bounds span 23/25 hours when appropriate; days and timestamps agree with source |
 | Document picker cancel and denied/unwritable destination | No success message unless stream closed successfully; no app-private temporary copy; failed writes warn about possible partial document |
 | Rotate/recreate during prepare/picker/write | No wrong-device or stale export; cancelled in-memory payload; inspect potentially empty/partial file after interruption |

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package org.still.companion
 
-val dashboardMetrics = listOf(Metric.HRV, Metric.STEPS, Metric.SLEEP, Metric.OXYGEN, Metric.RESPIRATION)
+val dashboardMetrics = listOf(Metric.HRV, Metric.STEPS, Metric.SLEEP, Metric.OXYGEN, Metric.RESPIRATION, Metric.STRESS)
 
 /** Only optional Today cards are configurable. Heart rate/resting HR and History stay available. */
 data class DashboardLayout private constructor(val order: List<Metric>, val hidden: Set<Metric>, val showNight: Boolean) {

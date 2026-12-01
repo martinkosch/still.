@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
 enum class Metric(val title: String, val unit: String) {
     HEART("Heart rate", "bpm"), RESTING("Resting heart rate", "bpm"), HRV("HRV", "ms"),
     STEPS("Steps", "steps"), SLEEP("Total sleep", "min"), OXYGEN("Blood oxygen", "%"),
-    RESPIRATION("Respiration", "/min"), TEMPERATURE("Skin temperature deviation", "°C")
+    RESPIRATION("Respiration", "/min"), TEMPERATURE("Skin temperature deviation", "°C"), STRESS("Stress", "/100")
 }
 fun metricTitle(metric: Metric, sleepOnlyRespiration: Boolean = false): String =
     if (metric == Metric.RESPIRATION && sleepOnlyRespiration) "Sleeping respiratory rate" else metric.title
@@ -46,6 +46,8 @@ data class Request(val deviceId: String?, val day: LocalDate, val period: Period
 interface StillRepository {
     suspend fun loadWatches(selectedId: String?): List<Watch>
     suspend fun load(request: Request): Snapshot
+    suspend fun loadWorkoutPage(deviceId: String, range: Range, page: Int): WorkoutPage
+    suspend fun loadWorkout(deviceId: String, id: Long): WorkoutDetail?
     suspend fun prepareExport(deviceId: String, selection: ExportSelection): HealthExport
     /** The result is a request acknowledgement, not a confirmed watch sync. */
     suspend fun sync(deviceId: String): RequestResult
