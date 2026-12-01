@@ -77,15 +77,13 @@ private data class LoadState(val request: Request? = null, val snapshot: Snapsho
 fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: StateFlow<Int>, weatherUpdates: StateFlow<Long>,
              openPair: () -> Unit, openSettings: (String) -> Unit, openData: () -> Unit,
              openAppSettings: () -> Unit, openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit,
-             preferences: StillUiPreferences, setScreenProtection: (Boolean) -> Unit,
+             preferences: StillUiPreferences,
              openPermissions: () -> Unit, openNotificationAccess: () -> Unit, forgetWatch: (Watch, Boolean) -> Unit) {
     MaterialTheme(colorScheme = scheme) {
         var layout by remember { mutableStateOf(preferences.dashboard()) }
         var acceptsWeather by remember { mutableStateOf(preferences.acceptsWeather()) }
         var fahrenheit by remember { mutableStateOf(preferences.fahrenheit()) }
-        var screenProtected by remember { mutableStateOf(preferences.protectScreens()) }
         var dashboardOpen by remember { mutableStateOf(false) }
-        var privacyOpen by remember { mutableStateOf(false) }
         var exportWatch by remember { mutableStateOf<Watch?>(null) }
         var forgetTarget by remember { mutableStateOf<Watch?>(null) }
         var backupWarning by remember { mutableStateOf(false) }
@@ -181,7 +179,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                     when (Tab.valueOf(tab)) {
                         Tab.TODAY -> Today(daily,zone,loading,layout,{dashboardOpen=true}){detail=it}
                         Tab.HISTORY -> History(daily,snapshot?.trends.orEmpty(),period,{periodText=it.name},zone,loading){detail=it}
-                        Tab.DEVICE -> Device(snapshot,selectedId,{selectedId=it},{revision++},{command(repository::sync)},{command(repository::reconnect)},openLegacy,actionRunning,openPair,openSettings,{backupWarning=true},openAppSettings,openChannel,openWatchAction,{dashboardOpen=true},{privacyOpen=true},{exportWatch=it},{command(repository::disconnect)},{forgetTarget=it},acceptsWeather,{acceptsWeather=it;preferences.saveAcceptsWeather(it)},fahrenheit,{fahrenheit=it;preferences.saveFahrenheit(it)},{command(repository::sendCachedWeather)}){ item -> watch?.id?.let { pendingSetting=it to item } }
+                        Tab.DEVICE -> Device(snapshot,selectedId,{selectedId=it},{revision++},{command(repository::sync)},{command(repository::reconnect)},openLegacy,actionRunning,openPair,openSettings,{backupWarning=true},openAppSettings,openChannel,openWatchAction,{dashboardOpen=true},openPermissions,openNotificationAccess,{exportWatch=it},{command(repository::disconnect)},{forgetTarget=it},acceptsWeather,{acceptsWeather=it;preferences.saveAcceptsWeather(it)},fahrenheit,{fahrenheit=it;preferences.saveFahrenheit(it)},{command(repository::sendCachedWeather)}){ item -> watch?.id?.let { pendingSetting=it to item } }
                     }
                     if (tab != Tab.DEVICE.name) TextButton(onClick={revision++},enabled=!loading,modifier=Modifier.align(Alignment.CenterHorizontally)){Text("Refresh local data")}
                     Spacer(Modifier.height(8.dp))
@@ -189,8 +187,6 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
             }
         }
         if (dashboardOpen) DashboardDialog(layout, { layout = it; preferences.saveDashboard(it) }, { dashboardOpen = false })
-        if (privacyOpen) PrivacyDialog(screenProtected, { screenProtected = it; preferences.saveScreenProtection(it); setScreenProtection(it) },
-            openPermissions, openNotificationAccess, { privacyOpen = false; backupWarning = true }, openLegacy, { privacyOpen = false })
         if (backupWarning) BackupWarningDialog({ backupWarning = false; openData() }, { backupWarning = false })
         forgetTarget?.let { target -> ForgetWatchDialog(target, { forgetTarget = null }) { deleteFiles ->
             forgetTarget = null
@@ -382,10 +378,10 @@ private val groups=linkedMapOf(
     "Everyday features" to "Alarms, reminders, calendar, media, find device",
     "Notifications" to "App forwarding, calls, quiet hours, privacy, test notifications",
     "Integrations" to "Breezy Weather, Health Connect, Sleep as Android, automation",
-    "Advanced" to "Firmware, routes, exports, backups, logs, pairing and reset",
+    "Advanced" to "Firmware, routes, logs, pairing and reset",
     "App settings" to "Theme, visibility, permissions, storage, licensing and version"
 )
-@Composable private fun Device(snapshot:Snapshot?,selectedId:String?,select:(String)->Unit,refresh:()->Unit,sync:()->Unit,reconnect:()->Unit,legacy:(()->Unit)?,busy:Boolean,openPair:()->Unit,openSettings:(String)->Unit,openData:()->Unit,openAppSettings:()->Unit,openChannel:()->Unit,openWatchAction:(String,WatchAction)->Unit,customize:()->Unit,privacy:()->Unit,export:(Watch)->Unit,disconnect:()->Unit,forget:(Watch)->Unit,acceptsWeather:Boolean,setAcceptsWeather:(Boolean)->Unit, fahrenheit:Boolean,setFahrenheit:(Boolean)->Unit,sendWeather:()->Unit,onSetting:(WatchPreference)->Unit){
+@Composable private fun Device(snapshot:Snapshot?,selectedId:String?,select:(String)->Unit,refresh:()->Unit,sync:()->Unit,reconnect:()->Unit,legacy:(()->Unit)?,busy:Boolean,openPair:()->Unit,openSettings:(String)->Unit,openData:()->Unit,openAppSettings:()->Unit,openChannel:()->Unit,openWatchAction:(String,WatchAction)->Unit,customize:()->Unit,openPermissions:()->Unit,openNotificationAccess:()->Unit,export:(Watch)->Unit,disconnect:()->Unit,forget:(Watch)->Unit,acceptsWeather:Boolean,setAcceptsWeather:(Boolean)->Unit, fahrenheit:Boolean,setFahrenheit:(Boolean)->Unit,sendWeather:()->Unit,onSetting:(WatchPreference)->Unit){
     Heading("Your watch.")
     val watch=snapshot?.selected
     Panel(Modifier.fillMaxWidth()){
@@ -424,10 +420,15 @@ private val groups=linkedMapOf(
     }
     Panel(Modifier.fillMaxWidth()) {
         Text("Your data.",style=MaterialTheme.typography.titleMedium)
-        Text("Read and export local summaries, or manage existing backups and permissions.",color=Secondary,style=MaterialTheme.typography.bodySmall)
-        Button(onClick={watch?.let(export)},enabled=watch!=null&&!busy,modifier=Modifier.fillMaxWidth()){Text("Export CSV / JSON")}
-        OutlinedButton(onClick=customize,modifier=Modifier.fillMaxWidth()){Text("Customize dashboard")}
-        OutlinedButton(onClick=privacy,modifier=Modifier.fillMaxWidth()){Text("Privacy and data controls")}
+        DataActionRow("Export health data", "CSV / JSON", enabled=watch!=null&&!busy) { watch?.let(export) }
+        HorizontalDivider(color=Line)
+        DataActionRow("Backup & restore", "Local backup files") { openData() }
+        HorizontalDivider(color=Line)
+        DataActionRow("Permissions", "Android app settings") { openPermissions() }
+        if(watch!=null) {
+            HorizontalDivider(color=Line)
+            DataActionRow("Forget watch and delete local data", enabled=watch.canForget&&!busy, destructive=true) { forget(watch) }
+        }
     }
     groups.forEach{(title,description)->var expanded by rememberSaveable(title){mutableStateOf(false)};Panel(Modifier.fillMaxWidth()){
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{expanded=!expanded},verticalAlignment=Alignment.CenterVertically){Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Icon(if(expanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,if(expanded)"Collapse $title" else "Expand $title",tint=Secondary)}
@@ -438,16 +439,26 @@ private val groups=linkedMapOf(
             }
             if(title in listOf("Watch", "Health monitoring", "Everyday features", "Notifications", "Integrations") && watch!=null)
                 TextButton(onClick={openSettings(watch.id)}){Text("Open watch settings")}
-            if(title=="Notifications") TextButton(onClick=openChannel){Text("Connection notification settings")}
-            if(title=="Advanced") {
-                TextButton(onClick=openData){Text("Existing full backup / restore")}
-                TextButton(onClick=openPair){Text("Pair another device")}
-                if(watch!=null) TextButton(onClick={forget(watch)},enabled=watch.canForget&&!busy){Text("Forget watch and delete local data",color=if(watch.canForget&&!busy) MaterialTheme.colorScheme.error else Muted)}
+            if(title=="Notifications") {
+                TextButton(onClick=openChannel){Text("Connection notification settings")}
+                TextButton(onClick=openNotificationAccess){Text("Notification access")}
             }
+            if(title=="Advanced") TextButton(onClick=openPair){Text("Pair another device")}
+            if(title=="App settings") TextButton(onClick=customize){Text("Customize dashboard")}
             if(title in listOf("App settings", "Notifications", "Integrations")) TextButton(onClick=openAppSettings){Text("Open app settings")}
             if(legacy!=null) TextButton(onClick=legacy){Text("All existing controls")}
         }
     }}
+}
+@Composable private fun DataActionRow(title:String, subtitle:String?=null, enabled:Boolean=true, destructive:Boolean=false, action:()->Unit) {
+    val color=if(!enabled) Muted else if(destructive) MaterialTheme.colorScheme.error else TextGreen
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(enabled=enabled,onClick=action),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(title,color=color)
+            if(subtitle!=null) Text(subtitle,color=if(enabled) Secondary else Muted,style=MaterialTheme.typography.labelSmall)
+        }
+        Icon(Icons.Outlined.KeyboardArrowRight,null,tint=color)
+    }
 }
 @Composable private fun MetricDetail(metric:Metric,daily:Daily,trends:List<Trend>,zone:ZoneId,dismiss:()->Unit){
     val reading=daily.readings[metric]; val trend=trends.find{it.metric==metric}

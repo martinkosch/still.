@@ -51,35 +51,6 @@ internal fun DashboardDialog(layout: DashboardLayout, save: (DashboardLayout) ->
     }, confirmButton = { TextButton(onClick = close) { Text("Done") } })
 }
 
-@Composable
-internal fun PrivacyDialog(screenProtected: Boolean, setProtected: (Boolean) -> Unit, openPermissions: () -> Unit,
-                           openNotificationAccess: () -> Unit, openData: () -> Unit, openLegacy: (() -> Unit)?, close: () -> Unit) {
-    AlertDialog(onDismissRequest = close, title = { Text("Your privacy.") }, text = {
-        Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Local by design", style = MaterialTheme.typography.titleSmall)
-            Text("The private mainline build removes direct internet and Internet Helper permissions and disables automatic cloud backup in the source manifest. Verify the compiled APK before release. Watch provisioning and external integrations are separate.", style = MaterialTheme.typography.bodySmall)
-            HorizontalDivider()
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Protect still. screens", Modifier.weight(1f))
-                Switch(checked = screenProtected, onCheckedChange = setProtected, modifier = Modifier.semantics { contentDescription = "Protect still. screens" })
-            }
-            Text("Asks Android to block screenshots and recent-app previews of the new still. activity. This does not protect legacy screens, system dialogs, exports, or other apps.", style = MaterialTheme.typography.bodySmall)
-            HorizontalDivider()
-            TextButton(onClick = openPermissions) { Text("Android app permissions and storage") }
-            TextButton(onClick = openNotificationAccess) { Text("Android notification access") }
-            Text("Review notification forwarding and optional health-data sharing in the existing settings. Revoking a permission can disable the corresponding feature.", style = MaterialTheme.typography.bodySmall)
-            HorizontalDivider()
-            Text("Data ownership", style = MaterialTheme.typography.titleSmall)
-            Text("Daily CSV/JSON exports exclude Bluetooth addresses, authentication keys and preferences. They are unencrypted. Full upstream backups include preferences and may contain credentials; keep them private and encrypted at rest.", style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = openData) { Text("Existing backup and restore") }
-            if (openLegacy != null) {
-                Text("Disconnect from the Device screen. To forget a watch, use Device > Advanced. Deleting a device removes its local records and preferences and unpairs it; you may need to provision it again through Zepp. Clearing Android app storage removes all local app data. Neither action removes external copies; this is not a factory-reset control.", style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = openLegacy) { Text("Existing device controls") }
-            }
-        }
-    }, confirmButton = { TextButton(onClick = close) { Text("Done") } })
-}
-
 private data class PreparedExport(val filename: String, val format: ExportFormat, val text: String, val rows: Int, val recorded: Int, val errors: Int)
 
 /** Always composed at the root; the document picker's callbacks do not depend on the selected tab. */

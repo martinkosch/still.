@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.os.Build
 import android.provider.Settings
 import android.net.Uri
-import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -41,7 +40,6 @@ class StillActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(0xFF151F19.toInt()), SystemBarStyle.dark(0xFF151F19.toInt()))
         val preferences = StillUiPreferences(this)
-        applyScreenProtection(preferences.protectScreens())
         val repository = GadgetbridgeRepository()
         setContent {
             StillApp(repository, openLegacy = { startActivity(Intent(this, ControlCenterv2::class.java)) },
@@ -57,15 +55,11 @@ class StillActivity : ComponentActivity() {
                             .putExtra(Settings.EXTRA_CHANNEL_ID, GB.NOTIFICATION_CHANNEL_ID_CONNECTION_STATUS))
                     } else startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
                 }, openWatchAction = ::openWatchAction,
-                preferences = preferences, setScreenProtection = ::applyScreenProtection,
+                preferences = preferences,
                 openPermissions = { openSystemSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) },
                 openNotificationAccess = { openSystemSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
                 forgetWatch = ::forgetWatch)
         }
-    }
-    private fun applyScreenProtection(enabled: Boolean) {
-        if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
     private fun openSystemSettings(intent: Intent) {
         try { startActivity(intent) }
