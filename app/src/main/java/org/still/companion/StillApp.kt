@@ -181,6 +181,11 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         }
         val snapshot = loaded.snapshot?.takeIf { loaded.request == req && it.selected?.id == watch?.id }
         // Only current-request data is displayed. The separate inventory survives tab/date changes.
+        // Refresh timeout state only while a pending configuration is visible; reports also trigger a local event.
+        val configWaiting = req.deviceOnly && snapshot?.settings.orEmpty().any { it.waiting }
+        LaunchedEffect(configWaiting, selectedId) {
+            if (configWaiting) while (true) { delay(2_000); deviceRevision++ }
+        }
         val daily = snapshot?.daily ?: Daily(req.day,dayRange(req.day,zone))
         val loading = allowLoad && (loaded.request != req || loaded.loading)
         val dataError = loaded.request == req && loaded.error
@@ -320,16 +325,20 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         pendingSetting?.let { (id, item) ->
             // The original device identity is captured when the dialog is opened.
             AlertDialog(onDismissRequest={pendingSetting=null},title={Text(item.setting.title)},text={Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
-                Text("Cached value: ${item.displayValue}. Changes are sent through the existing watch service; verify the result on the watch.",color=Secondary,style=MaterialTheme.typography.bodySmall)
+                Text("${if (item.reported) "Last reported" else "Saved on phone"}: ${item.displayValue}",color=Secondary,style=MaterialTheme.typography.bodySmall)
                 item.options.forEach { option ->
                     Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(enabled=!actionRunning&&item.permits(option.value)) {
                         pendingSetting=null
                         if(!actionRunning) {
                             actionRunning=true
                             scope.launch {
-                                try { message=repository.changeSetting(id,item.setting,item.cached,option.value); revision++ }
+                                try {
+                                    val result = repository.changeSetting(id,item.setting,item.cached,option.value)
+                                    if (!result.accepted) message = result.message
+                                    deviceRevision++
+                                }
                                 catch(e:CancellationException){throw e}
-                                catch(_:Exception){message="Could not send configuration. Check the original watch settings; a local value may already have changed.";revision++}
+                                catch(_:Exception){message="Could not submit configuration. Check the watch before retrying.";revision++}
                                 finally {actionRunning=false}
                             }
                         }
@@ -688,7 +697,7 @@ private fun periodLabel(day:LocalDate,period:Period):String {
     val settings = snapshot?.settings.orEmpty().filter { it.setting.group == section.title }
     val rows = buildList<DeviceRow> {
         settings.forEach { item ->
-            add(DeviceRow(item.setting.title, if (item.editable) null else "Not editable now", enabled = item.editable && ready, value = item.displayValue) { onSetting(item) })
+            add(DeviceRow(item.setting.title, item.requestState ?: if (item.editable) null else "Not editable now", enabled = item.editable && ready, value = item.displayValue) { onSetting(item) })
         }
         WatchAction.entries.filter { it.group == section.title && it in watch?.actions.orEmpty() }.forEach { action ->
             add(DeviceRow(action.title, enabled = ready) { watch?.let { openWatchAction(it.id, action) } })
@@ -733,7 +742,6 @@ private fun periodLabel(day:LocalDate,period:Period):String {
             if (watch == null) Text(if (loading) "Loading watch settings…" else "Select a watch to see its available settings.", color = Secondary)
             else if (snapshot?.shortcuts.orEmpty().none { it.section == section }) Text("More options are in Watch → All watch settings.", color = Secondary, style = MaterialTheme.typography.bodySmall)
         }
-        if (settings.isNotEmpty()) Text("Displayed values are cached; verify changes on the watch.", Modifier.padding(top = 12.dp), color = Muted, style = MaterialTheme.typography.labelSmall)
     }
 }
 @Composable private fun SettingsPanel(content: @Composable ColumnScope.() -> Unit) {

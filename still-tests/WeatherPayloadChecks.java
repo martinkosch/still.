@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import nodomain.freeyourgadget.gadgetbridge.externalevents.WeatherPayloadLimits;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.WeatherPayloadValidation;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -34,6 +35,20 @@ public class WeatherPayloadChecks {
         rejects(() -> WeatherPayloadLimits.checkJsonEnvelope("[]]"));
         rejects(() -> WeatherPayloadLimits.checkJsonEnvelope("[/*comment*/{}]"));
         rejects(() -> WeatherPayloadLimits.checkJsonEnvelope(" "));
+        rejects(() -> WeatherPayloadLimits.checkJsonEnvelope("{} {}"));
+        rejects(() -> WeatherPayloadLimits.checkJsonEnvelope("{]"));
+        rejects(() -> WeatherPayloadLimits.checkJsonEnvelope("{} garbage"));
+        rejects(() -> WeatherPayloadLimits.checkJsonEnvelope("true"));
+        WeatherPayloadLimits.checkJsonEnvelope("  [{\"currentTemp\":288}] \n");
+        if (WeatherPayloadValidation.currentTemperature(288) != 288) throw new AssertionError("temperature");
+        for (Object bad : new Object[] { null, "288", 0, 20, 351, 288.5, Double.NaN, Double.POSITIVE_INFINITY })
+            rejects(() -> WeatherPayloadValidation.currentTemperature(bad));
+        long now = 1_800_000_000L;
+        if (WeatherPayloadValidation.observationTime(null, false, now) != now) throw new AssertionError("receipt fallback");
+        if (WeatherPayloadValidation.observationTime(now + 900, true, now) != now + 900) throw new AssertionError("clock tolerance");
+        for (Object bad : new Object[] { null, "1800000000", -1, 0, now + 901, now * 1000, now + 0.5, Double.NaN })
+            rejects(() -> WeatherPayloadValidation.observationTime(bad, true, now));
+        System.out.println("PASS: required Kelvin observation and timestamp validation; one complete JSON envelope");
         System.out.println("PASS: generic weather gzip round trip, legacy quoted text, malformed UTF-8, compressed/expanded limits, truncated gzip, depth and envelope checks");
     }
 }

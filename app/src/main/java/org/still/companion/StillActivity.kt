@@ -146,6 +146,7 @@ class StillActivity : ComponentActivity() {
             addAction(GBDevice.ACTION_DEVICE_CHANGED)
             addAction(DeviceManager.ACTION_DEVICES_CHANGED)
             addAction(GBApplication.ACTION_NEW_DATA)
+            addAction(StillConfigRequests.ACTION_CHANGED)
         })
         changes.value++
         dataChanges.value++

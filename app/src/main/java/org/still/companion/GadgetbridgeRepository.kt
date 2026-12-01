@@ -85,8 +85,8 @@ class GadgetbridgeRepository : StillRepository {
         "Cached weather update requested. Check the watch; delivery is not confirmed."
     }
 
-    override suspend fun changeSetting(deviceId: String, setting: WatchSetting, expected: String?, value: String): String = withContext(Dispatchers.Main.immediate) {
-        val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext "Watch no longer available."
+    override suspend fun changeSetting(deviceId: String, setting: WatchSetting, expected: String?, value: String): RequestResult = withContext(Dispatchers.Main.immediate) {
+        val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext RequestResult(false, "Watch no longer available.")
         ZeppSettingsBridge.request(device, setting, expected, value)
     }
 

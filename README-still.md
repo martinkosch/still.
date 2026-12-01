@@ -1,4 +1,4 @@
-# still. — Dev 5.2.4
+# still. — Dev 5.2.5
 
 Private forest-green Android companion based on the supplied Gadgetbridge source.
 
@@ -16,4 +16,6 @@ Dev 5.2.2 corrects sleep aggregation and measurement labels: main and additional
 
 Dev 5.2.3 simplifies Device: one status card, eight settings pages, capability-gated preference shortcuts and single full-settings fallbacks. See [Device notes](still-docs/DEV5.2.3-DEVICE.md) and [browser mockup](still-docs/mockup-dev5.2.3.html).
 
-Dev 5.2.4 separates watch inventory from health queries, persists explicit watch selection, introduces minimal first-run setup, and exposes pending connection requests, backend busy state and actual per-watch data-report timestamps without asserting successful transfers. See [app state notes](still-docs/DEV5.2.4-LIFECYCLE.md) and [current browser mockup](still-docs/mockup-dev5.2.4.html).
+Dev 5.2.4 separates watch inventory from health queries, persists explicit watch selection, introduces minimal first-run setup, and exposes pending connection requests, backend busy state and actual per-watch data-report timestamps without asserting successful transfers. See [app state notes](still-docs/DEV5.2.4-LIFECYCLE.md) and [browser mockup](still-docs/mockup-dev5.2.4.html).
+
+Dev 5.2.5 validates required generic weather observations before committing a forecast and separates native quick-setting requests from watch-reported values. See [weather and configuration readback notes](still-docs/DEV5.2.5-READBACK.md) and [current interactive mockup](still-docs/mockup-dev5.2.5.html).

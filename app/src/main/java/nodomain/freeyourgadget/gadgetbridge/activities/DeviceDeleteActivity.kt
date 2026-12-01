@@ -96,6 +96,8 @@ class DeviceDeleteActivity : AbstractGBActivity() {
                 progress.value = DeleteProgress(stage, done, total)
             }
 
+            org.still.companion.StillConfigRequests.INSTANCE.reset(device.address)
+
             // Unpair Bluetooth device
             BondingUtil.Unpair(this@DeviceDeleteActivity, device.address)
 

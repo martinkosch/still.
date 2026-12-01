@@ -10,7 +10,8 @@ enum class WatchSetting(val title: String, val group: String, val boolean: Boole
     AOD("Always-on display", "Watch");
 }
 data class SettingOption(val value: String, val label: String)
-data class WatchPreference(val setting: WatchSetting, val cached: String?, val options: List<SettingOption>, val editable: Boolean) {
+data class WatchPreference(val setting: WatchSetting, val cached: String?, val options: List<SettingOption>, val editable: Boolean,
+    val reported: Boolean = false, val requestState: String? = null, val waiting: Boolean = false) {
     val displayValue: String get() = options.firstOrNull { it.value == cached }?.label
         ?: if (setting == WatchSetting.AOD && cached == "scheduled") "Scheduled" else "Unknown"
     fun permits(value: String) = editable && options.any { it.value == value }

@@ -39,10 +39,21 @@ public final class WeatherPayloadLimits {
     public static void checkJsonEnvelope(String text) throws IOException {
         if (text == null || text.trim().isEmpty() || text.length() > MAX_EXPANDED) throw new IOException("Invalid weather JSON size");
         int depth = 0;
+        char[] stack = new char[16];
+        boolean started = false, ended = false;
         char quote = 0;
         boolean escaped = false;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
+            if (ended) {
+                if (!Character.isWhitespace(c)) throw new IOException("Trailing weather JSON data");
+                continue;
+            }
+            if (!started) {
+                if (Character.isWhitespace(c)) continue;
+                if (c != '[' && c != '{') throw new IOException("Invalid weather JSON root");
+                started = true;
+            }
             if (quote != 0) {
                 if (escaped) escaped = false;
                 else if (c == '\\') escaped = true;
@@ -52,11 +63,13 @@ public final class WeatherPayloadLimits {
             } else if (c == '/' || c == '#') {
                 throw new IOException("Weather JSON comments are not accepted");
             } else if (c == '[' || c == '{') {
-                if (++depth > 16) throw new IOException("Weather nesting limit exceeded");
+                if (depth >= stack.length) throw new IOException("Weather nesting limit exceeded");
+                stack[depth++] = c;
             } else if (c == ']' || c == '}') {
-                if (--depth < 0) throw new IOException("Invalid weather JSON envelope");
+                if (depth == 0 || stack[depth - 1] != (c == ']' ? '[' : '{')) throw new IOException("Invalid weather JSON envelope");
+                if (--depth == 0) ended = true;
             }
         }
-        if (depth != 0 || quote != 0) throw new IOException("Incomplete weather JSON");
+        if (!ended || depth != 0 || quote != 0) throw new IOException("Incomplete weather JSON");
     }
 }

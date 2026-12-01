@@ -67,6 +67,7 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
             final Bundle bundle = intent.getExtras();
             if (bundle == null) return;
             final ArrayList<WeatherSpec> weathers = new ArrayList<>();
+            final long receivedAt = System.currentTimeMillis() / 1000L;
 
             if (bundle.containsKey(EXTRA_WEATHER_GZ)) {
                 LOG.debug("use extra {}", EXTRA_WEATHER_GZ);
@@ -77,7 +78,7 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
                     JSONArray weather = new JSONArray(json);
                     requireLocationCount(weather.length());
                     for (int i = 0; i < weather.length(); i++) {
-                        weathers.add(weatherFromJson(weather.getJSONObject(i)));
+                        weathers.add(weatherFromJson(weather.getJSONObject(i), receivedAt));
                     }
                 }
             } else {
@@ -90,19 +91,19 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
                 final String primary = Objects.requireNonNull(bundle.getString(EXTRA_WEATHER_JSON));
                 WeatherPayloadLimits.checkJsonEnvelope(primary);
                 final JSONObject primaryWeatherJson = new JSONObject(primary);
-                final WeatherSpec primaryWeather = weatherFromJson(primaryWeatherJson);
+                final WeatherSpec primaryWeather = weatherFromJson(primaryWeatherJson, receivedAt);
 
                 weathers.add(primaryWeather);
 
                 if (bundle.containsKey(EXTRA_WEATHER_SECONDARY_JSON)) {
-                    final String secondary = bundle.getString(EXTRA_WEATHER_SECONDARY_JSON, "[]");
+                    final String secondary = Objects.requireNonNull(bundle.getString(EXTRA_WEATHER_SECONDARY_JSON));
                     WeatherPayloadLimits.checkJsonEnvelope(secondary);
                     if (primary.length() + secondary.length() > WeatherPayloadLimits.MAX_EXPANDED) throw new JSONException("Weather JSON size limit exceeded");
                     final JSONArray secondaryWeatherJson = new JSONArray(secondary);
                     requireLocationCount(1 + secondaryWeatherJson.length());
 
                     for (int i = 0; i < secondaryWeatherJson.length(); i++) {
-                        weathers.add(weatherFromJson(secondaryWeatherJson.getJSONObject(i)));
+                        weathers.add(weatherFromJson(secondaryWeatherJson.getJSONObject(i), receivedAt));
                     }
                 }
             }
@@ -130,13 +131,13 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
         if (count < 1 || count > WeatherPayloadLimits.MAX_LOCATIONS) throw new JSONException("Invalid weather location count");
     }
 
-    private WeatherSpec weatherFromJson(final JSONObject weatherJson) throws JSONException {
+    private WeatherSpec weatherFromJson(final JSONObject weatherJson, final long receivedAt) throws JSONException, java.io.IOException {
         final WeatherSpec weatherSpec = new WeatherSpec();
         if (weatherJson.optString("location", "").length() > 512 || weatherJson.optString("currentCondition", "").length() > 1024) throw new JSONException("Weather text limit exceeded");
 
-        weatherSpec.setTimestamp(safelyGet(weatherJson, Integer.class, "timestamp", (int) (System.currentTimeMillis() / 1000)));
+        weatherSpec.setTimestamp(WeatherPayloadValidation.observationTime(weatherJson.opt("timestamp"), weatherJson.has("timestamp"), receivedAt));
         weatherSpec.setLocation(safelyGet(weatherJson, String.class, "location", ""));
-        weatherSpec.setCurrentTemp(getInt(weatherJson, "currentTemp", 0));
+        weatherSpec.setCurrentTemp(WeatherPayloadValidation.currentTemperature(weatherJson.opt("currentTemp")));
         weatherSpec.setTodayMinTemp(getInt(weatherJson, "todayMinTemp", 0));
         weatherSpec.setTodayMaxTemp(getInt(weatherJson, "todayMaxTemp", 0));
         weatherSpec.setCurrentCondition(safelyGet(weatherJson, String.class, "currentCondition", ""));

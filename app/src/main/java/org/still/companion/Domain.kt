@@ -52,7 +52,7 @@ interface StillRepository {
     suspend fun reconnect(deviceId: String): RequestResult
     suspend fun disconnect(deviceId: String): RequestResult
     suspend fun sendCachedWeather(deviceId: String): String
-    suspend fun changeSetting(deviceId: String, setting: WatchSetting, expected: String?, value: String): String
+    suspend fun changeSetting(deviceId: String, setting: WatchSetting, expected: String?, value: String): RequestResult
 }
 /** A missing explicit selection must never fall back to another person's/device's records. */
 fun <T> selectDevice(devices: List<T>, requestedId: String?, id: (T) -> String, ready: (T) -> Boolean): T? =

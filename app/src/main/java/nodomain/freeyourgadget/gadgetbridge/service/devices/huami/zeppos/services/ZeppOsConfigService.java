@@ -27,10 +27,15 @@ import static nodomain.freeyourgadget.gadgetbridge.devices.miband.MiBandConst.PR
 import static nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.services.ZeppOsConfigService.ConfigArg.LANGUAGE;
 import static nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.services.ZeppOsConfigService.ConfigArg.LANGUAGE_FOLLOW_PHONE;
 
+import android.content.Intent;
 import android.text.TextUtils;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+
+import org.still.companion.StillConfigRequests;
+import nodomain.freeyourgadget.gadgetbridge.devices.huami.zeppos.watches.AmazfitActive2RoundCoordinator;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.slf4j.Logger;
@@ -147,11 +152,16 @@ public class ZeppOsConfigService extends AbstractZeppOsService {
 
     @Override
     public void initialize(final ZeppOsTransactionBuilder builder) {
+        if (stillConfigEnabled()) StillConfigRequests.INSTANCE.reset(getSupport().getDevice().getAddress());
         write(builder, CMD_CAPABILITIES_REQUEST);
     }
 
     @Override
     public boolean onSendConfiguration(final String prefKey, Prefs prefs) {
+        if (prefKey.startsWith(StillConfigRequests.PREFIX)) {
+            if (stillConfigEnabled()) handleStillConfigRequest(prefKey, prefs);
+            return true;
+        }
         // Special cases
         switch (prefKey) {
             // Fitness goals are global
@@ -200,6 +210,59 @@ public class ZeppOsConfigService extends AbstractZeppOsService {
         }
 
         return false;
+    }
+
+    private boolean stillConfigEnabled() {
+        if (getContext() == null) return false;
+        final String id = getContext().getPackageName();
+        return (id.equals("org.still.companion") || id.startsWith("org.still.companion."))
+                && getSupport().getDevice().getDeviceCoordinator() instanceof AmazfitActive2RoundCoordinator;
+    }
+
+    private void notifyStillConfig() {
+        LocalBroadcastManager.getInstance(getContext()).sendBroadcast(new Intent(StillConfigRequests.ACTION_CHANGED));
+    }
+
+    /** Keep native quick changes out of the optimistic upstream preference cache. */
+    private void handleStillConfigRequest(final String token, final Prefs prefs) {
+        final String deviceId = getSupport().getDevice().getAddress();
+        final StillConfigRequests.Request request = StillConfigRequests.INSTANCE.claim(deviceId, token);
+        if (request == null) { notifyStillConfig(); return; }
+        try {
+            final ConfigArg arg = ConfigArg.valueOf(request.arg());
+            final Object local = GBApplication.getDeviceSpecificSharedPrefs(deviceId).getAll().get(arg.getPrefKey());
+            if (!getSupport().getDevice().isInitialized() || getSupport().getDevice().isBusy()
+                    || !mGroupVersions.containsKey(arg.getConfigGroup())
+                    || local == null || !Objects.equals(local.toString(), request.expected())
+                    || !prefs.getBoolean(DeviceSettingsUtils.getPrefKnownConfig(arg.name()), false)
+                    || !StillConfigRequests.allowedValue(arg.name(), request.value())) {
+                StillConfigRequests.INSTANCE.notSent(deviceId, token); notifyStillConfig(); return;
+            }
+            final ConfigSetter setter = new ConfigSetter();
+            if (arg.getConfigType(mGroupVersions) == ConfigType.BOOL) {
+                setter.setBoolean(arg, Boolean.parseBoolean(request.value()));
+            } else {
+                // Constraints may have changed since the picker opened.
+                if (!prefs.getList(DeviceSettingsUtils.getPrefPossibleValuesKey(arg.getPrefKey()), Collections.emptyList()).contains(request.value())) {
+                    StillConfigRequests.INSTANCE.notSent(deviceId, token); notifyStillConfig(); return;
+                }
+                final Byte encoded = encodeByte(arg, request.value());
+                if (encoded == null) {
+                    StillConfigRequests.INSTANCE.notSent(deviceId, token); notifyStillConfig(); return;
+                }
+                setter.setByte(arg, encoded);
+            }
+            // Existing transport, existing config encoder and existing read request. No second queue.
+            // An uncorrelated readback may report the prior value; do not infer rejection or ACK.
+            withTransactionBuilder("still configuration and readback", builder -> {
+                setter.write(builder);
+                requestConfig(builder, arg.getConfigGroup(), true, Collections.singletonList(arg));
+            });
+        } catch (final Exception e) {
+            StillConfigRequests.INSTANCE.notSent(deviceId, token);
+            notifyStillConfig();
+            LOG.warn("Could not queue still configuration request");
+        }
     }
 
     private void setLanguage(final ZeppOsTransactionBuilder builder) {
@@ -341,6 +404,20 @@ public class ZeppOsConfigService extends AbstractZeppOsService {
 
         final GBDeviceEventUpdatePreferences eventUpdatePreferences = new GBDeviceEventUpdatePreferences(prefs);
         getSupport().evaluateGBDeviceEvent(eventUpdatePreferences);
+        if (stillConfigEnabled()) {
+            boolean changed = false;
+            for (final ConfigArg arg : ConfigArg.values()) {
+                if (!StillConfigRequests.allowedArg(arg.name()) || arg.getConfigGroup() != configGroup) continue;
+                if (!Boolean.TRUE.equals(prefs.get(DeviceSettingsUtils.getPrefKnownConfig(arg.name())))) continue;
+                final Object value = prefs.get(arg.getPrefKey());
+                if (value instanceof Boolean || value instanceof String) {
+                    StillConfigRequests.INSTANCE.report(getSupport().getDevice().getAddress(), arg.name(), value.toString());
+                    changed = true;
+                }
+            }
+            if (changed) notifyStillConfig();
+        }
+
 
         if (getSupport().getDevice().isInitialized()) {
             if (prefs.containsKey(PREF_LANGUAGE) && PREF_LANGUAGE_AUTO.equals(prefs.get(PREF_LANGUAGE))) {

@@ -36,6 +36,7 @@ jobs:
           python3 still-tests/check-apk-manifest.py --self-test
           python3 still-tests/test-release-tools.py
           bash still-tests/run-weather-checks.sh
+          bash still-tests/run-config-checks.sh
           node still-watchface/tools/check_face.js
       - name: Build and verify debug APK
         if: ${{ !inputs.candidate }}
@@ -47,7 +48,7 @@ jobs:
         if: ${{ success() }}
         uses: actions/upload-artifact@v4
         with:
-          name: still-dev5-debug-and-static-evidence
+          name: still-dev5.2.5-debug-and-static-evidence
           path: |
             app/build/outputs/apk/mainline/debug/*.apk
             app/build/still-verification/ci-debug/
@@ -57,7 +58,7 @@ jobs:
         if: ${{ success() && inputs.candidate }}
         uses: actions/upload-artifact@v4
         with:
-          name: still-dev5-UNSIGNED-release-not-installable
+          name: still-dev5.2.5-UNSIGNED-release-not-installable
           path: app/build/outputs/apk/mainline/release/*-unsigned.apk
           if-no-files-found: error
           retention-days: 7
