@@ -2,9 +2,11 @@
 package org.still.companion
 
 import java.time.LocalDate
+import java.time.Instant
+import java.io.File
 import java.time.ZoneId
 
-fun main() {
+fun main(args: Array<String>) {
     val zone = ZoneId.of("Europe/Berlin")
     val spring = dayRange(LocalDate.of(2026, 3, 29), zone)
     val autumn = dayRange(LocalDate.of(2026, 10, 25), zone)
@@ -53,5 +55,64 @@ fun main() {
     check(settingDecision(pref.copy(editable=false), "300", "60") == SettingDecision.UNAVAILABLE)
     check(settingDecision(null, "300", "60") == SettingDecision.UNAVAILABLE)
     check(settingOptions(WatchSetting.OXYGEN).map { it.value } == listOf("false", "true"))
+    val watches = listOf(Watch("test-a", "Test A", Connection.DISCONNECTED, null), Watch("test-b", "Test B", Connection.CONNECTED, null))
+    fun select(id: String?) = selectDevice(watches, id, { it.id }, { it.connection == Connection.CONNECTED })
+    check(select(null)?.id == "test-b")
+    check(select("test-a")?.id == "test-a")
+    check(select("missing") == null)
+    check(selectDevice(emptyList<Watch>(), null, { it.id }, { true }) == null)
+    val defaultLayout = DashboardLayout.decode()
+    check(defaultLayout.visible == dashboardMetrics && defaultLayout.showNight)
+    val migrated = DashboardLayout.decode("STEPS,BOGUS,STEPS,HRV,HEART", "HEART,HRV,UNKNOWN", false)
+    check(migrated.order == listOf(Metric.STEPS, Metric.HRV, Metric.SLEEP, Metric.OXYGEN, Metric.RESPIRATION, Metric.TEMPERATURE))
+    check(migrated.hidden == setOf(Metric.HRV) && !migrated.showNight)
+    check(migrated.toggle(Metric.HEART) == migrated)
+    check(migrated.toggle(Metric.HRV).visible == migrated.order)
+    check(migrated.move(Metric.STEPS, -1) == migrated)
+    check(migrated.move(Metric.STEPS, 3) == migrated)
+    check(migrated.move(Metric.HRV, -1).order.first() == Metric.HRV)
+    check(migrated.night(true).showNight)
+    val reordered = migrated.move(Metric.SLEEP, -1).toggle(Metric.STEPS)
+    check(DashboardLayout.decode(reordered.order.joinToString(",") { it.name }, reordered.hidden.joinToString(",") { it.name }, reordered.showNight) == reordered)
+    val today = LocalDate.of(2026, 11, 30)
+    check(parseExportSelection("2026-03-29", "2026-03-29", zone, today)?.days == 1L)
+    check(parseExportSelection("2026-03-01", "2026-03-31", zone, today)?.days == 31L)
+    check(parseExportSelection("2026-03-01", "2026-04-01", zone, today) == null)
+    check(parseExportSelection("2026-03-30", "2026-03-29", zone, today) == null)
+    check(parseExportSelection("2026-02-30", "2026-03-01", zone, today) == null)
+    check(parseExportSelection("2026-11-30", "2026-12-01", zone, today) == null)
+    check(parseExportSelection("1969-12-31", "1970-01-03", zone, today) == null)
+    check(runCatching { ExportSelection(LocalDate.of(2040, 1, 1), LocalDate.of(2040, 1, 1), zone) }.isFailure)
+    val selection = ExportSelection(LocalDate.of(2026, 3, 29), LocalDate.of(2026, 3, 30), zone)
+    check(selection.filename(ExportFormat.CSV) == "still-daily-2026-03-29-to-2026-03-30.csv")
+    val created = Instant.parse("2026-11-30T12:00:00Z")
+    val first = Daily(selection.first, spring, mapOf(
+        Metric.HEART to Reading(Availability.AVAILABLE, 72.0, spring.from + 60_000, "Recorded, \"quoted\"\nline · 😀"),
+        Metric.STEPS to Reading(Availability.AVAILABLE, 0.0, spring.from + 60_000, "Step intervals"),
+        Metric.HRV to Reading(Availability.ERROR),
+        Metric.OXYGEN to Reading(Availability.UNSUPPORTED),
+        Metric.SLEEP to Reading(Availability.MISSING),
+        Metric.RESPIRATION to Reading(Availability.UNVERIFIED),
+        Metric.TEMPERATURE to Reading(Availability.AVAILABLE, -0.5, spring.from + 60_000, "=synthetic_formula")),
+        heart = listOf(Point(spring.from + 60_000, 199.0)))
+    val second = Daily(selection.last, next, mapOf(Metric.HEART to Reading(Availability.MISSING)))
+    val export = HealthExport("AMAZFITACTIVE2ROUND", selection, created, listOf(first, second))
+    check(export.rowCount == 16 && export.recordedCount == 3 && export.errorCount == 1)
+    check(runCatching { HealthExport("Alias with private name", selection, created, listOf(first, second)) }.isFailure)
+    check(runCatching { HealthExport("MODEL", selection, created, listOf(second, first)) }.isFailure)
+    check(runCatching { HealthExport("MODEL", selection, created, listOf(first, second.copy(range=spring))) }.isFailure)
+    check(csvCell("=1+1") == "\"'=1+1\"")
+    check(csvCell("  @command") == "\"'  @command\"")
+    check(csvCell("-0.5") == "\"-0.5\"")
+    check(csvCell(null) == "")
+    check(jsonString("a\n\t\u0000\"") == "\"a\\n\\t\\u0000\\\"\"")
+    val csv = export.serialize(ExportFormat.CSV)
+    val json = export.serialize(ExportFormat.JSON)
+    check(!csv.contains("199.0") && !json.contains("199.0"))
+    if (args.isNotEmpty()) {
+        File(args[0], "fixture.csv").writeText(csv, Charsets.UTF_8)
+        File(args[0], "fixture.json").writeText(json, Charsets.UTF_8)
+    }
+    println("PASS: strict device selection, dashboard migration, visibility, reorder, reset, range bounds, schema invariants, safe CSV/JSON escaping, status/zero and export scope")
     println("PASS: DST, missing/zero readings, invalid BPM, duplicate/conflicting timestamps, chart gaps/decimation, daily activity history and capability/stale-request checks")
 }

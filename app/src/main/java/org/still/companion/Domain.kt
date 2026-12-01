@@ -19,7 +19,7 @@ data class Point(val at: Long, val value: Double)
 data class Reading(val availability: Availability, val value: Double? = null, val at: Long? = null, val source: String? = null) {
     init { require((availability == Availability.AVAILABLE) == (value != null)); require(value == null || value.isFinite()) }
 }
-data class Watch(val id: String, val name: String, val connection: Connection, val battery: Int?, val canSync: Boolean = false, val canReconnect: Boolean = false, val actions: Set<WatchAction> = emptySet())
+data class Watch(val id: String, val name: String, val connection: Connection, val battery: Int?, val canSync: Boolean = false, val canReconnect: Boolean = false, val actions: Set<WatchAction> = emptySet(), val modelCode: String = "UNKNOWN", val canDisconnect: Boolean = false, val canForget: Boolean = false)
 data class Range(val from: Long, val until: Long) { init { require(from < until) }; operator fun contains(at: Long) = at >= from && at < until }
 data class ActivityRecord(val at: Long, val bpm: Int?, val steps: Int?)
 enum class SleepStage(val label: String) { AWAKE("Awake"), REM("REM"), LIGHT("Light"), DEEP("Deep") }
@@ -32,11 +32,18 @@ data class Snapshot(val watches: List<Watch> = emptyList(), val selected: Watch?
 data class Request(val deviceId: String?, val day: LocalDate, val period: Period, val zone: ZoneId = ZoneId.systemDefault(), val activityHistory: Boolean = false, val deviceOnly: Boolean = false)
 interface StillRepository {
     suspend fun load(request: Request): Snapshot
+    suspend fun prepareExport(deviceId: String, selection: ExportSelection): HealthExport
     /** The result is a request acknowledgement, not a confirmed watch sync. */
     suspend fun sync(deviceId: String): String
     suspend fun reconnect(deviceId: String): String
+    suspend fun disconnect(deviceId: String): String
     suspend fun changeSetting(deviceId: String, setting: WatchSetting, expected: String?, value: String): String
 }
+/** A missing explicit selection must never fall back to another person's/device's records. */
+fun <T> selectDevice(devices: List<T>, requestedId: String?, id: (T) -> String, ready: (T) -> Boolean): T? =
+    if (requestedId != null) devices.firstOrNull { id(it) == requestedId }
+    else devices.firstOrNull(ready) ?: devices.firstOrNull()
+
 fun dayRange(day: LocalDate, zone: ZoneId): Range = Range(day.atStartOfDay(zone).toInstant().toEpochMilli(), day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
 fun periodRange(day: LocalDate, period: Period, zone: ZoneId) = Range(dayRange(day.minusDays(period.days - 1),zone).from,dayRange(day,zone).until)
 fun isValidBpm(value: Int?) = value != null && value in 1..254

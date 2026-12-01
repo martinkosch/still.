@@ -76,8 +76,17 @@ private data class LoadState(val request: Request? = null, val snapshot: Snapsho
 @Composable
 fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: StateFlow<Int>,
              openPair: () -> Unit, openSettings: (String) -> Unit, openData: () -> Unit,
-             openAppSettings: () -> Unit, openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit) {
+             openAppSettings: () -> Unit, openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit,
+             preferences: StillUiPreferences, setScreenProtection: (Boolean) -> Unit,
+             openPermissions: () -> Unit, openNotificationAccess: () -> Unit, forgetWatch: (Watch, Boolean) -> Unit) {
     MaterialTheme(colorScheme = scheme) {
+        var layout by remember { mutableStateOf(preferences.dashboard()) }
+        var screenProtected by remember { mutableStateOf(preferences.protectScreens()) }
+        var dashboardOpen by remember { mutableStateOf(false) }
+        var privacyOpen by remember { mutableStateOf(false) }
+        var exportWatch by remember { mutableStateOf<Watch?>(null) }
+        var forgetTarget by remember { mutableStateOf<Watch?>(null) }
+        var backupWarning by remember { mutableStateOf(false) }
         var tab by rememberSaveable { mutableStateOf(Tab.TODAY.name) }
         var dayText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
         var periodText by rememberSaveable { mutableStateOf(Period.WEEK.name) }
@@ -115,15 +124,19 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         }
         val snapshot = loaded.snapshot?.takeIf { loaded.request == req }
         val watch = snapshot?.selected
+        // Lock the initial default for this activity session; subsequent refreshes must stay on that watch.
+        LaunchedEffect(watch?.id, selectedId) {
+            if (selectedId == null && watch != null) selectedId = watch.id
+        }
         val daily = snapshot?.daily ?: Daily(day,dayRange(day,zone))
         val loading = loaded.request != req || loaded.loading
-        fun command(sync: Boolean) {
+        fun command(action: suspend (String) -> String) {
             val id = watch?.id ?: return
             if (actionRunning) return
             actionRunning = true
             scope.launch {
                 try {
-                    message = if(sync) repository.sync(id) else repository.reconnect(id)
+                    message = action(id)
                     revision++
                 } catch (e: CancellationException) { throw e }
                   catch (_: Exception) { message = "Request could not be sent. Check the original device controls." }
@@ -160,15 +173,26 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                         DaySelector(day, {dayText=day.minusDays(1).toString()}, {dayText=day.plusDays(1).toString()}, {dayText=LocalDate.now().toString()})
                     }
                     when (Tab.valueOf(tab)) {
-                        Tab.TODAY -> Today(daily,zone,loading){detail=it}
+                        Tab.TODAY -> Today(daily,zone,loading,layout,{dashboardOpen=true}){detail=it}
                         Tab.HISTORY -> History(daily,snapshot?.trends.orEmpty(),period,{periodText=it.name},zone,loading){detail=it}
-                        Tab.DEVICE -> Device(snapshot,selectedId,{selectedId=it},{revision++},{command(true)},{command(false)},openLegacy,actionRunning,openPair,openSettings,openData,openAppSettings,openChannel,openWatchAction){ item -> watch?.id?.let { pendingSetting=it to item } }
+                        Tab.DEVICE -> Device(snapshot,selectedId,{selectedId=it},{revision++},{command(repository::sync)},{command(repository::reconnect)},openLegacy,actionRunning,openPair,openSettings,{backupWarning=true},openAppSettings,openChannel,openWatchAction,{dashboardOpen=true},{privacyOpen=true},{exportWatch=it},{command(repository::disconnect)},{forgetTarget=it}){ item -> watch?.id?.let { pendingSetting=it to item } }
                     }
                     if (tab != Tab.DEVICE.name) TextButton(onClick={revision++},enabled=!loading,modifier=Modifier.align(Alignment.CenterHorizontally)){Text("Refresh local data")}
                     Spacer(Modifier.height(8.dp))
                 }
             }
         }
+        if (dashboardOpen) DashboardDialog(layout, { layout = it; preferences.saveDashboard(it) }, { dashboardOpen = false })
+        if (privacyOpen) PrivacyDialog(screenProtected, { screenProtected = it; preferences.saveScreenProtection(it); setScreenProtection(it) },
+            openPermissions, openNotificationAccess, { privacyOpen = false; backupWarning = true }, openLegacy, { privacyOpen = false })
+        if (backupWarning) BackupWarningDialog({ backupWarning = false; openData() }, { backupWarning = false })
+        forgetTarget?.let { target -> ForgetWatchDialog(target, { forgetTarget = null }) { deleteFiles ->
+            forgetTarget = null
+            selectedId = target.id // Do not automatically switch to another watch after deletion.
+            forgetWatch(target, deleteFiles)
+            revision++
+        } }
+        HealthExportFlow(repository, exportWatch, zone, day) { exportWatch = null }
         pendingSetting?.let { (id, item) ->
             // The original device identity is captured when the dialog is opened.
             AlertDialog(onDismissRequest={pendingSetting=null},title={Text(item.setting.title)},text={Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -219,7 +243,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
     }
     Text(if(loading)"Reading local data…" else r?.availability?.label ?: Availability.UNVERIFIED.label,color=Secondary,style=MaterialTheme.typography.labelSmall)
 }
-@Composable private fun Today(d:Daily,zone:ZoneId,loading:Boolean,onMetric:(Metric)->Unit){
+@Composable private fun Today(d:Daily,zone:ZoneId,loading:Boolean,layout:DashboardLayout,customize:()->Unit,onMetric:(Metric)->Unit){
     Heading(if(d.day==LocalDate.now(zone))"Your day." else "Your day.")
     Panel(Modifier.fillMaxWidth(),{onMetric(Metric.HEART)}){
         Text("Heart rate",color=Secondary,style=MaterialTheme.typography.titleSmall)
@@ -235,17 +259,19 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         }}
         if(d.range.until-d.range.from!=86_400_000L) Text("Local clock change: chart spans ${ (d.range.until-d.range.from)/3_600_000 } hours; time positions follow elapsed time.",color=Secondary,style=MaterialTheme.typography.labelSmall)
     }
-    val metrics=listOf(Metric.HRV,Metric.STEPS,Metric.SLEEP,Metric.OXYGEN,Metric.RESPIRATION,Metric.TEMPERATURE)
+    val metrics=layout.visible
     metrics.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         pair.forEach{metric -> Panel(Modifier.weight(1f).heightIn(min=126.dp),{onMetric(metric)}){
             Text(metric.title,color=Secondary,style=MaterialTheme.typography.labelLarge)
             ReadingText(metric,d.readings[metric],loading)
         }}
+        if(pair.size==1) Spacer(Modifier.weight(1f))
     }}
-    Panel(Modifier.fillMaxWidth(),{onMetric(Metric.SLEEP)}){
+    if(layout.showNight) Panel(Modifier.fillMaxWidth(),{onMetric(Metric.SLEEP)}){
         Text("Last night",style=MaterialTheme.typography.titleMedium)
         if(d.sleep==null){Text("No verified sleep timeline available.",color=Secondary,style=MaterialTheme.typography.bodySmall)} else SleepTimeline(d.sleep,zone)
     }
+    TextButton(onClick=customize,modifier=Modifier.fillMaxWidth()){Text("Customize dashboard")}
 }
 @Composable private fun TimeChart(points:List<Point>,range:Range,gap:Long,modifier:Modifier,description:String){
     val segments=remember(points,range,gap){chartSegments(points,range,gap)}
@@ -300,12 +326,12 @@ private val groups=linkedMapOf(
     "Advanced" to "Firmware, routes, exports, backups, logs, pairing and reset",
     "App settings" to "Theme, visibility, permissions, storage, licensing and version"
 )
-@Composable private fun Device(snapshot:Snapshot?,selectedId:String?,select:(String)->Unit,refresh:()->Unit,sync:()->Unit,reconnect:()->Unit,legacy:(()->Unit)?,busy:Boolean,openPair:()->Unit,openSettings:(String)->Unit,openData:()->Unit,openAppSettings:()->Unit,openChannel:()->Unit,openWatchAction:(String,WatchAction)->Unit,onSetting:(WatchPreference)->Unit){
+@Composable private fun Device(snapshot:Snapshot?,selectedId:String?,select:(String)->Unit,refresh:()->Unit,sync:()->Unit,reconnect:()->Unit,legacy:(()->Unit)?,busy:Boolean,openPair:()->Unit,openSettings:(String)->Unit,openData:()->Unit,openAppSettings:()->Unit,openChannel:()->Unit,openWatchAction:(String,WatchAction)->Unit,customize:()->Unit,privacy:()->Unit,export:(Watch)->Unit,disconnect:()->Unit,forget:(Watch)->Unit,onSetting:(WatchPreference)->Unit){
     Heading("Your watch.")
     val watch=snapshot?.selected
     Panel(Modifier.fillMaxWidth()){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){WatchGlyph();Column(Modifier.weight(1f)){Text(watch?.name ?: "No watch selected",style=MaterialTheme.typography.titleLarge);Text(watch?.connection?.label ?: "Pair through the backend",color=Secondary)}}
-        if(snapshot!=null && snapshot.watches.size>1){Text("Select a device",color=Secondary);snapshot.watches.forEach{w->Row(Modifier.fillMaxWidth().clickable{select(w.id)}.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=w.id==(watch?.id ?: selectedId),onClick={select(w.id)});Text(w.name,Modifier.weight(1f))}}}
+        if(snapshot!=null && (snapshot.watches.size>1 || (watch==null && snapshot.watches.isNotEmpty()))){Text("Select a device",color=Secondary);snapshot.watches.forEach{w->Row(Modifier.fillMaxWidth().clickable{select(w.id)}.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=w.id==(watch?.id ?: selectedId),onClick={select(w.id)});Text(w.name,Modifier.weight(1f))}}}
         val battery=watch?.battery
         if(battery!=null){Text("Battery · $battery%",color=Secondary);LinearProgressIndicator(progress={battery/100f},modifier=Modifier.fillMaxWidth(),color=Sage,trackColor=Line)} else Text("Battery · not reported",color=Secondary)
         Text("Last successful sync · not yet verified",color=Secondary,style=MaterialTheme.typography.bodySmall)
@@ -315,6 +341,7 @@ private val groups=linkedMapOf(
             Button(onClick=sync,enabled=watch?.canSync==true&&!busy,modifier=Modifier.weight(1f)){Text("Sync")}
             OutlinedButton(onClick=reconnect,enabled=watch?.canReconnect==true&&!busy,modifier=Modifier.weight(1f)){Text("Reconnect")}
         }
+        if (watch?.canDisconnect == true) OutlinedButton(onClick=disconnect,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Disconnect")}
         OutlinedButton(onClick=refresh,modifier=Modifier.fillMaxWidth()){Text("Refresh local status")}
     }
     snapshot?.weather?.let { weather -> Panel(Modifier.fillMaxWidth()) {
@@ -345,6 +372,13 @@ private val groups=linkedMapOf(
         Text("Use the existing controls for features not yet redesigned, including pairing and authorization.",color=Secondary,style=MaterialTheme.typography.bodySmall)
         Button(onClick=legacy,modifier=Modifier.fillMaxWidth()){Text("Open existing controls")}
     }
+    Panel(Modifier.fillMaxWidth()) {
+        Text("Your data.",style=MaterialTheme.typography.titleMedium)
+        Text("Read and export local summaries, or manage existing backups and permissions.",color=Secondary,style=MaterialTheme.typography.bodySmall)
+        Button(onClick={watch?.let(export)},enabled=watch!=null&&!busy,modifier=Modifier.fillMaxWidth()){Text("Export CSV / JSON")}
+        OutlinedButton(onClick=customize,modifier=Modifier.fillMaxWidth()){Text("Customize dashboard")}
+        OutlinedButton(onClick=privacy,modifier=Modifier.fillMaxWidth()){Text("Privacy and data controls")}
+    }
     groups.forEach{(title,description)->var expanded by rememberSaveable(title){mutableStateOf(false)};Panel(Modifier.fillMaxWidth()){
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{expanded=!expanded},verticalAlignment=Alignment.CenterVertically){Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Icon(if(expanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,if(expanded)"Collapse $title" else "Expand $title",tint=Secondary)}
         if(expanded){
@@ -355,7 +389,11 @@ private val groups=linkedMapOf(
             if(title in listOf("Watch", "Health monitoring", "Everyday features", "Notifications", "Integrations") && watch!=null)
                 TextButton(onClick={openSettings(watch.id)}){Text("Open watch settings")}
             if(title=="Notifications") TextButton(onClick=openChannel){Text("Connection notification settings")}
-            if(title=="Advanced") {TextButton(onClick=openData){Text("Local import, export and backup")};TextButton(onClick=openPair){Text("Pair another device")}}
+            if(title=="Advanced") {
+                TextButton(onClick=openData){Text("Existing full backup / restore")}
+                TextButton(onClick=openPair){Text("Pair another device")}
+                if(watch!=null) TextButton(onClick={forget(watch)},enabled=watch.canForget&&!busy){Text("Forget watch and delete local data",color=if(watch.canForget&&!busy) MaterialTheme.colorScheme.error else Muted)}
+            }
             if(title in listOf("App settings", "Notifications", "Integrations")) TextButton(onClick=openAppSettings){Text("Open app settings")}
             if(legacy!=null) TextButton(onClick=legacy){Text("All existing controls")}
         }

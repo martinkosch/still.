@@ -8,6 +8,8 @@ import android.content.IntentFilter
 import android.os.Bundle
 import android.os.Build
 import android.provider.Settings
+import android.net.Uri
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -21,6 +23,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.ConfigureAlarms
 import nodomain.freeyourgadget.gadgetbridge.activities.ConfigureReminders
 import nodomain.freeyourgadget.gadgetbridge.activities.OpenFwAppInstallerActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.DataManagementActivity
+import nodomain.freeyourgadget.gadgetbridge.activities.DeviceDeleteActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.SettingsActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryActivityV2
@@ -37,6 +40,8 @@ class StillActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(0xFF151F19.toInt()), SystemBarStyle.dark(0xFF151F19.toInt()))
+        val preferences = StillUiPreferences(this)
+        applyScreenProtection(preferences.protectScreens())
         val repository = GadgetbridgeRepository()
         setContent {
             StillApp(repository, openLegacy = { startActivity(Intent(this, ControlCenterv2::class.java)) },
@@ -51,8 +56,34 @@ class StillActivity : ComponentActivity() {
                             .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                             .putExtra(Settings.EXTRA_CHANNEL_ID, GB.NOTIFICATION_CHANNEL_ID_CONNECTION_STATUS))
                     } else startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
-                }, openWatchAction = ::openWatchAction)
+                }, openWatchAction = ::openWatchAction,
+                preferences = preferences, setScreenProtection = ::applyScreenProtection,
+                openPermissions = { openSystemSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) },
+                openNotificationAccess = { openSystemSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+                forgetWatch = ::forgetWatch)
         }
+    }
+    private fun applyScreenProtection(enabled: Boolean) {
+        if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+    private fun openSystemSettings(intent: Intent) {
+        try { startActivity(intent) }
+        catch (_: android.content.ActivityNotFoundException) {
+            Toast.makeText(this, "Open the corresponding settings in Android manually.", Toast.LENGTH_SHORT).show()
+        }
+    }
+    /** DeviceDeleteActivity starts deleting immediately; only call it after the explicit Compose confirmation. */
+    private fun forgetWatch(watch: Watch, deleteFiles: Boolean) {
+        val device = GBApplication.app().deviceManager.getDeviceByAddress(watch.id)
+        if (device == null || device.type.name != watch.modelCode || device.isBusy) {
+            Toast.makeText(this, "The selected watch is no longer available or is busy. Nothing was requested.", Toast.LENGTH_LONG).show()
+            changes.value++
+            return
+        }
+        startActivity(Intent(this, DeviceDeleteActivity::class.java)
+            .putExtra(DeviceDeleteActivity.EXTRA_DEVICE, device)
+            .putExtra(DeviceDeleteActivity.EXTRA_DELETE_FILES, deleteFiles))
     }
     private fun openWatchAction(id: String, action: WatchAction) {
         val device = GBApplication.app().deviceManager.getDeviceByAddress(id)

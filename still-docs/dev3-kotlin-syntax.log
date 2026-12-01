@@ -1,0 +1,1 @@
+PASS: parsed 10 Kotlin files with local compiler PSI (syntax only; Android types and Compose transformations not checked)

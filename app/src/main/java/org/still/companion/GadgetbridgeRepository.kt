@@ -14,6 +14,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.SleepSession
 import nodomain.freeyourgadget.gadgetbridge.model.TimeSample
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather
+import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import java.time.Instant
 
 /** A thin facade over the existing Gadgetbridge database and device service. */
@@ -30,7 +31,9 @@ class GadgetbridgeRepository : StillRepository {
             device.getBatteryLevel(0).takeIf { it in 0..100 },
             canSync = device.isInitialized && !device.isBusy && device.deviceCoordinator.supportsDataFetching(device),
             canReconnect = !device.isConnected && !device.isConnecting && !device.isBusy,
-            actions = watchActions(device))
+            actions = watchActions(device), modelCode = device.type.name,
+            canDisconnect = (device.isConnected || device.isConnecting) && !device.isBusy,
+            canForget = !device.isBusy)
     }
 
     private fun watchActions(device: GBDevice): Set<WatchAction> = buildSet {
@@ -51,19 +54,40 @@ class GadgetbridgeRepository : StillRepository {
         ZeppSettingsBridge.request(device, setting, expected, value)
     }
 
-    override suspend fun load(request: Request): Snapshot {
+    override suspend fun prepareExport(deviceId: String, selection: ExportSelection): HealthExport {
+        val model = withContext(Dispatchers.Main.immediate) {
+            devices().firstOrNull { it.address == deviceId }?.type?.name ?: error("Selected watch unavailable")
+        }
+        val days = mutableListOf<Daily>()
+        for (day in selection.dates()) {
+            coroutineContext.ensureActive()
+            val snapshot = loadLocal(Request(deviceId, day, Period.WEEK, selection.zone), includeDeviceExtras = false)
+            // load() does not fall back when an ID is supplied. Abort if the selected watch disappears.
+            check(snapshot.selected?.let { it.id == deviceId && it.modelCode == model } == true)
+            // Export only summaries. Do not retain the chart samples or stage timeline.
+            days += snapshot.daily.copy(heart = emptyList(), sleep = null)
+        }
+        return HealthExport(model, selection, Instant.now(), days.toList())
+    }
+
+    override suspend fun load(request: Request): Snapshot = loadLocal(request, includeDeviceExtras = true)
+
+    private suspend fun loadLocal(request: Request, includeDeviceExtras: Boolean): Snapshot {
         // DeviceManager's list is maintained on the main thread. Copy it before DB work.
         val (device, watches, settings) = withContext(Dispatchers.Main.immediate) {
             val all = devices()
-            val selected = all.firstOrNull { it.address == request.deviceId }
-                ?: all.firstOrNull { it.isInitialized } ?: all.firstOrNull()
-            Triple(selected, all.map(::watch), selected?.let(ZeppSettingsBridge::read).orEmpty())
+            // Never silently change to another watch when an explicit selection disappears.
+            val selected = selectDevice(all, request.deviceId, { it.address }, { it.isInitialized })
+            // Export never needs settings values or the weather cache. Leave those out of its query path.
+            val settings = if (includeDeviceExtras) selected?.let(ZeppSettingsBridge::read).orEmpty() else emptyList()
+            Triple(selected, all.map(::watch), settings)
         }
         val range = dayRange(request.day, request.zone)
         val selected = watches.firstOrNull { it.id == device?.address }
         if (device == null) return Snapshot(watches, null, Daily(request.day, range),
-            backendNote = "Pair your watch in Device. Existing Gadgetbridge setup and authentication are available there.")
-        if (request.deviceOnly) return Snapshot(watches, selected, Daily(request.day, range), weather = localWeather(), settings = settings)
+            backendNote = if (request.deviceId != null && watches.isNotEmpty()) "The selected watch is unavailable. Select another in Device."
+            else "Pair your watch in Device. Existing Gadgetbridge setup and authentication are available there.")
+        if (request.deviceOnly) return Snapshot(watches, selected, Daily(request.day, range), weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
         return withContext(Dispatchers.IO) {
             GBApplication.acquireDbReadOnly().use { db ->
                 val dao = db.daoSession
@@ -167,7 +191,7 @@ class GadgetbridgeRepository : StillRepository {
                     readings[Metric.SLEEP] = Reading(Availability.ERROR)
                     trends += Trend(Metric.SLEEP, span, availability = Availability.ERROR)
                 }
-                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep), trends, weather = localWeather(), settings = settings)
+                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep), trends, weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
             }
         }
     }
@@ -226,4 +250,16 @@ class GadgetbridgeRepository : StillRepository {
         GBApplication.deviceService(device).connect()
         "Connection requested. Check the reported device status."
     }
+
+    override suspend fun disconnect(deviceId: String): String = withContext(Dispatchers.Main.immediate) {
+        val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext "Watch no longer available."
+        if (!watch(device).canDisconnect) return@withContext "Watch is not connected, or is busy."
+        // Match upstream's explicit disconnect behavior (GBDeviceAdapterv2): remove the last-connected entry.
+        GBApplication.deviceService(device).disconnect()
+        val prefs = GBApplication.getPrefs()
+        val last = prefs.getStringSet(GBPrefs.LAST_DEVICE_ADDRESSES, emptySet<String>())
+        if (deviceId in last) prefs.preferences.edit().putStringSet(GBPrefs.LAST_DEVICE_ADDRESSES, last - deviceId).apply()
+        "Disconnection requested. Check the reported connection status. Pairing and local records are retained."
+    }
+
 }
