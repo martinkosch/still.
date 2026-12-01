@@ -8,9 +8,9 @@
     <string name="still_notification_daily">Today’s activity</string>
     <string name="still_notification_public">Activity service running</string>
     <string name="still_notification_steps">steps</string>
-    <string name="still_notification_calories">active kcal</string>
+    <string name="still_notification_pai">PAI today</string>
     <string name="still_notification_battery">watch battery</string>
-    <string name="still_notification_distance">distance · km</string>
+    <string name="still_notification_workout">workout · min</string>
     <string name="still_notification_intensity">intensity · min</string>
-    <string name="still_notification_floors">floors</string>
+    <string name="still_notification_resting">resting · bpm</string>
 </resources>

@@ -34,9 +34,11 @@ for part in ['setOngoing(true)','setSilent(true)','setOnlyAlertOnce(true)','setP
     assert part in controller,part
 for forbidden in ['GBApplication.deviceService(', 'onFetchRecordedData(', 'startForeground(', 'startService(', 'AppWidgetProvider', 'WorkManager', 'AlarmManager']:
     assert forbidden not in controller+reader,forbidden
-for part in ['acquireDbReadOnly','supportsActiveCalories','supportsActivityDistance','supportsPaiTime','getAllActivitySamples','intensityMinutes']:
+for part in ['acquireDbReadOnly','getHeartRateRestingSampleProvider','getPaiSampleProvider','paiToday','supportsRecordedActivities','supportsPaiTime','getAllActivitySamples','intensityMinutes']:
     assert part in reader,part
-assert 'getSleepSessionProvider' not in reader and 'baseActivitySummaryDao' not in reader
+assert 'getSleepSessionProvider' not in reader and 'getActivityTrackProvider' not in reader
+assert 'baseActivitySummaryDao' in reader and 'BaseActivitySummaryDao.Properties.DeviceId.eq(dbId)' in reader
+assert 'supportsActiveCalories' not in reader and 'supportsActivityDistance' not in reader
 service=(base/'nodomain/freeyourgadget/gadgetbridge/service/DeviceCommunicationService.java').read_text()
 gb=(base/'nodomain/freeyourgadget/gadgetbridge/util/GB.java').read_text()
 assert service.count('StillActivityNotification.start(this)')==1
@@ -49,7 +51,7 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox'])
     for width in (320,390,800):
         page=browser.new_page(viewport={'width':width,'height':650})
-        page.set_content((root/'still-docs/notification-dev5.6.html').read_text())
+        page.set_content((root/'still-docs/notification-dev5.7.html').read_text())
         assert page.locator('.metric:visible').count()==6
         assert page.locator('[data-kind=battery] .value').text_content()=='82\u00a0%'
         page.locator('.arrow').click()
@@ -57,7 +59,7 @@ with sync_playwright() as pw:
         assert page.locator('[data-kind=battery]').is_visible()
         page.locator('.arrow').click()
         assert page.locator('.metric:visible').count()==6
-        page.locator('[data-mode=active2]').click()
+        page.locator('[data-mode=partial]').click()
         assert page.locator('.metric:visible').count()==3
         assert not page.locator('.arrow').is_visible()
         page.locator('[data-theme=light]').click()

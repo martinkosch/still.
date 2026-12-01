@@ -8,31 +8,33 @@ import java.time.ZoneId
 
 fun main(args: Array<String>) {
     // Notification values stay scoped to the current day and selected watch.
-    val notificationRange = Range(1000L, 10_000L)
+    val notificationRange = Range(100_000L, 10_000_000L)
     val notificationSamples = listOf(
-        NotificationInterval(999L, 99, 60, 99_000, 9000), // previous day
-        NotificationInterval(1000L, 10, 60, 1500, 1000),
-        NotificationInterval(1000L, 10, 60, 1500, 1000), // exact duplicate
-        NotificationInterval(2000L, 0, 60, 0, 0), // genuine zero
-        NotificationInterval(3000L, 2, 60, null, null),
-        NotificationInterval(3000L, 3, 60, 500, -1), // conflict
-        NotificationInterval(4000L, 20, 70, 2500, 2000),
-        NotificationInterval(9000L, 100, 65, 99_000, 9000), // future clock skew
-        NotificationInterval(10_000L, 99, 60, 99_000, 9000))
-    val notificationDay = notificationDaily(notificationSamples,listOf(Point(1000,0.0),Point(2000,20.0),Point(2000,21.0),Point(5000,38.0),Point(9000,99.0)),notificationRange,6000)
-    check(notificationDay == NotificationDaily(30,4000,3000,38,null))
-    check(notificationDaily(emptyList(),emptyList(),notificationRange,6000) == NotificationDaily())
-    check(notificationDaily(listOf(NotificationInterval(1000,0,null,0,0)),listOf(Point(1000,0.0)),notificationRange,6000) == NotificationDaily(0,0,0,0))
+        ActivityRecord(99_999,60,99), ActivityRecord(100_000,60,10),
+        ActivityRecord(100_000,60,10), ActivityRecord(200_000,60,0),
+        ActivityRecord(300_000,60,2), ActivityRecord(300_000,60,3),
+        ActivityRecord(400_000,70,20), ActivityRecord(9_000_000,65,100))
+    val intensity = listOf(Point(100_000,0.0),Point(200_000,20.0),Point(200_000,21.0),Point(500_000,38.0),Point(9_000_000,99.0))
+    val pai = listOf(Point(100_000,0.0),Point(200_000,4.0),Point(500_000,12.0),Point(500_001,-1.0),Point(9_000_000,99.0))
+    val resting = listOf(Point(99_999,50.0),Point(100_000,58.0),Point(200_000,0.0),Point(500_000,55.0),Point(500_001,255.0),Point(9_000_000,70.0))
+    val workouts = listOf(NotificationWorkout(40_000,160_000),NotificationWorkout(100_000,160_000),NotificationWorkout(140_000,220_000),NotificationWorkout(300_000,420_000),NotificationWorkout(300_000,420_000),NotificationWorkout(500_000,9_000_000),NotificationWorkout(70_000,90_000),NotificationWorkout(500_000,400_000))
+    val notificationDay = notificationDaily(notificationSamples,intensity,pai,resting,workouts,notificationRange,6_000_000)
+    check(notificationDay == NotificationDaily(30,38,12.0,240_000,55))
+    check(notificationDaily(emptyList(),emptyList(),emptyList(),emptyList(),emptyList(),notificationRange,6_000_000) == NotificationDaily())
+    check(notificationDaily(listOf(ActivityRecord(100_000,null,0)),listOf(Point(100_000,0.0)),listOf(Point(100_000,0.0)),emptyList(),emptyList(),notificationRange,6_000_000) == NotificationDaily(0,0,0.0))
+    check(notificationDaily(emptyList(),emptyList(),listOf(Point(100_000,5.0),Point(200_000,6.0),Point(200_000,7.0)),emptyList(),emptyList(),notificationRange,6_000_000).paiToday==5.0)
+    check(notificationWorkoutMillis(listOf(NotificationWorkout(50_000,120_000)),notificationRange,6_000_000)==20_000L)
+    check(notificationWorkoutMillis(listOf(NotificationWorkout(500_000,9_000_000)),notificationRange,6_000_000)==null)
     check(notificationDeviceId(WatchSelection("A"),listOf("B"))==null)
     check(notificationDeviceId(WatchSelection("B"),listOf("A","B"))=="B")
     check(notificationDeviceId(WatchSelection(needsChoice=true),listOf("B"))==null)
     check(notificationDeviceId(WatchSelection(),listOf("A","B"))==null)
     check(notificationDeviceId(WatchSelection(),listOf("B"))=="B")
-    val fullNotification = notificationValues(NotificationDaily(6842,412_000,530_000,38,12),82,java.util.Locale.US)
+    val fullNotification = notificationValues(NotificationDaily(6842,38,12.0,2_040_000,55),82,java.util.Locale.US)
     check(fullNotification.map { it.metric } == NotificationMetric.entries.toList())
-    check(fullNotification.map { it.value } == listOf("6,842","412","82","5.3","38","12"))
-    check(notificationValues(NotificationDaily(0,null,null,0),0,java.util.Locale.GERMANY).map { it.value }==listOf("0","0","0"))
-    check(notificationValues(NotificationDaily(6842,null,530_000),-1,java.util.Locale.GERMANY).map { it.value }==listOf("6.842","5,3"))
+    check(fullNotification.map { it.value } == listOf("6,842","38","82","12","34","55"))
+    check(notificationValues(NotificationDaily(0,0,0.0),0,java.util.Locale.GERMANY).map { it.value }==listOf("0","0","0","0"))
+    check(notificationValues(NotificationDaily(steps=6842,workoutMillis=30_000),-1,java.util.Locale.GERMANY).map { it.value }==listOf("6.842","<1"))
     check(notificationValues(null,101,java.util.Locale.US).isEmpty())
     check(BATTERY_UNIT=="\u00a0%")
     val localZone = ZoneId.of("Europe/Berlin")
@@ -40,7 +42,7 @@ fun main(args: Array<String>) {
     check(notificationDayKey("A",notificationBeforeMidnight,localZone).date==LocalDate.of(2026,12,1))
     check(notificationDayKey("A",notificationBeforeMidnight+1000,localZone).date==LocalDate.of(2026,12,2))
     check(notificationDayKey("A",notificationBeforeMidnight+1000,ZoneId.of("UTC")).date==LocalDate.of(2026,12,1))
-    println("PASS: notification per-day intervals, duplicate/future exclusion, actual zeros, latest intensity, device selection, local rollover, formatting and omitted unavailable values")
+    println("PASS: notification daily PAI, resting rate, overlapping and midnight workouts, missing/zero, future/conflict exclusion, watch selection and formatting")
     // Workout selection must share one exact timestamp across all metrics, including sparse data.
     val workoutRange = Range(1000L, 200_001L)
     val h = WorkoutField.HEART; val speed = WorkoutField.SPEED; val elevation = WorkoutField.ELEVATION

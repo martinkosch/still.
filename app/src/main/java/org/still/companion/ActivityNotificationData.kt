@@ -7,20 +7,20 @@ import java.time.ZoneId
 import java.text.NumberFormat
 import java.util.Locale
 
-enum class NotificationMetric { STEPS, CALORIES, BATTERY, DISTANCE, INTENSITY, FLOORS }
+enum class NotificationMetric { STEPS, INTENSITY, BATTERY, PAI, WORKOUT, RESTING }
 
 /** Values are from a single watch and local calendar day. Null is not zero. */
 data class NotificationDaily(
     val steps: Long? = null,
-    val activeCalories: Long? = null, // upstream small calories, not kcal
-    val distanceCm: Long? = null,
     val intensityMinutes: Long? = null,
-    val floors: Long? = null,
+    val paiToday: Double? = null,
+    val workoutMillis: Long? = null,
+    val restingBpm: Int? = null,
 ) {
-    fun hasActivity() = listOf(steps, activeCalories, distanceCm, intensityMinutes, floors).any { it != null && it >= 0 }
+    fun hasActivity() = steps != null || intensityMinutes != null || paiToday != null || workoutMillis != null || restingBpm != null
 }
 
-data class NotificationInterval(val at: Long, val steps: Int?, val bpm: Int?, val calories: Int?, val distanceCm: Int?)
+data class NotificationWorkout(val start: Long, val end: Long)
 data class NotificationMetricValue(val metric: NotificationMetric, val value: String)
 data class NotificationDayKey(val deviceId: String, val date: LocalDate, val zone: ZoneId)
 
@@ -34,38 +34,46 @@ fun notificationDeviceId(selection: WatchSelection, available: List<String>): St
     else -> available.singleOrNull()
 }
 
-/** Ignore missing, future and conflicting samples; preserve actual zero readings. */
-fun notificationDaily(intervals: List<NotificationInterval>, intensity: List<Point>, day: Range, now: Long): NotificationDaily {
-    val inRange = intervals.filter { it.at in day && it.at <= now }
-    // Match the existing Today step calculation, including its duplicate handling.
-    val steps = readingsForActivity(inRange.map { ActivityRecord(it.at, it.bpm, it.steps) }, day)
-        .first[Metric.STEPS]?.value?.toLong()
-    fun sumField(value: (NotificationInterval) -> Int?): Long? {
-        val valid = inRange.groupBy { it.at }.values.mapNotNull { group ->
-            // A missing value is not a recorded zero. Conflicting interval values are discarded.
-            group.map(value).distinct().singleOrNull()?.takeIf { it >= 0 }?.toLong()
-        }
-        return valid.takeIf { it.isNotEmpty() }?.sum()
+/** Elapsed duration of completed recorded sessions within today. Merge overlaps, never count a
+ * session twice, and never assume zero when there is no synced workout evidence. */
+fun notificationWorkoutMillis(workouts: List<NotificationWorkout>, day: Range, now: Long): Long? {
+    val intervals = workouts.filter { it.start >= 0 && it.end > it.start && it.end <= now }
+        .mapNotNull { val from = maxOf(day.from, it.start); val until = minOf(day.until, it.end)
+            if (from < until) NotificationWorkout(from, until) else null }.sortedBy { it.start }
+    if (intervals.isEmpty()) return null
+    var from = intervals.first().start
+    var until = intervals.first().end
+    var total = 0L
+    for (session in intervals.drop(1)) {
+        if (session.start <= until) until = maxOf(until, session.end)
+        else { total += until - from; from = session.start; until = session.end }
     }
-    val latestIntensity = timelinePoints(intensity.filter { it.at <= now && it.value in 0.0..1500.0 }, day).lastOrNull()
-    return NotificationDaily(steps, sumField { it.calories }, sumField { it.distanceCm }, latestIntensity?.value?.toLong())
+    return total + until - from
+}
+
+/** Ignore missing, future and conflicting samples; preserve actual zero readings. */
+fun notificationDaily(intervals: List<ActivityRecord>, intensity: List<Point>, pai: List<Point>, resting: List<Point>,
+                      workouts: List<NotificationWorkout>, day: Range, now: Long): NotificationDaily {
+    val steps = readingsForActivity(intervals.filter { it.at <= now }, day).first[Metric.STEPS]?.value?.toLong()
+    fun latest(points: List<Point>, valid: (Double) -> Boolean) =
+        timelinePoints(points.filter { it.at <= now && valid(it.value) }, day).lastOrNull()?.value
+    return NotificationDaily(steps, latest(intensity) { it in 0.0..1500.0 }?.toLong(),
+        latest(pai) { it.isFinite() && it >= 0 }, notificationWorkoutMillis(workouts, day, now),
+        latest(resting) { it in 1.0..254.0 }?.toInt())
 }
 
 /** The battery percentage remains a unit, not part of the numeric typography. */
 const val BATTERY_UNIT = "\u00a0%"
 fun notificationValues(daily: NotificationDaily?, battery: Int?, locale: Locale): List<NotificationMetricValue> {
     val integers = NumberFormat.getIntegerInstance(locale)
-    val decimals = NumberFormat.getNumberInstance(locale).apply { minimumFractionDigits = 1; maximumFractionDigits = 1 }
     fun longValue(metric: NotificationMetric, number: Long?): NotificationMetricValue? =
         number?.takeIf { it >= 0 }?.let { NotificationMetricValue(metric, integers.format(it)) }
-    // Approved order: compact row of steps, calories, battery; expanded row of distance, intensity, floors.
-    // Missing values are omitted, so remaining values flow into the available cells.
     return listOfNotNull(
         longValue(NotificationMetric.STEPS, daily?.steps),
-        daily?.activeCalories?.takeIf { it >= 0 }?.let { NotificationMetricValue(NotificationMetric.CALORIES, integers.format(it / 1000.0)) },
-        battery?.takeIf { it in 0..100 }?.let { NotificationMetricValue(NotificationMetric.BATTERY, integers.format(it.toLong())) },
-        daily?.distanceCm?.takeIf { it >= 0 }?.let { NotificationMetricValue(NotificationMetric.DISTANCE, decimals.format(it / 100_000.0)) },
         longValue(NotificationMetric.INTENSITY, daily?.intensityMinutes),
-        longValue(NotificationMetric.FLOORS, daily?.floors),
+        battery?.takeIf { it in 0..100 }?.let { NotificationMetricValue(NotificationMetric.BATTERY, integers.format(it.toLong())) },
+        daily?.paiToday?.takeIf { it.isFinite() && it >= 0 }?.let { NotificationMetricValue(NotificationMetric.PAI, integers.format(it)) },
+        daily?.workoutMillis?.takeIf { it > 0 }?.let { NotificationMetricValue(NotificationMetric.WORKOUT, if (it < 60_000) "<1" else integers.format(it / 60_000)) },
+        longValue(NotificationMetric.RESTING, daily?.restingBpm?.takeIf { it in 1..254 }?.toLong()),
     )
 }

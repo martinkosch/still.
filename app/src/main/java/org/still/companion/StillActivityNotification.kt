@@ -242,19 +242,19 @@ object StillActivityNotification {
 
     private fun title(metric: NotificationMetric): Int = when (metric) {
         NotificationMetric.STEPS -> R.string.still_notification_steps
-        NotificationMetric.CALORIES -> R.string.still_notification_calories
+        NotificationMetric.PAI -> R.string.still_notification_pai
         NotificationMetric.BATTERY -> R.string.still_notification_battery
-        NotificationMetric.DISTANCE -> R.string.still_notification_distance
+        NotificationMetric.WORKOUT -> R.string.still_notification_workout
         NotificationMetric.INTENSITY -> R.string.still_notification_intensity
-        NotificationMetric.FLOORS -> R.string.still_notification_floors
+        NotificationMetric.RESTING -> R.string.still_notification_resting
     }
     private fun icon(metric: NotificationMetric): Int = when (metric) {
         NotificationMetric.STEPS -> R.drawable.still_notification_steps
-        NotificationMetric.CALORIES -> R.drawable.still_notification_calories
+        NotificationMetric.PAI -> R.drawable.still_notification_pai
         NotificationMetric.BATTERY -> R.drawable.still_notification_battery
-        NotificationMetric.DISTANCE -> R.drawable.still_notification_distance
+        NotificationMetric.WORKOUT -> R.drawable.still_notification_workout
         NotificationMetric.INTENSITY -> R.drawable.still_notification_intensity
-        NotificationMetric.FLOORS -> R.drawable.still_notification_floors
+        NotificationMetric.RESTING -> R.drawable.still_notification_resting
     }
     private fun styledValue(metric: NotificationMetricValue): CharSequence {
         if (metric.metric != NotificationMetric.BATTERY) return metric.value
