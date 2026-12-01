@@ -1,0 +1,15 @@
+test_alignment_failure (__main__.ReleaseToolChecks.test_alignment_failure) ... ok
+test_debug_fixture (__main__.ReleaseToolChecks.test_debug_fixture) ... ok
+test_debuggable_release (__main__.ReleaseToolChecks.test_debuggable_release) ... ok
+test_incomplete_backup_rules (__main__.ReleaseToolChecks.test_incomplete_backup_rules) ... ok
+test_network_permission (__main__.ReleaseToolChecks.test_network_permission) ... ok
+test_no_overwrite (__main__.ReleaseToolChecks.test_no_overwrite) ... ok
+test_no_pinned_signer (__main__.ReleaseToolChecks.test_no_pinned_signer) ... ok
+test_unsigned (__main__.ReleaseToolChecks.test_unsigned) ... ok
+test_valid_release_fixture (__main__.ReleaseToolChecks.test_valid_release_fixture) ... ok
+test_wrong_signer (__main__.ReleaseToolChecks.test_wrong_signer) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 7.521s
+
+OK

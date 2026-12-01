@@ -13,7 +13,7 @@ enum class Availability(val label: String) {
     AVAILABLE("Recorded"), MISSING("No recorded samples"), UNSUPPORTED("Not supported"),
     UNVERIFIED("Not yet verified"), ERROR("Could not read data")
 }
-enum class Period(val days: Long, val label: String) { WEEK(7,"Week"), MONTH(30,"Month"), YEAR(365,"Year") }
+enum class Period(val label: String) { WEEK("Week"), MONTH("Month"), YEAR("Year") }
 enum class Connection(val label: String) { NONE("No watch paired"), DISCONNECTED("Disconnected"), CONNECTING("Connecting"), CONNECTED("Connected"), INITIALIZING("Initializing") }
 data class Point(val at: Long, val value: Double)
 data class Reading(val availability: Availability, val value: Double? = null, val at: Long? = null, val source: String? = null) {
@@ -25,7 +25,7 @@ data class ActivityRecord(val at: Long, val bpm: Int?, val steps: Int?)
 enum class SleepStage(val label: String) { AWAKE("Awake"), REM("REM"), LIGHT("Light"), DEEP("Deep") }
 data class SleepSegment(val from: Long, val until: Long, val stage: SleepStage) { init { require(from < until) } }
 data class SleepSummary(val from: Long, val until: Long, val segments: List<SleepSegment>)
-data class Daily(val day: LocalDate, val range: Range, val readings: Map<Metric, Reading> = emptyMap(), val heart: List<Point> = emptyList(), val sleep: SleepSummary? = null)
+data class Daily(val day: LocalDate, val range: Range, val readings: Map<Metric, Reading> = emptyMap(), val heart: List<Point> = emptyList(), val sleep: SleepSummary? = null, val series: Map<Metric,List<Point>> = emptyMap())
 data class Trend(val metric: Metric, val range: Range, val readings: List<Point> = emptyList(), val availability: Availability = Availability.UNVERIFIED, val source: String? = null)
 data class LocalWeather(val location: String?, val condition: String?, val celsius: Double?, val at: Long,
     val lowCelsius: Double? = null, val highCelsius: Double? = null, val locationCount: Int = 1)
@@ -56,7 +56,19 @@ fun <T> selectDevice(devices: List<T>, requestedId: String?, id: (T) -> String, 
     else devices.firstOrNull(ready) ?: devices.firstOrNull()
 
 fun dayRange(day: LocalDate, zone: ZoneId): Range = Range(day.atStartOfDay(zone).toInstant().toEpochMilli(), day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
-fun periodRange(day: LocalDate, period: Period, zone: ZoneId) = Range(dayRange(day.minusDays(period.days - 1),zone).from,dayRange(day,zone).until)
+/** Calendar periods use Monday–Sunday weeks, actual month lengths and leap years. */
+fun periodStart(day: LocalDate, period: Period): LocalDate = when (period) {
+    Period.WEEK -> day.minusDays((day.dayOfWeek.value - 1).toLong())
+    Period.MONTH -> day.withDayOfMonth(1)
+    Period.YEAR -> day.withDayOfYear(1)
+}
+fun shiftPeriod(day: LocalDate, period: Period, delta: Long): LocalDate = periodStart(day, period).let {
+    when (period) { Period.WEEK -> it.plusWeeks(delta); Period.MONTH -> it.plusMonths(delta); Period.YEAR -> it.plusYears(delta) }
+}
+fun periodRange(day: LocalDate, period: Period, zone: ZoneId) = Range(dayRange(periodStart(day, period),zone).from, dayRange(shiftPeriod(day, period, 1),zone).from)
+fun historyDate(day: LocalDate, period: Period, today: LocalDate): LocalDate? =
+    periodStart(day, period).takeUnless { it >= periodStart(today, period) }
+
 fun isValidBpm(value: Int?) = value != null && value in 1..254
 fun readingsForActivity(records: List<ActivityRecord>, range: Range): Pair<Map<Metric,Reading>,List<Point>> {
     // Provider samples are per-period counts, not daily cumulative counts. Duplicate timestamps are rejected.

@@ -1,0 +1,1 @@
+PASS: generic weather gzip round trip, legacy quoted text, malformed UTF-8, compressed/expanded limits, truncated gzip, depth and envelope checks

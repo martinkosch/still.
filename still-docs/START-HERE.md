@@ -1,11 +1,11 @@
-# still. — development build 5
+# still. — development build 5.2.1
 
 Native Android source integration, based on the supplied Gadgetbridge source archive. This is a development snapshot, **not a compiled APK or a hardware-tested release**.
 
 ## Baseline and architecture
 
 - Upstream archive commit: `e5507037086e5dd7388a47f731f8ed80f03a1823` (archive metadata), version `2026.11.1`.
-- Build the `mainline` flavor. Its package ID is `org.still.companion` and version suffix is `-still-dev.5` (mainline versionCode 261). The internal Gadgetbridge Java/Kotlin namespace, database, BLE transport, device coordinators, services and legacy activities are retained. The separate upstream Bangle.js variant retains its original launcher and network-permission declarations; it is not the private still. build.
+- Build the `mainline` flavor. Its package ID is `org.still.companion` and version suffix is `-still-dev.5.2.1` (mainline versionCode 262). The internal Gadgetbridge Java/Kotlin namespace, database, BLE transport, device coordinators, services and legacy activities are retained. The separate upstream Bangle.js variant retains its original launcher and network-permission declarations; it is not the private still. build.
 - `app/src/main/java/org/still/companion/StillActivity.kt` is the new launcher; `StillApp.kt` is the Compose UI, `Domain.kt` is the presentation model, and `GadgetbridgeRepository.kt` maps the existing backend. No independent Bluetooth connection or second database is introduced.
 - The entire original upstream source and license notices are retained, with a small set of integration edits. The archive is an upstream snapshot, not a Git clone; initialize a local Git repository or apply the accompanying patch to an exact upstream checkout to retain history. Do not invent a Git commit or reset an existing checkout.
 
@@ -16,6 +16,10 @@ Native Android source integration, based on the supplied Gadgetbridge source arc
 3. If successful, find the debug APK in `app/build/outputs/apk/mainline/debug/` and install with `adb install -r <path-to-apk>`. Debug signing is for local testing, not distribution. A release requires a private signing key and additional privacy, licensing and device testing.
 4. Open still., go to Device > Pair a watch. Use the existing discovery and authentication screens. The development plan describes the one-time Zepp provisioning/authentication-key step. Never paste the key into issue reports or source code. If migrating from upstream, use an explicit local backup/restore flow; this build cannot read another app's private data directly. Do not reset or unpair a working watch solely to test this build.
 5. The supplied ZIP has empty `external/jerryscript` and `external/fossil-hr-gbapps` submodule directories. If a build task needs them, obtain the exact pinned submodules from a checkout of the upstream commit (`git submodule update --init --recursive`). The archive does not contain their contents or Git history. Do not replace them with arbitrary latest revisions.
+
+## Dev 5.2.1 — calendar History and interactive timelines
+
+See [DEV5.2.1-TIMELINES.md](DEV5.2.1-TIMELINES.md) for precise interactions, verified tests, and remaining audit items. [Interactive browser mockup](mockup-dev5.2.1.html) uses illustrative data; it is not an Android build.
 
 ## Dev 5 — release preparation
 
@@ -41,7 +45,7 @@ Start with [DEV5-RELEASE.md](DEV5-RELEASE.md). Run `bash still-tests/preflight.s
 
 - **Native quick settings** for Active 2 round and its NFC subclass, built from existing Zepp OS cached config support flags and value constraints. Heart-rate interval, advanced sleep, stress, automatic SpO2 and always-on display are exposed only if reported and a recognized cached value exists. Other models retain upstream controls. No blanket defaults are written. Values are cached, not live readback: requests update the upstream preference and call the existing `onSendConfiguration` service, but do not claim a watch acknowledgement. The original full settings remain available. Unrecognized or missing settings stay out of quick settings. For safety, scheduled AOD editing and continuous HR (-2) are kept in the full settings, because these require additional schedule context or have different upstream handling. Reconnect/refresh and verify on the watch.
 - **Direct navigation:** capability-gated links for apps/watchfaces, local installer, alarms and reminders. Uses the existing coordinator and activities, rechecks support and initialization at launch, preserves the original installer confirmations.
-- **History:** adds daily heart-rate mean and total step intervals, with a seven-local-day query window to bound activity sample memory. No missing day is fabricated. A period mean is the mean of daily summaries, not a time-weighted average. History still needs performance testing for a large year of data; Today reads a single day, Device skips health DB queries. Daily detail opened from Today shows only the day; use History for period details.
+- **History:** adds daily heart-rate mean and total step intervals, with a seven-local-day query window to bound activity sample memory. No missing day is fabricated. The Dev 2 period mean has been removed from the prominent card value in Dev 5.2.1; the selected daily summary is now shown. History still needs performance testing for a large year of data; Today reads a single day, Device skips health DB queries. Daily detail opened from Today shows only the day; use History for period details.
 - **Build verification:** `bash still-tests/build-debug.sh` on Linux/macOS (or WSL with the Android toolchain configured) compiles the mainline debug variant and checks the actual APK's decoded manifest with `apkanalyzer`. Requires `ANDROID_HOME` or `ANDROID_SDK_ROOT`, JDK, Python 3 and Android SDK command-line tools. The checker verifies package identity, one expected launcher, backup disabled, a data-extraction rules reference, and no direct INTERNET or Internet Helper permission. It does not establish complete privacy or verify the extraction rules contents in the binary. The actual APK check is unrun in this environment. Windows users can build with `gradlew.bat` then run `apkanalyzer manifest print <apk>` and `python still-tests/check-apk-manifest.py <decoded-manifest.xml>`.
 
 ## What is implemented in source
@@ -50,7 +54,7 @@ Start with [DEV5-RELEASE.md](DEV5-RELEASE.md). Run `bash still-tests/preflight.s
 | --- | --- |
 | Branding | Unique mainline package, still. launcher, adaptive icon, forest theme and connection-status notification icon |
 | Today | Persistent optional-card visibility/order and Last night toggle; date navigation, timestamped latest HR, HR chart with gaps, resting HR, step intervals, HRV, sleep duration and stages, SpO2, respiratory rate, missing/unsupported/error states |
-| History | Week/month/year rolling windows; daily mean recorded heart rate, sum of step intervals, daily latest resting HR, HRV, SpO2, respiration, and longest sleep session per wake date; period mean over recorded days; no invented values |
+| History | Independent calendar week/month/year; selectable daily mean recorded heart rate, sum of step intervals, daily latest resting HR, HRV, SpO2, respiration, and longest sleep session per wake date; missing days left blank; no period mean as headline |
 | Device | Existing device list and state, battery, sync/reconnect commands routed to the original service, five capability-gated native quick settings for Active 2 round/NFC, direct upstream alarms/reminders/apps/local installer navigation, discovery/settings/data management/app settings links, native disconnect/confirmed forget, and fallback navigation for other functions |
 | Weather | Opt-in generic local weather intake, bounded GZ/JSON, reactive cache card, timestamps, Celsius/Fahrenheit and supported manual resend; actual Breezy delivery untested |
 | Watchface | Standalone round Active 2 source and generated assets; Zeus build/simulator/device test pending |

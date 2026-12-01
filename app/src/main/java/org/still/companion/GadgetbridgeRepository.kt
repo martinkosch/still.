@@ -79,7 +79,7 @@ class GadgetbridgeRepository : StillRepository {
             // load() does not fall back when an ID is supplied. Abort if the selected watch disappears.
             check(snapshot.selected?.let { it.id == deviceId && it.modelCode == model } == true)
             // Export only summaries. Do not retain the chart samples or stage timeline.
-            days += snapshot.daily.copy(heart = emptyList(), sleep = null)
+            days += snapshot.daily.copy(heart = emptyList(), sleep = null, series = emptyMap())
         }
         return HealthExport(model, selection, Instant.now(), days.toList())
     }
@@ -107,7 +107,10 @@ class GadgetbridgeRepository : StillRepository {
             GBApplication.acquireDbReadOnly().use { db ->
                 val dao = db.daoSession
                 val c = device.deviceCoordinator
-                val span = if (request.activityHistory) periodRange(request.day, request.period, request.zone) else range
+                val calendarSpan = if (request.activityHistory) periodRange(request.day, request.period, request.zone) else range
+                val today = java.time.LocalDate.now(request.zone)
+                // Current calendar periods include future slots visually, but never query future dates.
+                val span = Range(calendarSpan.from, minOf(calendarSpan.until, dayRange(today, request.zone).until).coerceAtLeast(calendarSpan.from + 1))
                 val readings = mutableMapOf<Metric, Reading>()
                 var heart = emptyList<Point>()
                 val activityHistory = mutableListOf<Trend>()
@@ -142,10 +145,11 @@ class GadgetbridgeRepository : StillRepository {
                     try {
                         if (supported.values.any { it }) {
                             val provider = c.getSampleProvider(device, dao) ?: error("No activity provider")
-                            var date = request.day.minusDays(request.period.days - 1)
-                            while (!date.isAfter(request.day)) {
+                            var date = periodStart(request.day, request.period)
+                            val until = minOf(shiftPeriod(request.day, request.period, 1), today.plusDays(1))
+                            while (date < until) {
                                 coroutineContext.ensureActive()
-                                val end = minOf(date.plusDays(7), request.day.plusDays(1))
+                                val end = minOf(date.plusDays(7), until)
                                 val chunk = Range(dayRange(date, request.zone).from, dayRange(end, request.zone).from)
                                 val records = provider.getAllActivitySamples((chunk.from / 1000).toInt(), ((chunk.until - 1) / 1000).toInt()).map { sample ->
                                     ActivityRecord(sample.timestamp * 1000L,
@@ -161,7 +165,7 @@ class GadgetbridgeRepository : StillRepository {
                     metrics.forEach { metric ->
                         val points = if (historyError || supported[metric] != true) emptyList() else histories.getValue(metric).toList()
                         val status = when { supported[metric] != true -> Availability.UNSUPPORTED; historyError -> Availability.ERROR; points.isEmpty() -> Availability.MISSING; else -> Availability.AVAILABLE }
-                        activityHistory += Trend(metric, span, points, status,
+                        activityHistory += Trend(metric, calendarSpan, points, status,
                             if (metric == Metric.HEART) "Mean of valid recorded heart-rate samples per local day" else "Sum of recorded step intervals per local day")
                     }
                 }
@@ -178,7 +182,7 @@ class GadgetbridgeRepository : StillRepository {
                 )
                 val trends = sources.map { s ->
                     readings[s.metric] = reading(s, range)
-                    dailyTrend(s, span, request)
+                    dailyTrend(s, calendarSpan, request)
                 }.toMutableList()
                 trends.addAll(activityHistory)
                 // Temperature providers may expose absolute values; do not imply a deviation from a baseline.
@@ -196,17 +200,17 @@ class GadgetbridgeRepository : StillRepository {
                         readings[Metric.SLEEP] = night?.let { Reading(Availability.AVAILABLE, it.totalSleepDuration / 60.0, it.endTime, "Longest upstream sleep session ending on selected date; watch/provider estimate") } ?: Reading(Availability.MISSING)
                         sleep = night?.let(::sleepSummary)
                         val points = main.entries.sortedBy { it.key }.map { (date, session) -> Point(dayRange(date, request.zone).from, session.totalSleepDuration / 60.0) }
-                        trends += Trend(Metric.SLEEP, span, points, if (points.isEmpty()) Availability.MISSING else Availability.AVAILABLE, "Longest sleep session per wake date; provider estimates")
+                        trends += Trend(Metric.SLEEP, calendarSpan, points, if (points.isEmpty()) Availability.MISSING else Availability.AVAILABLE, "Longest sleep session per wake date; provider estimates")
                     } else {
                         readings[Metric.SLEEP] = Reading(Availability.UNSUPPORTED)
-                        trends += Trend(Metric.SLEEP, span, availability = Availability.UNSUPPORTED)
+                        trends += Trend(Metric.SLEEP, calendarSpan, availability = Availability.UNSUPPORTED)
                     }
                 } catch (e: CancellationException) { throw e }
                   catch (_: Exception) {
                     readings[Metric.SLEEP] = Reading(Availability.ERROR)
-                    trends += Trend(Metric.SLEEP, span, availability = Availability.ERROR)
+                    trends += Trend(Metric.SLEEP, calendarSpan, availability = Availability.ERROR)
                 }
-                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep), trends, weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
+                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep, sources.associate { it.metric to it.values.filter { point -> point.at in range } }), trends, weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
             }
         }
     }
@@ -218,9 +222,9 @@ class GadgetbridgeRepository : StillRepository {
         if (!supported) return Series(metric, emptyList(), Availability.UNSUPPORTED, source)
         return try {
             val p = provider() ?: return Series(metric, emptyList(), Availability.UNVERIFIED, source)
-            val points = p.getAllSamples(range.from, range.until - 1).mapNotNull { sample ->
+            val points = timelinePoints(p.getAllSamples(range.from, range.until - 1).mapNotNull { sample ->
                 value(sample)?.takeIf { it.isFinite() && sample.timestamp in range }?.let { Point(sample.timestamp, it) }
-            }.sortedBy { it.at }
+            }, range)
             Series(metric, points, if (points.isEmpty()) Availability.MISSING else Availability.AVAILABLE, source)
         } catch (e: CancellationException) { throw e }
           catch (_: Exception) { Series(metric, emptyList(), Availability.ERROR, source) }

@@ -1,0 +1,7 @@
+openjdk version "21.0.12.1" 2026-08-18
+Android SDK not found. Set ANDROID_HOME (or ANDROID_SDK_ROOT).
+Pinned wrapper: distributionUrl=https\://services.gradle.org/distributions/gradle-9.9.1-bin.zip
+NOTE: archive has no upstream Git history; build metadata may use fallback values.
+NOTE: empty upstream submodule external/jerryscript; obtain pinned checkout if needed.
+NOTE: empty upstream submodule external/fossil-hr-gbapps; obtain pinned checkout if needed.
+BLOCKED: install missing prerequisites. No build was attempted.

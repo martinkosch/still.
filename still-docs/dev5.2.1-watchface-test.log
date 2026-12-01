@@ -1,0 +1,1 @@
+PASS: watchface JS mock build, asset references, exact device targets, no permissions, minute-only AOD widget set. Not a Zepp runtime test.

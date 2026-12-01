@@ -1,4 +1,4 @@
-# still. — Dev 5.1
+# still. — Dev 5.2.1
 
 Private forest-green Android companion based on the supplied Gadgetbridge source.
 
@@ -9,3 +9,5 @@ Start with [build instructions, status, limitations and verification](still-docs
 Dev 5 adds authentication-entry and logging hardening, private network-helper guards, an optional manual CI workflow, build/signing/verification scripts, a source manifest inventory and a release/hardware checklist. See [release preparation](still-docs/DEV5-RELEASE.md) and [hardware verification](still-docs/DEV5-HARDWARE.md). Keystore migration remains pending.
 
 Dev 5.1 simplifies Device settings: no privacy slogan, no separate privacy panel or whole-dashboard screenshot toggle. Export, backup, permissions and confirmed forget-watch actions remain directly accessible. Credential protections, offline restrictions and warnings remain unchanged.
+
+Dev 5.2.1 is the first audit-correction increment: calendar History and reusable interactive timelines. Today has an independent date; tap/drag chart data to inspect recorded values and timestamps. See [the increment notes and remaining checks](still-docs/DEV5.2.1-TIMELINES.md) and [the browser mockup](still-docs/mockup-dev5.2.1.html).
