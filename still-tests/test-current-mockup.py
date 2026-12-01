@@ -1,7 +1,7 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import os
-p=Path(__file__).resolve().parents[1]/'still-docs'/'mockup-dev5.2.3.html'
+p=Path(__file__).resolve().parents[1]/'still-docs'/'mockup-dev5.2.4.html'
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1050,'height':930})
@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     page.get_by_role('button',name='Details',exact=True).first.click();assert page.get_by_role('dialog').is_visible();assert page.locator('#dialog .plot').count()==1;page.get_by_role('button',name='Close',exact=True).click()
     page.evaluate("go('Today')");assert page.evaluate('state.day')==-1
     page.evaluate("go('Device')");assert 'Your watch.' in page.locator('h2').inner_text();page.get_by_role('button',name='Integrations',exact=True).click();page.get_by_role('switch',name='Receive local weather').click();assert '8 °C' in page.locator('#screen').inner_text()
-    page.evaluate("setMode('empty');go('Today')");assert page.locator('.plot-value').first.inner_text()=='—'
+    page.evaluate("setMode('empty');go('Today')");assert 'No watch paired' in page.locator('#screen').inner_text() and page.locator('#screen .plot-value').count()==0
     assert not errors,errors
     mobile=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=1)
     mobile.on('pageerror',lambda e:errors.append(str(e)));mobile.set_content(p.read_text());mobile.wait_for_selector('.scrubplot');assert mobile.locator('.phone').bounding_box()['width']==390

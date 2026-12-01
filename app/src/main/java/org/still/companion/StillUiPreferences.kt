@@ -2,10 +2,17 @@
 package org.still.companion
 
 import android.content.Context
+import nodomain.freeyourgadget.gadgetbridge.GBApplication
 
-/** Private presentation-only preferences. No watch identity, credentials or health data. */
+/** App-private presentation preferences, including the selected device identifier. No credentials or health records. */
 class StillUiPreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("still_ui", Context.MODE_PRIVATE)
+    fun selection() = WatchSelection(prefs.getString("selected_watch_id", null), prefs.getBoolean("watch_choice_required", false))
+    fun saveSelection(selection: WatchSelection) {
+        prefs.edit().putString("selected_watch_id", selection.id).putBoolean("watch_choice_required", selection.needsChoice).apply()
+    }
+    fun firstRun() = GBApplication.getPrefs().getBoolean("first_run", true)
+    fun finishFirstRun() { GBApplication.getPrefs().preferences.edit().putBoolean("first_run", false).apply() }
     fun dashboard(): DashboardLayout = DashboardLayout.decode(
         prefs.getString("dashboard_order", null), prefs.getString("dashboard_hidden", null), prefs.getBoolean("dashboard_night", true))
     fun saveDashboard(layout: DashboardLayout) {

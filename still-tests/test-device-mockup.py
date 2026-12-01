@@ -2,7 +2,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import os
 root=Path(__file__).resolve().parents[1]
-p=root/'still-docs'/'mockup-dev5.2.3.html'
+p=root/'still-docs'/'mockup-dev5.2.4.html'
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1050,'height':930})
@@ -52,8 +52,8 @@ with sync_playwright() as pw:
     assert '82%' not in screen.inner_text();enter('Health monitoring');assert 'Select a watch' in screen.inner_text();assert screen.locator('.settingrow').count()==0;back()
     enter('Data management');assert screen.get_by_role('button',name='Export health data').is_disabled();assert screen.get_by_role('button',name='Backup & restore').is_enabled();back()
     enter('Advanced');assert screen.get_by_role('button',name='Forget watch and delete local data').count()==0;back()
-    page.evaluate("setMode('sample'); go('Device')");page.locator('.phone').screenshot(path='/mnt/data/still-dev5.2.3-device-preview.png')
-    enter('Health monitoring');page.locator('.phone').screenshot(path='/mnt/data/still-dev5.2.3-health-preview.png')
+    page.evaluate("setMode('sample'); go('Device')");page.locator('.phone').screenshot(path='/tmp/still-dev5.2.4-device-preview.png')
+    enter('Health monitoring');page.locator('.phone').screenshot(path='/tmp/still-dev5.2.4-health-preview.png')
     page.evaluate("go('History')");assert screen.locator('h2').inner_text()=='Your trends.';page.evaluate("go('Device')");assert screen.locator('h2').inner_text()=='Your watch.'
     assert not errors,errors
     mobile=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,device_scale_factor=1)

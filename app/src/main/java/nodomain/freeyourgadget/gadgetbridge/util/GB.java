@@ -70,6 +70,8 @@ import nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
 
 public class GB {
+    // A finish signal may include failed operations; this is not a success timestamp.
+    public static final String PREF_LAST_REPORTED_FETCH_END = "still_last_reported_fetch_end_ms";
     public static final String ACTION_ACTIVITY_SYNC = "nodomain.freeyourgadget.gadgetbridge.action.ACTIVITY_SYNC_FINISH";
 
     public static final String NOTIFICATION_CHANNEL_ID = "gadgetbridge";
@@ -762,6 +764,16 @@ public class GB {
     }
 
     public static void signalActivityDataFinish(final GBDevice device) {
+        // Record at the actual backend signal, even with no foreground activity.
+        // This preference is device-scoped and follows upstream device deletion.
+        try {
+            if (BuildConfig.PRIVATE_STILL && device != null) {
+                GBApplication.getDevicePrefs(device).getPreferences().edit()
+                        .putLong(PREF_LAST_REPORTED_FETCH_END, System.currentTimeMillis()).apply();
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Could not record fetch end timestamp");
+        }
         final Intent intent = new Intent(GBApplication.ACTION_NEW_DATA);
         intent.putExtra(GBDevice.EXTRA_DEVICE, device);
 

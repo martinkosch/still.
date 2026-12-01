@@ -39,8 +39,12 @@ import nodomain.freeyourgadget.gadgetbridge.util.GB
 /** Mainline launcher. Legacy activities remain registered for full feature access. */
 class StillActivity : ComponentActivity() {
     private val changes = MutableStateFlow(0)
+    private val dataChanges = MutableStateFlow(0)
     private val receiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) { changes.value++ }
+        override fun onReceive(context: Context?, intent: Intent?) {
+            changes.value++
+            if (intent?.action == GBApplication.ACTION_NEW_DATA) dataChanges.value++
+        }
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,8 +53,12 @@ class StillActivity : ComponentActivity() {
         val repository = GadgetbridgeRepository()
         setContent {
             StillApp(repository, openLegacy = { startActivity(Intent(this, ControlCenterv2::class.java)) },
-                changes = changes, weatherUpdates = GBApplication.app().weatherRepository.updates,
+                changes = changes, dataChanges = dataChanges, weatherUpdates = GBApplication.app().weatherRepository.updates,
                 openPair = { startActivity(Intent(this, DiscoveryActivityV2::class.java)) },
+                refreshDeviceList = {
+                    LocalBroadcastManager.getInstance(this).sendBroadcast(Intent(DeviceManager.ACTION_REFRESH_DEVICELIST))
+                    GBApplication.deviceService().requestDeviceInfo()
+                },
                 openSettings = ::openWatchSettings, openPhoneSettings = ::openPhoneSettings,
                 openData = { startActivity(Intent(this, DataManagementActivity::class.java)) },
                 openAppSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
@@ -139,6 +147,8 @@ class StillActivity : ComponentActivity() {
             addAction(DeviceManager.ACTION_DEVICES_CHANGED)
             addAction(GBApplication.ACTION_NEW_DATA)
         })
+        changes.value++
+        dataChanges.value++
         GBApplication.deviceService().requestDeviceInfo()
     }
     override fun onStop() {

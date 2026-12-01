@@ -8,6 +8,8 @@ import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
+import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
+import nodomain.freeyourgadget.gadgetbridge.model.DeviceType
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes
 import nodomain.freeyourgadget.gadgetbridge.model.SleepSession
@@ -15,11 +17,29 @@ import nodomain.freeyourgadget.gadgetbridge.model.TimeSample
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
+import nodomain.freeyourgadget.gadgetbridge.util.GB
 import java.time.Instant
 
 /** A thin facade over the existing Gadgetbridge database and device service. */
 class GadgetbridgeRepository : StillRepository {
     private fun devices() = GBApplication.app().deviceManager.devices.toList()
+    override suspend fun loadWatches(selectedId: String?): List<Watch> {
+        val current = withContext(Dispatchers.Main.immediate) { devices().map(::watch) }
+        // Upstream DeviceHelper can return an empty list after a DB exception. Confirm an
+        // empty inventory or disappearance of the selected watch before forgetting its ID.
+        if (current.isEmpty() || (selectedId != null && current.none { it.id == selectedId })) {
+            val known = withContext(Dispatchers.IO) {
+                GBApplication.acquireDbReadOnly().use { db ->
+                    DBHelper.getActiveDevices(db.daoSession).filter { DeviceType.fromName(it.typeName).isSupported }.map { it.identifier }.toSet()
+                }
+            }
+            val latest = withContext(Dispatchers.Main.immediate) { devices().map(::watch) }
+            check(known.all { id -> latest.any { it.id == id } }) { "Device inventory not ready" }
+            return latest
+        }
+        return current
+    }
+
     private fun watch(device: GBDevice): Watch {
         val state = when {
             device.isInitialized -> Connection.CONNECTED
@@ -34,7 +54,9 @@ class GadgetbridgeRepository : StillRepository {
             actions = watchActions(device), modelCode = device.type.name,
             canDisconnect = (device.isConnected || device.isConnecting) && !device.isBusy,
             canForget = !device.isBusy,
-            canSendWeather = device.isInitialized && !device.isBusy && device.deviceCoordinator.supportsWeather(device))
+            canSendWeather = device.isInitialized && !device.isBusy && device.deviceCoordinator.supportsWeather(device),
+            busy = device.isBusy, busyTask = device.busyTask,
+            lastFetchEnd = reportedFetchEnd(GBApplication.getDevicePrefs(device).getLong(GB.PREF_LAST_REPORTED_FETCH_END, 0L), System.currentTimeMillis()))
     }
 
     private fun watchActions(device: GBDevice): Set<WatchAction> = buildSet {
@@ -91,7 +113,7 @@ class GadgetbridgeRepository : StillRepository {
         val (device, watches, settings) = withContext(Dispatchers.Main.immediate) {
             val all = devices()
             // Never silently change to another watch when an explicit selection disappears.
-            val selected = selectDevice(all, request.deviceId, { it.address }, { it.isInitialized })
+            val selected = if (request.deviceId == null && !request.allowDefaultSelection) null else selectDevice(all, request.deviceId, { it.address }, { it.isInitialized })
             // Export never needs settings values or the weather cache. Leave those out of its query path.
             val settings = if (includeDeviceExtras && request.deviceOnly) selected?.let(ZeppSettingsBridge::read).orEmpty() else emptyList()
             Triple(selected, all.map(::watch), settings)
@@ -269,29 +291,29 @@ class GadgetbridgeRepository : StillRepository {
         return SleepSummary(session.startTime, session.endTime, segments)
     }
 
-    override suspend fun sync(deviceId: String): String = withContext(Dispatchers.Main.immediate) {
-        val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext "Watch no longer available."
-        if (!watch(device).canSync) return@withContext "Watch is not ready to synchronize."
+    override suspend fun sync(deviceId: String): RequestResult = withContext(Dispatchers.Main.immediate) {
+        val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext RequestResult(false, "Watch no longer available.")
+        if (!watch(device).canSync) return@withContext RequestResult(false, "Watch is not ready to synchronize.")
         GBApplication.deviceService(device).onFetchRecordedData(RecordedDataTypes.TYPE_SYNC)
-        "Synchronization requested. Recorded measurements will update when the backend reports new data."
+        RequestResult(true, "Synchronization requested. Recorded measurements will update when the backend reports new data.")
     }
 
-    override suspend fun reconnect(deviceId: String): String = withContext(Dispatchers.Main.immediate) {
-        val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext "Watch no longer available."
-        if (!watch(device).canReconnect) return@withContext "Watch is already connected, busy, or connecting."
+    override suspend fun reconnect(deviceId: String): RequestResult = withContext(Dispatchers.Main.immediate) {
+        val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext RequestResult(false, "Watch no longer available.")
+        if (!watch(device).canReconnect) return@withContext RequestResult(false, "Watch is already connected, busy, or connecting.")
         GBApplication.deviceService(device).connect()
-        "Connection requested. Check the reported device status."
+        RequestResult(true, "Connection requested. Check the reported device status.")
     }
 
-    override suspend fun disconnect(deviceId: String): String = withContext(Dispatchers.Main.immediate) {
-        val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext "Watch no longer available."
-        if (!watch(device).canDisconnect) return@withContext "Watch is not connected, or is busy."
+    override suspend fun disconnect(deviceId: String): RequestResult = withContext(Dispatchers.Main.immediate) {
+        val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext RequestResult(false, "Watch no longer available.")
+        if (!watch(device).canDisconnect) return@withContext RequestResult(false, "Watch is not connected, or is busy.")
         // Match upstream's explicit disconnect behavior (GBDeviceAdapterv2): remove the last-connected entry.
         GBApplication.deviceService(device).disconnect()
         val prefs = GBApplication.getPrefs()
         val last = prefs.getStringSet(GBPrefs.LAST_DEVICE_ADDRESSES, emptySet<String>())
         if (deviceId in last) prefs.preferences.edit().putStringSet(GBPrefs.LAST_DEVICE_ADDRESSES, last - deviceId).apply()
-        "Disconnection requested. Check the reported connection status. Pairing and local records are retained."
+        RequestResult(true, "Disconnection requested. Check the reported connection status. Pairing and local records are retained.")
     }
 
 }

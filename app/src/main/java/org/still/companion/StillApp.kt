@@ -49,6 +49,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -78,11 +79,12 @@ private val clockFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 private fun time(at: Long, zone: ZoneId) = Instant.ofEpochMilli(at).atZone(zone).format(clockFormat)
 private fun stageColor(stage: SleepStage) = when(stage){SleepStage.AWAKE -> Awake; SleepStage.REM -> Rem; SleepStage.LIGHT -> Light; SleepStage.DEEP -> Deep; SleepStage.UNCLASSIFIED -> Muted}
 private enum class Tab(val title: String) { TODAY("Today"), HISTORY("History"), DEVICE("Device") }
+private data class InventoryState(val watches: List<Watch>? = null, val loading: Boolean = true, val error: Boolean = false)
 private data class LoadState(val request: Request? = null, val snapshot: Snapshot? = null, val loading: Boolean = true, val error: Boolean = false)
 
 @Composable
-fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: StateFlow<Int>, weatherUpdates: StateFlow<Long>,
-             openPair: () -> Unit, openSettings: (String, DeviceShortcut?) -> Unit, openPhoneSettings: (PhoneSettingsAction) -> Unit, openData: () -> Unit,
+fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: StateFlow<Int>, dataChanges: StateFlow<Int>, weatherUpdates: StateFlow<Long>,
+             openPair: () -> Unit, refreshDeviceList: () -> Unit, openSettings: (String, DeviceShortcut?) -> Unit, openPhoneSettings: (PhoneSettingsAction) -> Unit, openData: () -> Unit,
              openAppSettings: () -> Unit, openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit,
              preferences: StillUiPreferences,
              openPermissions: () -> Unit, openNotificationAccess: () -> Unit, forgetWatch: (Watch, Boolean) -> Unit) {
@@ -102,8 +104,19 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         var historyText by rememberSaveable { mutableStateOf<String?>(null) }
         var calendarClock by remember { mutableStateOf(ZoneId.systemDefault().let { LocalDate.now(it) to it }) }
         var periodText by rememberSaveable { mutableStateOf(Period.WEEK.name) }
-        // Device identifiers stay only in this activity's memory, not in saved-state bundles.
-        var selectedId by remember { mutableStateOf<String?>(null) }
+        // Selection is stored in private preferences, never in saved-state bundles.
+        var selection by remember { mutableStateOf(preferences.selection()) }
+        val selectedId = selection.id
+        var firstRun by remember { mutableStateOf(preferences.firstRun()) }
+        var inventory by remember(repository) { mutableStateOf(InventoryState()) }
+        var deviceRevision by remember { mutableIntStateOf(0) }
+        var healthRevision by remember { mutableIntStateOf(0) }
+        var pendingConnection by remember { mutableStateOf<PendingConnection?>(null) }
+        fun choose(next: WatchSelection) {
+            selection = next
+            preferences.saveSelection(next)
+        }
+        fun finishSetup() { firstRun = false; preferences.finishFirstRun() }
         var revision by remember { mutableIntStateOf(0) }
         var detail by remember { mutableStateOf<Metric?>(null) }
         var message by remember { mutableStateOf<String?>(null) }
@@ -113,7 +126,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         val day = dayText?.let(LocalDate::parse)?.coerceAtMost(today) ?: today
         val period = Period.valueOf(periodText)
         val historyDay = historyText?.let(LocalDate::parse)?.coerceAtMost(today) ?: today
-        val req = Request(selectedId,if(tab==Tab.HISTORY.name) historyDay else day,period,zone,activityHistory=tab==Tab.HISTORY.name,deviceOnly=tab==Tab.DEVICE.name)
+        val req = Request(selectedId,if(tab==Tab.HISTORY.name) historyDay else day,period,zone,activityHistory=tab==Tab.HISTORY.name,deviceOnly=tab==Tab.DEVICE.name,allowDefaultSelection=false)
         val flow = remember(repository) { MutableStateFlow(LoadState()) }
         val loaded by flow.collectAsStateWithLifecycle()
         val owner = LocalLifecycleOwner.current
@@ -129,15 +142,36 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                 delay(30_000)
             }
         }
-        // Coalesce bursts of backend broadcasts; reload from the local database, never from a network.
-        LaunchedEffect(changes) {
-            changes.collectLatest { delay(600); revision++ }
-        }
-        // Weather is a separate local cache; only the Device view needs to reload when it changes.
+        // Connection/battery events refresh the lightweight inventory, not the health database.
+        // Conflation during the delay bounds the refresh rate without starving a busy transfer.
+        LaunchedEffect(changes) { changes.collect { deviceRevision++; delay(350) } }
+        LaunchedEffect(dataChanges) { dataChanges.collect { healthRevision++; delay(600) } }
         LaunchedEffect(weatherUpdates, tab) {
-            if (tab == Tab.DEVICE.name) weatherUpdates.collectLatest { delay(250); revision++ }
+            if (tab == Tab.DEVICE.name) weatherUpdates.collectLatest { delay(250); deviceRevision++ }
         }
-        LaunchedEffect(repository,req,revision) {
+        LaunchedEffect(repository, deviceRevision, revision) {
+            inventory = inventory.copy(loading=true, error=false)
+            try {
+                val watches = repository.loadWatches(selection.id)
+                val next = reconcileWatchSelection(selection, watches)
+                if (next != selection) choose(next)
+                inventory = InventoryState(watches, loading=false)
+                if (firstRun && watches.isNotEmpty()) finishSetup()
+            } catch (e: CancellationException) { throw e }
+              catch (_: Exception) { inventory = inventory.copy(loading=false, error=true) }
+        }
+        val knownWatches = inventory.watches
+        val watch = knownWatches?.firstOrNull { it.id == selectedId }
+        val setup = firstRun && knownWatches?.isEmpty() == true && !inventory.error
+        val initialSetupPending = firstRun && knownWatches == null && !inventory.error
+        val statusReady = knownWatches != null && !inventory.loading && !inventory.error
+        val allowLoad = watch != null || (req.deviceOnly && knownWatches != null)
+        val dataRevision = if (req.deviceOnly) deviceRevision else healthRevision
+        LaunchedEffect(repository,req,revision,dataRevision,allowLoad) {
+            if (!allowLoad) {
+                flow.value = LoadState(req, loading=false)
+                return@LaunchedEffect
+            }
             flow.value = LoadState(req,flow.value.snapshot?.takeIf { flow.value.request == req },loading=true)
             try {
                 val result = withContext(Dispatchers.IO) { repository.load(req) }
@@ -145,17 +179,45 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
             } catch (e: CancellationException) { throw e }
               catch (_: Exception) { flow.value = LoadState(req,loading=false,error=true) }
         }
-        val snapshot = loaded.snapshot?.takeIf { loaded.request == req }
-        val watch = snapshot?.selected
-        // Lock the initial default for this activity session; subsequent refreshes must stay on that watch.
-        LaunchedEffect(watch?.id, selectedId) {
-            if (selectedId == null && watch != null) selectedId = watch.id
-        }
+        val snapshot = loaded.snapshot?.takeIf { loaded.request == req && it.selected?.id == watch?.id }
+        // Only current-request data is displayed. The separate inventory survives tab/date changes.
         val daily = snapshot?.daily ?: Daily(req.day,dayRange(req.day,zone))
-        val loading = loaded.request != req || loaded.loading
+        val loading = allowLoad && (loaded.request != req || loaded.loading)
+        val dataError = loaded.request == req && loaded.error
+        val deviceSnapshot = knownWatches?.let { watches ->
+            (snapshot ?: Snapshot(daily = daily)).copy(watches=watches, selected=watch)
+        }
+        LaunchedEffect(watch, pendingConnection, statusReady) {
+            if (statusReady && pendingConnection?.observed(watch) == true) pendingConnection = null
+        }
+        LaunchedEffect(pendingConnection) {
+            val pending = pendingConnection ?: return@LaunchedEffect
+            delay(15_000)
+            if (pendingConnection == pending) {
+                pendingConnection = null
+                deviceRevision++
+                if (selection.id == pending.watchId) message = "No status change was reported yet. Check the watch before retrying."
+            }
+        }
+        val connectionPending = pendingConnection?.takeIf { it.watchId == watch?.id }
+        fun connectionCommand(kind: ConnectionRequest, action: suspend (String) -> RequestResult) {
+            val target = watch ?: return
+            if (!statusReady || actionRunning || pendingConnection != null) return
+            actionRunning = true
+            scope.launch {
+                try {
+                    val result = action(target.id)
+                    if (result.accepted) pendingConnection = PendingConnection(target.id,kind,target.lastFetchEnd)
+                    else message = result.message
+                    deviceRevision++
+                } catch (e: CancellationException) { throw e }
+                  catch (_: Exception) { message = "Request could not be sent. Check the original device controls." }
+                finally { actionRunning = false }
+            }
+        }
         fun command(action: suspend (String) -> String) {
             val id = watch?.id ?: return
-            if (actionRunning) return
+            if (!statusReady || actionRunning || pendingConnection != null) return
             actionRunning = true
             scope.launch {
                 try {
@@ -166,12 +228,12 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                 finally { actionRunning = false }
             }
         }
-        BackHandler(tab != Tab.TODAY.name && detail == null) {
+        BackHandler(!setup && tab != Tab.TODAY.name && detail == null) {
             if (tab == Tab.DEVICE.name && deviceSection != null) deviceSectionName = null
             else { tab = Tab.TODAY.name; deviceSectionName = null }
         }
         Scaffold(containerColor = Forest, bottomBar = {
-            NavigationBar(containerColor = Forest, tonalElevation = 0.dp) {
+            if (!setup && !initialSetupPending) NavigationBar(containerColor = Forest, tonalElevation = 0.dp) {
                 Tab.entries.forEach { item ->
                     val isSelected = tab == item.name
                     NavigationBarItem(selected = isSelected, onClick = {tab = item.name; detail = null; pendingSetting=null; deviceSectionName=null},
@@ -190,31 +252,58 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                         Text("still.",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold,color=TextGreen)
                         Spacer(Modifier.weight(1f))
                         if (tab != Tab.DEVICE.name) {
-                            Text(watch?.connection?.label ?: if (loading) "Loading…" else "No watch",color=if(watch?.connection==Connection.CONNECTED) Sage else Secondary,style=MaterialTheme.typography.labelMedium)
-                            watch?.battery?.let { Text("  $it%",color=Secondary,style=MaterialTheme.typography.labelMedium) }
+                            if (!setup && !initialSetupPending) Text(when {
+                                inventory.error -> "Status unavailable"
+                                watch != null -> watch.connection.label
+                                knownWatches == null || inventory.loading -> "Loading…"
+                                knownWatches.isEmpty() -> "No watch"
+                                else -> "Choose watch"
+                            },color=if(!inventory.error && watch?.connection==Connection.CONNECTED) Sage else Secondary,style=MaterialTheme.typography.labelMedium)
+                            watch?.battery?.takeUnless { inventory.error }?.let { Text("  $it%",color=Secondary,style=MaterialTheme.typography.labelMedium) }
                         }
                     }
-                    if (snapshot?.backendNote != null && tab != Tab.DEVICE.name) Notice(snapshot.backendNote)
-                    if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Sage,trackColor=Line)
-                    if (loaded.error && loaded.request == req) {
-                        Notice("Local data could not be read. No values have been substituted.")
-                        if (tab == Tab.DEVICE.name) TextButton(onClick={revision++}) { Text("Retry") }
+                    if (initialSetupPending) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth(),color=Sage,trackColor=Line)
+                        Notice("Loading watch…")
+                    } else if (setup) {
+                        SetupPanel(openPair, {backupWarning=true}, { finishSetup(); tab=Tab.TODAY.name })
+                    } else {
+                        if (inventory.error) {
+                            Notice("Watch status could not be read.")
+                            TextButton(onClick={refreshDeviceList(); revision++}) { Text("Retry") }
+                        }
+                        if (loading || (inventory.loading && knownWatches == null)) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Sage,trackColor=Line)
+                        if (dataError) {
+                            Notice("Local data could not be read. No values have been substituted.")
+                            TextButton(onClick={revision++}) { Text("Retry") }
+                        }
+                        if (tab != Tab.DEVICE.name && watch == null) {
+                            Heading(if (tab == Tab.TODAY.name) "Your day." else "Your trends.")
+                            if (knownWatches == null || inventory.loading || inventory.error) {
+                                Notice(if (inventory.error) "Watch status unavailable." else "Loading watch…")
+                            } else Panel(Modifier.fillMaxWidth()) {
+                                Text(if (knownWatches.isEmpty()) "No watch paired" else "Choose a watch",style=MaterialTheme.typography.titleMedium)
+                                Button(onClick={tab=Tab.DEVICE.name; deviceSectionName=null},modifier=Modifier.fillMaxWidth()) { Text("Go to Device") }
+                            }
+                        } else {
+                            if (tab == Tab.TODAY.name) {
+                                DaySelector(day, today, {dayText=day.minusDays(1).toString()}, {dayText=day.plusDays(1).takeIf { it < today }?.toString()}, {dayText=null})
+                            }
+                            when (Tab.valueOf(tab)) {
+                                Tab.TODAY -> Today(daily,zone,loading,layout,{dashboardOpen=true}){detail=it}
+                                Tab.HISTORY -> History(snapshot?.trends.orEmpty(),historyDay,today,period,{ next ->
+                                    historyText=historyDate(historyDay,next,today)?.toString(); periodText=next.name
+                                },{ delta -> historyText=historyDate(shiftPeriod(historyDay,period,delta),period,today)?.toString() },{historyText=null},zone,loading,daily.sleepOnlyRespiration){detail=it}
+                                Tab.DEVICE -> Device(deviceSnapshot,selectedId,deviceSection,{deviceSectionName=it?.name},loading,statusReady,inventory.error,connectionPending?.action,zone,
+                                    {choose(WatchSelection(it)); detail=null; pendingSetting=null; deviceSectionName=null},{refreshDeviceList(); revision++},
+                                    {connectionCommand(ConnectionRequest.SYNC,repository::sync)},{connectionCommand(ConnectionRequest.RECONNECT,repository::reconnect)},openLegacy,actionRunning||pendingConnection!=null,openPair,openSettings,openPhoneSettings,
+                                    {backupWarning=true},openAppSettings,openChannel,openWatchAction,{dashboardOpen=true},openPermissions,openNotificationAccess,
+                                    {exportWatch=it},{connectionCommand(ConnectionRequest.DISCONNECT,repository::disconnect)},{forgetTarget=it},acceptsWeather,{acceptsWeather=it;preferences.saveAcceptsWeather(it)},
+                                    fahrenheit,{fahrenheit=it;preferences.saveFahrenheit(it)},{command(repository::sendCachedWeather)}) { item -> watch?.id?.let { pendingSetting=it to item } }
+                            }
+                            if (tab != Tab.DEVICE.name) TextButton(onClick={revision++},enabled=!loading,modifier=Modifier.align(Alignment.CenterHorizontally)){Text("Refresh local data")}
+                        }
                     }
-                    if (tab == Tab.TODAY.name) {
-                        DaySelector(day, today, {dayText=day.minusDays(1).toString()}, {dayText=day.plusDays(1).takeIf { it < today }?.toString()}, {dayText=null})
-                    }
-                    when (Tab.valueOf(tab)) {
-                        Tab.TODAY -> Today(daily,zone,loading,layout,{dashboardOpen=true}){detail=it}
-                        Tab.HISTORY -> History(snapshot?.trends.orEmpty(),historyDay,today,period,{ next ->
-                            historyText=historyDate(historyDay,next,today)?.toString(); periodText=next.name
-                        },{ delta -> historyText=historyDate(shiftPeriod(historyDay,period,delta),period,today)?.toString() },{historyText=null},zone,loading,daily.sleepOnlyRespiration){detail=it}
-                        Tab.DEVICE -> Device(snapshot,selectedId,deviceSection,{deviceSectionName=it?.name},loading,{selectedId=it},{revision++},
-                            {command(repository::sync)},{command(repository::reconnect)},openLegacy,actionRunning,openPair,openSettings,openPhoneSettings,
-                            {backupWarning=true},openAppSettings,openChannel,openWatchAction,{dashboardOpen=true},openPermissions,openNotificationAccess,
-                            {exportWatch=it},{command(repository::disconnect)},{forgetTarget=it},acceptsWeather,{acceptsWeather=it;preferences.saveAcceptsWeather(it)},
-                            fahrenheit,{fahrenheit=it;preferences.saveFahrenheit(it)},{command(repository::sendCachedWeather)}) { item -> watch?.id?.let { pendingSetting=it to item } }
-                    }
-                    if (tab != Tab.DEVICE.name) TextButton(onClick={revision++},enabled=!loading,modifier=Modifier.align(Alignment.CenterHorizontally)){Text("Refresh local data")}
                     Spacer(Modifier.height(8.dp))
                 }
             }
@@ -223,7 +312,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         if (backupWarning) BackupWarningDialog({ backupWarning = false; openData() }, { backupWarning = false })
         forgetTarget?.let { target -> ForgetWatchDialog(target, { forgetTarget = null }) { deleteFiles ->
             forgetTarget = null
-            selectedId = target.id // Do not automatically switch to another watch after deletion.
+            // The inventory removes the saved identifier only after the backend confirms removal.
             forgetWatch(target, deleteFiles)
             revision++
         } }
@@ -251,9 +340,21 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                 }
             }},confirmButton={TextButton(onClick={pendingSetting=null}){Text("Cancel")}})
         }
-        detail?.let { metric -> MetricDetail(metric,daily,snapshot?.trends.orEmpty(),zone,tab==Tab.HISTORY.name,periodRange(historyDay,period,zone),today,loading){detail=null} }
+        LaunchedEffect(selectedId) { detail = null; pendingSetting = null; forgetTarget = null }
+        detail?.takeIf { watch != null && !setup }?.let { metric -> MetricDetail(metric,daily,snapshot?.trends.orEmpty(),zone,tab==Tab.HISTORY.name,periodRange(historyDay,period,zone),today,loading){detail=null} }
         message?.let { msg -> AlertDialog(onDismissRequest={message=null},title={Text("Device request")},text={Text(msg)},confirmButton={TextButton(onClick={message=null}){Text("OK")}}) }
     }
+}
+@Composable private fun SetupPanel(pair: () -> Unit, restore: () -> Unit, browse: () -> Unit) {
+    Heading("Set up your watch.")
+    Panel(Modifier.fillMaxWidth()) {
+        WatchGlyph(Sage)
+        Text("Pair your watch",style=MaterialTheme.typography.titleLarge)
+        Text("For Amazfit Active 2, initial setup in Zepp and a Bluetooth authentication key may be required.",color=Secondary,style=MaterialTheme.typography.bodyMedium)
+        Button(onClick=pair,modifier=Modifier.fillMaxWidth()) { Text("Pair a watch") }
+        OutlinedButton(onClick=restore,modifier=Modifier.fillMaxWidth()) { Text("Restore a backup") }
+    }
+    TextButton(onClick=browse,modifier=Modifier.fillMaxWidth()) { Text("Browse app") }
 }
 @Composable private fun WatchGlyph(color: Color = TextGreen){ Canvas(Modifier.size(24.dp)) { val c=color; val w=size.width; val h=size.height; drawRoundRect(c,Offset(w*.23f,h*.24f),Size(w*.54f,h*.52f),androidx.compose.ui.geometry.CornerRadius(w*.15f),style=Stroke(1.7.dp.toPx())); drawLine(c,Offset(w*.40f,0f),Offset(w*.40f,h*.24f),1.7.dp.toPx()); drawLine(c,Offset(w*.60f,0f),Offset(w*.60f,h*.24f),1.7.dp.toPx()); drawLine(c,Offset(w*.40f,h*.76f),Offset(w*.40f,h),1.7.dp.toPx()); drawLine(c,Offset(w*.60f,h*.76f),Offset(w*.60f,h),1.7.dp.toPx()) } }
 @Composable private fun Heading(title:String) = Text(title,style=MaterialTheme.typography.headlineLarge,color=TextGreen,fontWeight=FontWeight.Medium)
@@ -512,7 +613,8 @@ private fun periodLabel(day:LocalDate,period:Period):String {
 
 @Composable private fun Device(
     snapshot: Snapshot?, selectedId: String?, section: DeviceSection?, navigate: (DeviceSection?) -> Unit,
-    loading: Boolean, select: (String) -> Unit, refresh: () -> Unit, sync: () -> Unit, reconnect: () -> Unit,
+    loading: Boolean, statusReady: Boolean, statusError: Boolean, pending: ConnectionRequest?, zone: ZoneId,
+    select: (String) -> Unit, refresh: () -> Unit, sync: () -> Unit, reconnect: () -> Unit,
     legacy: (() -> Unit)?, busy: Boolean, openPair: () -> Unit, openSettings: (String, DeviceShortcut?) -> Unit,
     openPhoneSettings: (PhoneSettingsAction) -> Unit, openData: () -> Unit, openAppSettings: () -> Unit,
     openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit, customize: () -> Unit,
@@ -521,35 +623,50 @@ private fun periodLabel(day:LocalDate,period:Period):String {
     fahrenheit: Boolean, setFahrenheit: (Boolean) -> Unit, sendWeather: () -> Unit, onSetting: (WatchPreference) -> Unit
 ) {
     val watch = snapshot?.selected
-    val ready = snapshot != null && !loading && !busy
+    val connectionReady = statusReady && !busy
+    val ready = connectionReady && !loading
     if (section == null) {
         Heading("Your watch.")
         Panel(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 WatchGlyph(Sage)
                 Column(Modifier.weight(1f)) {
-                    Text(watch?.name ?: if (loading) "Loading watch…" else if (snapshot == null) "Watch unavailable" else "No watch selected", style = MaterialTheme.typography.titleLarge)
-                    val status = watch?.connection?.label ?: if (snapshot != null && !loading) "Choose or pair a watch" else null
-                    status?.let { Text(it, color = if (watch?.connection == Connection.CONNECTED) Sage else Secondary) }
+                    Text(watch?.name ?: if (statusError) "Watch unavailable" else if (snapshot == null || !statusReady) "Loading watch…" else "No watch selected", style = MaterialTheme.typography.titleLarge)
+                    val status = when {
+                        statusError -> "Status unavailable"
+                        watch != null -> watch.connection.label
+                        statusReady && snapshot?.watches?.isEmpty() == true -> "No watch paired"
+                        statusReady -> "Choose a watch"
+                        else -> null
+                    }
+                    status?.let { Text(it, color = if (!statusError && watch?.connection == Connection.CONNECTED) Sage else Secondary) }
                 }
-                watch?.battery?.let { Text("$it%", style = MaterialTheme.typography.titleLarge) }
+                watch?.battery?.takeUnless { statusError }?.let { Text("$it%", style = MaterialTheme.typography.titleLarge) }
             }
-            watch?.battery?.let { battery ->
+            watch?.battery?.takeUnless { statusError }?.let { battery ->
                 LinearProgressIndicator(progress = { battery / 100f }, modifier = Modifier.fillMaxWidth(), color = Sage, trackColor = Line)
+            }
+            if (!statusError && watch != null) {
+                pending?.let { Text(it.label, color = Secondary, style = MaterialTheme.typography.bodySmall) }
+                if (watch.busy) Text(watch.busyTask?.takeIf { it.isNotBlank() } ?: "Watch busy",color=Secondary,style=MaterialTheme.typography.bodySmall)
+                watch.lastFetchEnd?.let { at ->
+                    val stamp = Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM,FormatStyle.SHORT))
+                    Text("Last data report · $stamp",color=Secondary,style=MaterialTheme.typography.labelSmall)
+                }
             }
             if (snapshot != null && (snapshot.watches.size > 1 || (watch == null && snapshot.watches.isNotEmpty()))) {
                 Text("Select a device", color = Secondary, style = MaterialTheme.typography.labelMedium)
                 snapshot.watches.forEach { w ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = ready) { select(w.id) }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = w.id == (watch?.id ?: selectedId), onClick = null, enabled = ready)
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = connectionReady) { select(w.id) }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = w.id == (watch?.id ?: selectedId), onClick = null, enabled = connectionReady)
                         Text(w.name, Modifier.weight(1f))
                     }
                 }
             }
-            when (devicePrimary(watch, snapshot != null)) {
-                DevicePrimary.PAIR -> Button(onClick = openPair, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Pair a watch") }
-                DevicePrimary.SYNC -> Button(onClick = sync, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Sync now") }
-                DevicePrimary.RECONNECT -> Button(onClick = reconnect, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Reconnect") }
+            when (devicePrimary(watch, snapshot != null && !statusError)) {
+                DevicePrimary.PAIR -> if (snapshot?.watches?.isEmpty() == true) Button(onClick = openPair, enabled = connectionReady, modifier = Modifier.fillMaxWidth()) { Text("Pair a watch") }
+                DevicePrimary.SYNC -> Button(onClick = sync, enabled = connectionReady, modifier = Modifier.fillMaxWidth()) { Text("Sync now") }
+                DevicePrimary.RECONNECT -> Button(onClick = reconnect, enabled = connectionReady, modifier = Modifier.fillMaxWidth()) { Text("Reconnect") }
                 DevicePrimary.NONE -> Unit
             }
         }
