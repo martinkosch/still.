@@ -44,13 +44,14 @@ data class WorkoutDetail(val record: WorkoutRecord, val frames: List<WorkoutFram
 
 /** Merge only measurements recorded at the identical timestamp. Conflicting duplicates are unknown. */
 fun workoutFrames(samples: List<WorkoutSample>, range: Range): List<WorkoutFrame> = samples.filter { it.at in range }
-    .groupBy { it.at }.entries.sortedBy { it.key }.mapNotNull { (at, group) ->
+    .groupBy { it.at }.entries.sortedBy { it.key }.map { (at, group) ->
         val values = WorkoutField.entries.mapNotNull { field ->
             val candidates = group.mapNotNull { it.values[field]?.takeIf(field::valid) }.distinct()
             candidates.singleOrNull()?.let { field to it }
         }.toMap()
-        if (values.isEmpty()) null else WorkoutFrame(at, group.map { it.segment }.distinct().singleOrNull(), values)
-    }
+        // Even an all-invalid timestamp is an explicit gap between valid readings.
+        WorkoutFrame(at, group.map { it.segment }.distinct().singleOrNull(), values)
+    }.takeIf { frames -> frames.any { it.values.isNotEmpty() } }.orEmpty()
 
 /** One cursor for every chart. Never use a different nearest timestamp for each metric. */
 fun selectWorkoutFrame(frames: List<WorkoutFrame>, range: Range, target: Long): WorkoutSelection {
@@ -59,7 +60,7 @@ fun selectWorkoutFrame(frames: List<WorkoutFrame>, range: Range, target: Long): 
     val insertion = if (i >= 0) i else -i - 1
     val near = listOfNotNull(frames.getOrNull(insertion - 1), frames.getOrNull(insertion))
         .minByOrNull { abs(it.at - at) }?.takeIf { abs(it.at - at) <= WORKOUT_SNAP_MS }
-    return WorkoutSelection(near?.at ?: at, near)
+    return WorkoutSelection(near?.at ?: at, near?.takeIf { it.values.isNotEmpty() })
 }
 
 /** Preserve pause/segment boundaries and unrecorded intervals. Decimation is drawing-only. */
@@ -67,7 +68,8 @@ fun workoutChartSegments(frames: List<WorkoutFrame>, field: WorkoutField, range:
     val groups = mutableListOf<MutableList<Point>>()
     var previous: WorkoutFrame? = null
     for (frame in frames) {
-        val value = frame.values[field] ?: continue
+        val value = frame.values[field]
+        if (value == null) { previous = null; continue }
         val prev = previous
         if (prev == null || prev.segment == null || frame.segment == null || prev.segment != frame.segment || frame.at - prev.at > WORKOUT_LINE_GAP_MS) {
             groups.add(mutableListOf())
@@ -90,7 +92,12 @@ fun adjacentWorkoutFrame(frames: List<WorkoutFrame>, at: Long, delta: Int): Work
     require(delta == -1 || delta == 1)
     val index = frames.binarySearchBy(at) { it.at }
     val insertion = if (index >= 0) index else -index - 1
-    return frames.getOrNull(if (delta < 0) insertion - 1 else if (index >= 0) index + 1 else insertion)
+    var i = if (delta < 0) insertion - 1 else if (index >= 0) index + 1 else insertion
+    while (i in frames.indices) {
+        if (frames[i].values.isNotEmpty()) return frames[i]
+        i += delta
+    }
+    return null
 }
 
 // Upstream daily stress plots treat zero and out-of-range values as missing, not a stress reading.

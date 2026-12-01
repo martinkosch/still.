@@ -1,0 +1,9 @@
+PASS: workout exact-time selection, conflicting and missing fields, segment gaps, zero speed, below-sea-level elevation, stress bounds
+PASS: device status primary actions, no premature pairing, distinct settings groups and shortcut keys
+PASS: persistent selection reconciliation, explicit reselection after removal, fetch-end validation and pending request observation
+PASS: weather freshness boundaries, invalid timestamps, Kelvin sentinel and Celsius/Fahrenheit conversion
+PASS: calendar periods, leap years, DST slots, original-sample selection, missing days, zero, duplicates and sleep boundaries
+PASS: sleep totals, main/additional sessions, unspecified stages, duplicate and overlapping intervals, missing vs zero stages, wake dates and DST
+PASS: strict device selection, dashboard migration, visibility, reorder, reset, range bounds, schema invariants, safe CSV/JSON escaping, status/zero and export scope
+PASS: DST, missing/zero readings, invalid BPM, duplicate/conflicting timestamps, chart gaps/decimation, daily activity history and capability/stale-request checks
+PASS: Python independently parsed both UTF-8 formats; equivalent fields, DST boundaries, missing/zero, CSV formula guard and Unicode round-trip

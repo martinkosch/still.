@@ -16,10 +16,19 @@ enum class ConnectionRequest(val label: String) {
     SYNC("Sync requested"), RECONNECT("Connection requested"), DISCONNECT("Disconnection requested")
 }
 data class RequestResult(val accepted: Boolean, val message: String)
+enum class ConnectionObservation { WAITING, OBSERVED, INTERRUPTED }
 data class PendingConnection(val watchId: String, val action: ConnectionRequest, val previousFetchEnd: Long?) {
-    fun observed(watch: Watch?): Boolean = watch == null || watch.id != watchId || when (action) {
-        ConnectionRequest.SYNC -> watch.busy || watch.lastFetchEnd != previousFetchEnd || watch.connection != Connection.CONNECTED
-        ConnectionRequest.RECONNECT -> watch.connection != Connection.DISCONNECTED
-        ConnectionRequest.DISCONNECT -> watch.connection == Connection.DISCONNECTED
+    fun outcome(watch: Watch?): ConnectionObservation {
+        if (watch == null || watch.id != watchId) return ConnectionObservation.INTERRUPTED
+        return when (action) {
+            ConnectionRequest.SYNC -> when {
+                watch.connection != Connection.CONNECTED -> ConnectionObservation.INTERRUPTED
+                watch.busy || (watch.lastFetchEnd != null && (previousFetchEnd == null || watch.lastFetchEnd > previousFetchEnd)) -> ConnectionObservation.OBSERVED
+                else -> ConnectionObservation.WAITING
+            }
+            ConnectionRequest.RECONNECT -> if (watch.connection != Connection.DISCONNECTED) ConnectionObservation.OBSERVED else ConnectionObservation.WAITING
+            ConnectionRequest.DISCONNECT -> if (watch.connection == Connection.DISCONNECTED) ConnectionObservation.OBSERVED else ConnectionObservation.WAITING
+        }
     }
+    fun observed(watch: Watch?): Boolean = outcome(watch) != ConnectionObservation.WAITING
 }

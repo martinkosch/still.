@@ -48,6 +48,18 @@ public class WeatherPayloadChecks {
         if (WeatherPayloadValidation.observationTime(now + 900, true, now) != now + 900) throw new AssertionError("clock tolerance");
         for (Object bad : new Object[] { null, "1800000000", -1, 0, now + 901, now * 1000, now + 0.5, Double.NaN })
             rejects(() -> WeatherPayloadValidation.observationTime(bad, true, now));
+        if (!WeatherPayloadValidation.fresh(now - 21600, now) || WeatherPayloadValidation.fresh(now - 21601, now)) throw new AssertionError("freshness boundary");
+        if (WeatherPayloadValidation.mayReplace(now - 1, now, now) || !WeatherPayloadValidation.mayReplace(now, now, now) || !WeatherPayloadValidation.mayReplace(now, now + 9999, now)) throw new AssertionError("out of order");
+        if (!WeatherPayloadValidation.sameLocation(" Aachen ", "aachen") || WeatherPayloadValidation.sameLocation("Aachen", "Berlin")) throw new AssertionError("location matching");
+        if (WeatherPayloadValidation.optionalTemperature(0, true) != 0 || WeatherPayloadValidation.optionalTemperature(null, false) != 0) throw new AssertionError("unknown optional temperature");
+        rejects(() -> WeatherPayloadValidation.optionalTemperature("0", true));
+        rejects(() -> WeatherPayloadValidation.temperatureRange(295, 290));
+        rejects(() -> WeatherPayloadValidation.forecastTimestamp(0));
+        rejects(() -> WeatherPayloadValidation.forecastTimestamp(2.5));
+        rejects(() -> WeatherPayloadValidation.boundedNumber(101, -1, 100, true));
+        rejects(() -> WeatherPayloadValidation.boundedNumber(Double.NaN, -1, 500, false));
+        rejects(() -> WeatherPayloadValidation.boundedNumber("35", -1, 100, true));
+        System.out.println("PASS: stale and out-of-order observations, optional temperature sentinel, reversed ranges, forecast numeric bounds");
         System.out.println("PASS: required Kelvin observation and timestamp validation; one complete JSON envelope");
         System.out.println("PASS: generic weather gzip round trip, legacy quoted text, malformed UTF-8, compressed/expanded limits, truncated gzip, depth and envelope checks");
     }

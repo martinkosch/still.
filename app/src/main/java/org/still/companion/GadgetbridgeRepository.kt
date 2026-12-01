@@ -228,9 +228,11 @@ class GadgetbridgeRepository : StillRepository {
                 val dao = db.daoSession
                 val c = device.deviceCoordinator
                 val calendarSpan = if (request.activityHistory) periodRange(request.day, request.period, request.zone) else range
-                val today = java.time.LocalDate.now(request.zone)
-                // Current calendar periods include future slots visually, but never query future dates.
-                val span = Range(calendarSpan.from, minOf(calendarSpan.until, dayRange(today, request.zone).until).coerceAtLeast(calendarSpan.from + 1))
+                val now = System.currentTimeMillis()
+                val today = Instant.ofEpochMilli(now).atZone(request.zone).toLocalDate()
+                // Keep complete calendar axes, but exclude future-dated samples caused by clock skew.
+                val span = rangeThrough(calendarSpan, now)
+                val observedDay = rangeThrough(range, now)
                 val readings = mutableMapOf<Metric, Reading>()
                 var heart = emptyList<Point>()
                 val activityHistory = mutableListOf<Trend>()
@@ -238,11 +240,11 @@ class GadgetbridgeRepository : StillRepository {
                 try {
                     if (activitySupported) {
                         val provider = c.getSampleProvider(device, dao)
-                        val records = provider?.getAllActivitySamples((range.from / 1000).toInt(), ((range.until - 1) / 1000).toInt()).orEmpty()
+                        val records = provider?.getAllActivitySamples((observedDay.from / 1000).toInt(), ((observedDay.until - 1) / 1000).toInt()).orEmpty()
                             .map { sample -> ActivityRecord(sample.timestamp * 1000L,
                                 sample.heartRate.takeIf { sample.kind != ActivityKind.NOT_WORN && it in 1..254 },
                                 sample.steps.takeIf { sample.kind != ActivityKind.NOT_WORN && it >= 0 }) }
-                        val (r, h) = readingsForActivity(records, range)
+                        val (r, h) = readingsForActivity(records.filter { it.at <= now }, observedDay)
                         readings.putAll(r)
                         if (!c.supportsStepCounter(device)) readings[Metric.STEPS] = Reading(Availability.UNSUPPORTED)
                         if (!c.supportsHeartRateMeasurement(device)) readings[Metric.HEART] = Reading(Availability.UNSUPPORTED)
@@ -270,13 +272,13 @@ class GadgetbridgeRepository : StillRepository {
                             while (date < until) {
                                 coroutineContext.ensureActive()
                                 val end = minOf(date.plusDays(7), until)
-                                val chunk = Range(dayRange(date, request.zone).from, dayRange(end, request.zone).from)
+                                val chunk = rangeThrough(Range(dayRange(date, request.zone).from, dayRange(end, request.zone).from), now)
                                 val records = provider.getAllActivitySamples((chunk.from / 1000).toInt(), ((chunk.until - 1) / 1000).toInt()).map { sample ->
                                     ActivityRecord(sample.timestamp * 1000L,
                                         sample.heartRate.takeIf { sample.kind != ActivityKind.NOT_WORN && it in 1..254 },
                                         sample.steps.takeIf { sample.kind != ActivityKind.NOT_WORN && it >= 0 })
                                 }
-                                activityTrends(records, chunk, request.zone).forEach { (metric, points) -> histories.getValue(metric).addAll(points) }
+                                activityTrends(records.filter { it.at <= now }, chunk, request.zone).forEach { (metric, points) -> histories.getValue(metric).addAll(points) }
                                 date = end
                             }
                         }
@@ -318,7 +320,7 @@ class GadgetbridgeRepository : StillRepository {
                         val lookFrom = (span.from / 1000 - 86_401).coerceAtLeast(Int.MIN_VALUE.toLong() + 86_401).toInt()
                         val lookTo = ((span.until - 1) / 1000 + 86_400).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                         val sessions = c.getSleepSessionProvider(device, dao).getSleepSessionsEndingIn(lookFrom, lookTo)
-                        val byDay = sleepDays(sessions.map(::sleepSummary), request.zone).filterKeys { dayRange(it, request.zone).from in span }
+                        val byDay = sleepDays(sessions.map(::sleepSummary).filter { it.until <= now }, request.zone).filterKeys { dayRange(it, request.zone).from in span }
                         val night = byDay[request.day] ?: SleepDay(Availability.MISSING)
                         readings[Metric.SLEEP] = night.totalMinutes?.let { Reading(Availability.AVAILABLE, it, night.lastEnd, SLEEP_SOURCE) }
                             ?: Reading(night.status, source = SLEEP_SOURCE)

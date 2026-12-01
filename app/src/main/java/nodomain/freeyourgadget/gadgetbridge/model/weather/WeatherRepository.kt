@@ -1,6 +1,7 @@
 package nodomain.freeyourgadget.gadgetbridge.model.weather
 
 import android.content.Context
+import nodomain.freeyourgadget.gadgetbridge.externalevents.WeatherPayloadValidation
 import androidx.annotation.VisibleForTesting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import nodomain.freeyourgadget.gadgetbridge.model.WeatherSpec
@@ -69,6 +70,23 @@ class WeatherRepository @Inject constructor(
             _updates.value++
         }
         cacheManager?.save(specs)
+    }
+
+    /** Validate and replace the whole generic update atomically against the current cache. */
+    fun setGenericWeatherSpecIfFresh(newSpecs: Collection<WeatherSpec>, nowSeconds: Long): Boolean {
+        val specs = snapshot(newSpecs)
+        synchronized(lock) {
+            if (specs.isEmpty() || specs.any { incoming ->
+                    !WeatherPayloadValidation.fresh(incoming.timestamp.toLong(), nowSeconds) ||
+                        weatherSpecs.any { old -> WeatherPayloadValidation.sameLocation(incoming.location, old.location) &&
+                            !WeatherPayloadValidation.mayReplace(incoming.timestamp.toLong(), old.timestamp.toLong(), nowSeconds) }
+                }) return false
+            weatherSpecs = specs
+            version++
+            _updates.value++
+            cacheManager?.save(specs)
+        }
+        return true
     }
 
     @VisibleForTesting

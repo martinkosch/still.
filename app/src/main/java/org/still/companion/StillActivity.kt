@@ -15,6 +15,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -51,7 +52,12 @@ class StillActivity : ComponentActivity() {
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             changes.value++
-            if (intent?.action == GBApplication.ACTION_NEW_DATA) dataChanges.value++
+            if (intent?.action == GBApplication.ACTION_NEW_DATA) {
+                val source = IntentCompat.getParcelableExtra(intent, GBDevice.EXTRA_DEVICE, GBDevice::class.java)
+                val selected = StillUiPreferences(this@StillActivity).selection().id
+                // Unknown-source broadcasts still invalidate conservatively.
+                if (source == null || selected == null || source.address == selected) dataChanges.value++
+            }
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -24,6 +24,8 @@ data class Reading(val availability: Availability, val value: Double? = null, va
 }
 data class Watch(val id: String, val name: String, val connection: Connection, val battery: Int?, val canSync: Boolean = false, val canReconnect: Boolean = false, val actions: Set<WatchAction> = emptySet(), val modelCode: String = "UNKNOWN", val canDisconnect: Boolean = false, val canForget: Boolean = false, val canSendWeather: Boolean = false, val busy: Boolean = false, val busyTask: String? = null, val lastFetchEnd: Long? = null)
 data class Range(val from: Long, val until: Long) { init { require(from < until) }; operator fun contains(at: Long) = at >= from && at < until }
+/** The visual range stays a full calendar day; provider reads stop at the current clock. */
+fun rangeThrough(range: Range, now: Long): Range = Range(range.from, minOf(range.until, (now + 1).coerceAtLeast(range.from + 1)))
 data class ActivityRecord(val at: Long, val bpm: Int?, val steps: Int?)
 enum class SleepStage(val label: String) { AWAKE("Awake"), REM("REM"), LIGHT("Light"), DEEP("Deep"), UNCLASSIFIED("Asleep · stage unspecified") }
 data class SleepSegment(val from: Long, val until: Long, val stage: SleepStage) { init { require(from < until) } }

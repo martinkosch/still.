@@ -35,7 +35,6 @@ import java.util.ArrayList;
 import java.util.Objects;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
-import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather;
 import nodomain.freeyourgadget.gadgetbridge.model.WeatherSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService;
 import org.still.companion.StillWeatherPolicy;
@@ -115,7 +114,10 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
             bundle.clear();
             intent.replaceExtras((Bundle)null);
 
-            Weather.setWeatherSpec(weathers);
+            if (!GBApplication.app().getWeatherRepository().setGenericWeatherSpecIfFresh(weathers, receivedAt)) {
+                LOG.debug("Ignored stale or out-of-order generic weather update");
+                return;
+            }
 
             // #6186 - Avoid starting the DeviceCommunicationService if it is not yet running
             if (DeviceCommunicationService.isRunning(context)) {
@@ -138,10 +140,12 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
         weatherSpec.setTimestamp(WeatherPayloadValidation.observationTime(weatherJson.opt("timestamp"), weatherJson.has("timestamp"), receivedAt));
         weatherSpec.setLocation(safelyGet(weatherJson, String.class, "location", ""));
         weatherSpec.setCurrentTemp(WeatherPayloadValidation.currentTemperature(weatherJson.opt("currentTemp")));
-        weatherSpec.setTodayMinTemp(getInt(weatherJson, "todayMinTemp", 0));
-        weatherSpec.setTodayMaxTemp(getInt(weatherJson, "todayMaxTemp", 0));
+        weatherSpec.setTodayMinTemp(WeatherPayloadValidation.optionalTemperature(weatherJson.opt("todayMinTemp"), weatherJson.has("todayMinTemp")));
+        weatherSpec.setTodayMaxTemp(WeatherPayloadValidation.optionalTemperature(weatherJson.opt("todayMaxTemp"), weatherJson.has("todayMaxTemp")));
+        WeatherPayloadValidation.temperatureRange(weatherSpec.getTodayMinTemp(), weatherSpec.getTodayMaxTemp());
+        validateOptionalFields(weatherJson);
         weatherSpec.setCurrentCondition(safelyGet(weatherJson, String.class, "currentCondition", ""));
-        weatherSpec.setCurrentConditionCode(safelyGet(weatherJson, Integer.class, "currentConditionCode", 0));
+        weatherSpec.setCurrentConditionCode(getInt(weatherJson, "currentConditionCode", 0));
         weatherSpec.setCurrentHumidity(getInt(weatherJson, "currentHumidity", 0));
         weatherSpec.setWindSpeed(getFloat(weatherJson, "windSpeed", 0.0f));
         weatherSpec.setWindDirection(getInt(weatherJson, "windDirection", 0));
@@ -151,15 +155,15 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
         weatherSpec.setPressure(getFloat(weatherJson, "pressure", 0.0f));
         weatherSpec.setCloudCover(getInt(weatherJson, "cloudCover", 0));
         weatherSpec.setVisibility(getFloat(weatherJson, "visibility", 0.0f));
-        weatherSpec.setSunRise(safelyGet(weatherJson, Integer.class, "sunRise", 0));
-        weatherSpec.setSunSet(safelyGet(weatherJson, Integer.class, "sunSet", 0));
-        weatherSpec.setMoonRise(safelyGet(weatherJson, Integer.class, "moonRise", 0));
-        weatherSpec.setMoonSet(safelyGet(weatherJson, Integer.class, "moonSet", 0));
-        weatherSpec.setMoonPhase(safelyGet(weatherJson, Integer.class, "moonPhase", 0));
+        weatherSpec.setSunRise(getInt(weatherJson, "sunRise", 0));
+        weatherSpec.setSunSet(getInt(weatherJson, "sunSet", 0));
+        weatherSpec.setMoonRise(getInt(weatherJson, "moonRise", 0));
+        weatherSpec.setMoonSet(getInt(weatherJson, "moonSet", 0));
+        weatherSpec.setMoonPhase(getInt(weatherJson, "moonPhase", 0));
         weatherSpec.setLatitude(getFloat(weatherJson, "latitude", 0.0f));
         weatherSpec.setLongitude(getFloat(weatherJson, "longitude", 0.0f));
         weatherSpec.setFeelsLikeTemp(getInt(weatherJson, "feelsLikeTemp", 0));
-        weatherSpec.setIsCurrentLocation(safelyGet(weatherJson, Integer.class, "isCurrentLocation", -1));
+        weatherSpec.setIsCurrentLocation(getInt(weatherJson, "isCurrentLocation", -1));
 
         if (weatherJson.has("airQuality")) {
             weatherSpec.setAirQuality(toAirQuality(weatherJson.getJSONObject("airQuality")));
@@ -175,19 +179,21 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
 
                 final WeatherSpec.Daily forecast = new WeatherSpec.Daily();
 
-                forecast.setConditionCode(safelyGet(forecastJson, Integer.class, "conditionCode", 0));
+                forecast.setConditionCode(getInt(forecastJson, "conditionCode", 0));
                 forecast.setHumidity(getInt(forecastJson, "humidity", 0));
-                forecast.setMaxTemp(getInt(forecastJson, "maxTemp", 0));
-                forecast.setMinTemp(getInt(forecastJson, "minTemp", 0));
+                forecast.setMaxTemp(WeatherPayloadValidation.currentTemperature(forecastJson.opt("maxTemp")));
+                forecast.setMinTemp(WeatherPayloadValidation.currentTemperature(forecastJson.opt("minTemp")));
+                WeatherPayloadValidation.temperatureRange(forecast.getMinTemp(), forecast.getMaxTemp());
+                validateOptionalFields(forecastJson);
                 forecast.setWindSpeed(getFloat(forecastJson, "windSpeed", 0.0f));
                 forecast.setWindDirection(getInt(forecastJson, "windDirection", 0));
                 forecast.setUvIndex(getFloat(forecastJson, "uvIndex", 0.0f));
                 forecast.setPrecipProbability(getInt(forecastJson, "precipProbability", 0));
-                forecast.setSunRise(safelyGet(forecastJson, Integer.class, "sunRise", 0));
-                forecast.setSunSet(safelyGet(forecastJson, Integer.class, "sunSet", 0));
-                forecast.setMoonRise(safelyGet(forecastJson, Integer.class, "moonRise", 0));
-                forecast.setMoonSet(safelyGet(forecastJson, Integer.class, "moonSet", 0));
-                forecast.setMoonPhase(safelyGet(forecastJson, Integer.class, "moonPhase", 0));
+                forecast.setSunRise(getInt(forecastJson, "sunRise", 0));
+                forecast.setSunSet(getInt(forecastJson, "sunSet", 0));
+                forecast.setMoonRise(getInt(forecastJson, "moonRise", 0));
+                forecast.setMoonSet(getInt(forecastJson, "moonSet", 0));
+                forecast.setMoonPhase(getInt(forecastJson, "moonPhase", 0));
                 forecast.setPressure(getFloat(forecastJson, "pressure", 0.0f));
                 forecast.setCloudCover(getInt(forecastJson, "cloudCover", 0));
 
@@ -203,15 +209,19 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
             final JSONArray forecastArray = weatherJson.getJSONArray("hourly");
             if (forecastArray.length() > WeatherPayloadLimits.MAX_HOURS) throw new JSONException("Hourly forecast limit exceeded");
             weatherSpec.setHourly(new ArrayList<>());
+            int previousTimestamp = 0;
 
             for (int i = 0, l = forecastArray.length(); i < l; i++) {
                 final JSONObject forecastJson = forecastArray.getJSONObject(i);
 
                 final WeatherSpec.Hourly forecast = new WeatherSpec.Hourly();
 
-                forecast.setTimestamp(safelyGet(forecastJson, Integer.class, "timestamp", 0));
-                forecast.setTemp(getInt(forecastJson, "temp", 0));
-                forecast.setConditionCode(safelyGet(forecastJson, Integer.class, "conditionCode", 0));
+                forecast.setTimestamp(WeatherPayloadValidation.forecastTimestamp(forecastJson.opt("timestamp")));
+                if (forecast.getTimestamp() <= previousTimestamp) throw new JSONException("Hourly forecasts are not chronological");
+                previousTimestamp = forecast.getTimestamp();
+                forecast.setTemp(WeatherPayloadValidation.currentTemperature(forecastJson.opt("temp")));
+                validateOptionalFields(forecastJson);
+                forecast.setConditionCode(getInt(forecastJson, "conditionCode", 0));
                 forecast.setHumidity(getInt(forecastJson, "humidity", 0));
                 forecast.setWindSpeed(getFloat(forecastJson, "windSpeed", 0.0f));
                 forecast.setWindDirection(getInt(forecastJson, "windDirection", 0));
@@ -228,21 +238,45 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
         return weatherSpec;
     }
 
-    private WeatherSpec.AirQuality toAirQuality(final JSONObject jsonObject) {
+    /** Optional absent fields keep upstream defaults; supplied fields must be numeric and sane.
+     * Preserve the conventional -1 unknown sentinel for percentage and AQ fields. */
+    private static void validateOptionalFields(final JSONObject json) throws java.io.IOException {
+        for (String key : new String[]{"humidity", "currentHumidity", "precipProbability", "cloudCover"})
+            optionalNumber(json, key, -1, 100, true);
+        optionalNumber(json, "windDirection", -1, 360, true);
+        optionalNumber(json, "windSpeed", -1, 500, false);
+        optionalNumber(json, "uvIndex", -1, 50, false);
+        optionalNumber(json, "pressure", -1, 1200, false);
+        optionalNumber(json, "visibility", -1, 1_000_000, false);
+        optionalNumber(json, "latitude", -90, 90, false);
+        optionalNumber(json, "longitude", -180, 180, false);
+        optionalNumber(json, "moonPhase", -1, 360, true);
+        optionalNumber(json, "isCurrentLocation", -1, 1, true);
+        for (String key : new String[]{"conditionCode", "currentConditionCode"}) optionalNumber(json, key, -1, 10_000, true);
+        for (String key : new String[]{"sunRise", "sunSet", "moonRise", "moonSet"}) optionalNumber(json, key, 0, Integer.MAX_VALUE, true);
+        for (String key : new String[]{"dewPoint", "feelsLikeTemp"})
+            WeatherPayloadValidation.optionalTemperature(json.opt(key), json.has(key));
+    }
+    private static void optionalNumber(JSONObject json, String key, double low, double high, boolean integral) throws java.io.IOException {
+        if (json.has(key)) WeatherPayloadValidation.boundedNumber(json.opt(key), low, high, integral);
+    }
+    private WeatherSpec.AirQuality toAirQuality(final JSONObject jsonObject) throws java.io.IOException {
+        for (String key : new String[]{"aqi", "coAqi", "no2Aqi", "o3Aqi", "pm10Aqi", "pm25Aqi", "so2Aqi"}) optionalNumber(jsonObject, key, -1, Integer.MAX_VALUE, true);
+        for (String key : new String[]{"co", "no2", "o3", "pm10", "pm25", "so2"}) optionalNumber(jsonObject, key, -1, 1_000_000, false);
         final WeatherSpec.AirQuality airQuality = new WeatherSpec.AirQuality();
-        airQuality.setAqi(safelyGet(jsonObject, Integer.class, "aqi", -1));
+        airQuality.setAqi(getInt(jsonObject, "aqi", -1));
         airQuality.setCo(getFloat(jsonObject, "co", -1.0f));
         airQuality.setNo2(getFloat(jsonObject, "no2", -1.0f));
         airQuality.setO3(getFloat(jsonObject, "o3", -1.0f));
         airQuality.setPm10(getFloat(jsonObject, "pm10", -1.0f));
         airQuality.setPm25(getFloat(jsonObject, "pm25", -1.0f));
         airQuality.setSo2(getFloat(jsonObject, "so2", -1.0f));
-        airQuality.setCoAqi(safelyGet(jsonObject, Integer.class, "coAqi", -1));
-        airQuality.setNo2Aqi(safelyGet(jsonObject, Integer.class, "no2Aqi", -1));
-        airQuality.setO3Aqi(safelyGet(jsonObject, Integer.class, "o3Aqi", -1));
-        airQuality.setPm10Aqi(safelyGet(jsonObject, Integer.class, "pm10Aqi", -1));
-        airQuality.setPm25Aqi(safelyGet(jsonObject, Integer.class, "pm25Aqi", -1));
-        airQuality.setSo2Aqi(safelyGet(jsonObject, Integer.class, "so2Aqi", -1));
+        airQuality.setCoAqi(getInt(jsonObject, "coAqi", -1));
+        airQuality.setNo2Aqi(getInt(jsonObject, "no2Aqi", -1));
+        airQuality.setO3Aqi(getInt(jsonObject, "o3Aqi", -1));
+        airQuality.setPm10Aqi(getInt(jsonObject, "pm10Aqi", -1));
+        airQuality.setPm25Aqi(getInt(jsonObject, "pm25Aqi", -1));
+        airQuality.setSo2Aqi(getInt(jsonObject, "so2Aqi", -1));
 
         return airQuality;
     }

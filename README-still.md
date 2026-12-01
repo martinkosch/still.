@@ -1,4 +1,4 @@
-# still. — Dev 5.2.6
+# still. — Dev 5.2.7
 
 Private forest-green Android companion based on the supplied Gadgetbridge source.
 
@@ -20,4 +20,6 @@ Dev 5.2.4 separates watch inventory from health queries, persists explicit watch
 
 Dev 5.2.5 validates required generic weather observations before committing a forecast and separates native quick-setting requests from watch-reported values. See [weather and configuration readback notes](still-docs/DEV5.2.5-READBACK.md) and [browser mockup](still-docs/mockup-dev5.2.5.html).
 
-Dev 5.2.6 adds native period-scoped workout history, shared timestamp selection for recorded heart rate, speed and elevation, and stress cards/history. Daily export schema 3 includes stress. See [workout and stress notes](still-docs/DEV5.2.6-WORKOUTS.md) and [current interactive mockup](still-docs/mockup-dev5.2.6.html).
+Dev 5.2.6 adds native period-scoped workout history, shared timestamp selection for recorded heart rate, speed and elevation, and stress cards/history. Daily export schema 3 includes stress. See [workout and stress notes](still-docs/DEV5.2.6-WORKOUTS.md) and [previous interactive mockup](still-docs/mockup-dev5.2.6.html).
+
+Dev 5.2.7 is a corrections-only increment: shared timeline selection, explicit workout gaps, current-day and loading labels, weather validation and freshness, request feedback, and browser modal focus. See [bug-fix notes](still-docs/DEV5.2.7-FIXES.md) and [current interactive mockup](still-docs/mockup-dev5.2.7.html). No new features.

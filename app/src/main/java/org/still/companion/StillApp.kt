@@ -129,6 +129,9 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         val period = Period.valueOf(periodText)
         val historyDay = historyText?.let(LocalDate::parse)?.coerceAtMost(today) ?: today
         val req = Request(selectedId,if(tab==Tab.HISTORY.name) historyDay else day,period,zone,activityHistory=tab==Tab.HISTORY.name,deviceOnly=tab==Tab.DEVICE.name,allowDefaultSelection=false)
+        // One cursor per metric in the current watch/date/period, shared by compact and detail views.
+        val cursors = remember(selectedId, tab, if (req.activityHistory) periodRange(historyDay,period,zone) else dayRange(day,zone), zone) { mutableStateMapOf<Metric,Long>() }
+        val sleepCursors = remember(selectedId, day, zone) { mutableStateMapOf<Long,Long>() }
         val flow = remember(repository) { MutableStateFlow(LoadState()) }
         val loaded by flow.collectAsStateWithLifecycle()
         val owner = LocalLifecycleOwner.current
@@ -179,7 +182,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                 val result = withContext(Dispatchers.IO) { repository.load(req) }
                 flow.value = LoadState(req,result,false)
             } catch (e: CancellationException) { throw e }
-              catch (_: Exception) { flow.value = LoadState(req,loading=false,error=true) }
+              catch (_: Exception) { flow.value = LoadState(req,flow.value.snapshot?.takeIf { flow.value.request == req && !req.deviceOnly },loading=false,error=true) }
         }
         val snapshot = loaded.snapshot?.takeIf { loaded.request == req && it.selected?.id == watch?.id }
         // Only current-request data is displayed. The separate inventory survives tab/date changes.
@@ -195,7 +198,16 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
             (snapshot ?: Snapshot(daily = daily)).copy(watches=watches, selected=watch)
         }
         LaunchedEffect(watch, pendingConnection, statusReady) {
-            if (statusReady && pendingConnection?.observed(watch) == true) pendingConnection = null
+            if (statusReady) pendingConnection?.let { pending ->
+                when (pending.outcome(watch)) {
+                    ConnectionObservation.WAITING -> Unit
+                    ConnectionObservation.OBSERVED -> pendingConnection = null
+                    ConnectionObservation.INTERRUPTED -> {
+                        pendingConnection = null
+                        if (selection.id == pending.watchId || watch == null) message = "Request interrupted. Check the watch before retrying."
+                    }
+                }
+            }
         }
         LaunchedEffect(pendingConnection) {
             val pending = pendingConnection ?: return@LaunchedEffect
@@ -281,7 +293,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                         }
                         if (loading || (inventory.loading && knownWatches == null)) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Sage,trackColor=Line)
                         if (dataError) {
-                            Notice("Local data could not be read. No values have been substituted.")
+                            Notice(if (snapshot != null) "Refresh failed. Showing previously read values." else "Local data could not be read.")
                             TextButton(onClick={revision++}) { Text("Retry") }
                         }
                         if (tab != Tab.DEVICE.name && watch == null) {
@@ -296,11 +308,14 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                             if (tab == Tab.TODAY.name) {
                                 DaySelector(day, today, {dayText=day.minusDays(1).toString()}, {dayText=day.plusDays(1).takeIf { it < today }?.toString()}, {dayText=null})
                             }
-                            when (Tab.valueOf(tab)) {
-                                Tab.TODAY -> Today(daily,zone,loading,layout,{dashboardOpen=true}){detail=it}
+                            if (tab != Tab.DEVICE.name && snapshot == null) {
+                                Heading(if(tab == Tab.TODAY.name) "Your day." else "Your trends.")
+                                if (!dataError) Notice("Reading local data…")
+                            } else when (Tab.valueOf(tab)) {
+                                Tab.TODAY -> Today(daily,zone,loading,layout,cursors,sleepCursors,{dashboardOpen=true}){detail=it}
                                 Tab.HISTORY -> History(snapshot?.trends.orEmpty(),historyDay,today,period,{ next ->
                                     historyText=historyDate(historyDay,next,today)?.toString(); periodText=next.name
-                                },{ delta -> historyText=historyDate(shiftPeriod(historyDay,period,delta),period,today)?.toString() },{historyText=null},zone,loading,daily.sleepOnlyRespiration,{workoutsOpen=true}){detail=it}
+                                },{ delta -> historyText=historyDate(shiftPeriod(historyDay,period,delta),period,today)?.toString() },{historyText=null},zone,loading,daily.sleepOnlyRespiration,cursors,{workoutsOpen=true}){detail=it}
                                 Tab.DEVICE -> Device(deviceSnapshot,selectedId,deviceSection,{deviceSectionName=it?.name},loading,statusReady,inventory.error,connectionPending?.action,zone,
                                     {choose(WatchSelection(it)); detail=null; pendingSetting=null; deviceSectionName=null},{refreshDeviceList(); revision++},
                                     {connectionCommand(ConnectionRequest.SYNC,repository::sync)},{connectionCommand(ConnectionRequest.RECONNECT,repository::reconnect)},openLegacy,actionRunning||pendingConnection!=null,openPair,openSettings,openPhoneSettings,
@@ -355,7 +370,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         if (workoutsOpen && watch != null && !setup && tab == Tab.HISTORY.name) {
             WorkoutBrowser(repository, watch.id, periodRange(historyDay,period,zone), periodLabel(historyDay,period), zone, openFullWorkout) { workoutsOpen=false }
         }
-        detail?.takeIf { watch != null && !setup }?.let { metric -> MetricDetail(metric,daily,snapshot?.trends.orEmpty(),zone,tab==Tab.HISTORY.name,periodRange(historyDay,period,zone),today,loading){detail=null} }
+        detail?.takeIf { watch != null && !setup && snapshot != null }?.let { metric -> MetricDetail(metric,daily,snapshot?.trends.orEmpty(),zone,tab==Tab.HISTORY.name,periodRange(historyDay,period,zone),today,loading,cursors,sleepCursors){detail=null} }
         message?.let { msg -> AlertDialog(onDismissRequest={message=null},title={Text("Device request")},text={Text(msg)},confirmButton={TextButton(onClick={message=null}){Text("OK")}}) }
     }
 }
@@ -403,11 +418,11 @@ private fun readingCaption(metric:Metric,r:Reading?,zone:ZoneId,loading:Boolean)
     }
     Text(readingCaption(metric,r,zone,loading),color=Secondary,style=MaterialTheme.typography.labelSmall)
 }
-@Composable private fun Today(d:Daily,zone:ZoneId,loading:Boolean,layout:DashboardLayout,customize:()->Unit,onMetric:(Metric)->Unit){
+@Composable private fun Today(d:Daily,zone:ZoneId,loading:Boolean,layout:DashboardLayout,cursors:MutableMap<Metric,Long>,sleepCursors:MutableMap<Long,Long>,customize:()->Unit,onMetric:(Metric)->Unit){
     Heading(if(d.day==LocalDate.now(zone))"Your day." else "Your day.")
     Panel(Modifier.fillMaxWidth()){
         Text("Heart rate",color=Secondary,style=MaterialTheme.typography.titleSmall)
-        InteractiveTimeline(Metric.HEART,d.heart,d.range,zone,loading=loading,availability=d.readings[Metric.HEART]?.availability,large=true)
+        InteractiveTimeline(Metric.HEART,d.heart,d.range,zone,cursors,loading=loading,availability=d.readings[Metric.HEART]?.availability,large=true)
         val resting=d.readings[Metric.RESTING]
         if(resting?.availability!=Availability.UNSUPPORTED) {
             Text("Resting · ${resting?.value?.let{formatValue(Metric.RESTING,it)+" bpm"} ?: "—"}${resting?.at?.let{" · ${selectedTime(it,zone)}"} ?: ""}",color=Secondary,style=MaterialTheme.typography.bodySmall)
@@ -424,7 +439,7 @@ private fun readingCaption(metric:Metric,r:Reading?,zone:ZoneId,loading:Boolean)
     }}
     if(layout.showNight && d.readings[Metric.SLEEP]?.availability != Availability.UNSUPPORTED) Panel(Modifier.fillMaxWidth()){
         Text("Main sleep",style=MaterialTheme.typography.titleMedium)
-        SleepDayContent(d,zone,showAdditionalTimelines=false)
+        SleepDayContent(d,zone,sleepCursors,showAdditionalTimelines=false)
         TextButton(onClick={onMetric(Metric.SLEEP)}){Text("Details")}
     }
     TextButton(onClick=customize,modifier=Modifier.fillMaxWidth()){Text("Customize dashboard")}
@@ -449,11 +464,12 @@ private fun selectedTime(at:Long,zone:ZoneId):String {
 }
 private fun sleepTime(at:Long,zone:ZoneId) = Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM HH:mm")) + if(zone.rules.getValidOffsets(Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()).size>1) " ${Instant.ofEpochMilli(at).atZone(zone).offset}" else ""
 private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(metric){Metric.HEART->"Average heart rate";Metric.STRESS->"Stress · latest daily";else->metricTitle(metric,sleepOnlyRespiration)}
-@Composable private fun InteractiveTimeline(metric:Metric,points:List<Point>,range:Range,zone:ZoneId,
+@Composable private fun InteractiveTimeline(metric:Metric,points:List<Point>,range:Range,zone:ZoneId,cursors:MutableMap<Metric,Long>,
     calendar:Boolean=false,loading:Boolean=false,availability:Availability?=null,large:Boolean=false,expanded:Boolean=false,historyToday:LocalDate?=null){
     val axis=remember(range,calendar,zone){TimelineAxis(range,if(calendar)zone else null)}
     val samples=remember(points,range){timelinePoints(points,range)}
-    var target by remember(axis,metric){mutableStateOf<Long?>(null)}
+    val target=cursors[metric]?.takeIf { it in range }
+    fun setTarget(value:Long?) { if(value==null) cursors.remove(metric) else cursors[metric]=value }
     val selected=target?.let{selectTimelinePoint(samples,axis,it,if(metric==Metric.HEART)10*60_000L else 30*60_000L)}
     val point=if(selected==null)samples.lastOrNull() else selected.point
     val at=selected?.at ?: point?.at
@@ -462,32 +478,32 @@ private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(
     val dateCaption=when{
         future -> "${selectedDate!!.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))} · Future date"
         at==null -> if(loading)"Reading local data…" else availability?.label ?: "No recorded values"
-        calendar -> selectedDate!!.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) + if(selectedDate==historyToday)" · Today" else ""
+        calendar -> selectedDate!!.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) + if(selectedDate==historyToday)" · Today (partial)" else ""
         else -> selectedTime(at,zone) + if(selected==null)" · Latest recorded" else if(point!=null)" · Recorded" else ""
     }
     val caption=if(at!=null && point==null && !future) "$dateCaption · ${availability?.takeIf{it!=Availability.AVAILABLE}?.label ?: "No recorded value"}" else dateCaption
     Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
         Text(point?.value?.let{formatValue(metric,it)} ?: "—",style=if(large)largeValueStyle else valueStyle,color=TextGreen)
         if(metric!=Metric.SLEEP && metric!=Metric.STEPS)Text(metric.unit,color=Secondary,style=MaterialTheme.typography.labelMedium)
-        if(target!=null){Spacer(Modifier.weight(1f));TextButton(onClick={target=null}){Text("Latest")}}
+        if(target!=null){Spacer(Modifier.weight(1f));TextButton(onClick={setTarget(null)}){Text("Latest")}}
     }
     Text(caption,color=Secondary,style=MaterialTheme.typography.bodySmall)
-    if(samples.isEmpty() && !calendar){Box(Modifier.fillMaxWidth().height(80.dp).background(Forest,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Text("No recorded values",color=Secondary)};return}
+    if(samples.isEmpty() && !calendar){Box(Modifier.fillMaxWidth().height(80.dp).background(Forest,RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center){Text(if(loading) "Reading local data…" else availability?.takeIf { it!=Availability.AVAILABLE }?.label ?: "No recorded values",color=Secondary)};return}
     val bars=calendar && metric in listOf(Metric.STEPS,Metric.SLEEP)
     val segments=remember(samples,axis,bars){if(calendar)calendarSegments(samples,axis) else chartSegments(samples,range,5*60_000L)}
     val low=samples.minOfOrNull{it.value} ?: 0.0;val high=samples.maxOfOrNull{it.value} ?: 1.0
     val pad=((high-low)*.12).coerceAtLeast(1.0);val ymin=if(bars||metric==Metric.STRESS)0.0 else low-pad;val ymax=if(metric==Metric.STRESS)100.0 else if(bars)high.coerceAtLeast(1.0)*1.08 else high+pad
     fun move(delta:Int):Boolean {
-        if(calendar){val index=at?.let(axis::index) ?: (axis.days-1);val next=(index+delta).coerceIn(0,axis.days-1);if(next==index)return false;target=dayRange(axis.dayAt(next),zone).from;return true}
+        if(calendar){val index=at?.let(axis::index) ?: (axis.days-1);val next=(index+delta).coerceIn(0,axis.days-1);if(next==index)return false;setTarget(dayRange(axis.dayAt(next),zone).from);return true}
         val next=if(delta<0)samples.lastOrNull{it.at < (at ?: Long.MAX_VALUE)} else samples.firstOrNull{it.at > (at ?: Long.MIN_VALUE)}
-        if(next==null)return false;target=next.at;return true
+        if(next==null)return false;setTarget(next.at);return true
     }
     Canvas(Modifier.fillMaxWidth().height(if(expanded)170.dp else if(calendar)100.dp else 112.dp)
         .semantics{
             contentDescription="${metric.title} timeline. Swipe horizontally or use previous and next measurement actions."
             stateDescription="${point?.value?.let{formatValue(metric,it)} ?: "No recorded value"} ${metric.unit}, $caption"
-            customActions=listOf(CustomAccessibilityAction("Previous measurement"){move(-1)},CustomAccessibilityAction("Next measurement"){move(1)},CustomAccessibilityAction("Latest recorded"){target=null;true})
-        }.scrub(axis){target=selectTimelinePoint(samples,axis,it,if(metric==Metric.HEART)10*60_000L else 30*60_000L).at}){
+            customActions=listOf(CustomAccessibilityAction("Previous measurement"){move(-1)},CustomAccessibilityAction("Next measurement"){move(1)},CustomAccessibilityAction("Latest recorded"){setTarget(null);true})
+        }.scrub(axis){setTarget(selectTimelinePoint(samples,axis,it,if(metric==Metric.HEART)10*60_000L else 30*60_000L).at)}){
         val w=size.width;val h=size.height
         fun pos(p:Point)=Offset((axis.fraction(p.at)*w).toFloat().coerceIn(0f,w),((ymax-p.value)/(ymax-ymin)*h).toFloat().coerceIn(0f,h))
         for(i in 0..3){val y=h*i/3f;drawLine(Line,Offset(0f,y),Offset(w,y),1.dp.toPx())}
@@ -504,44 +520,48 @@ private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(
             ticks.forEach{ i -> Text(axis.dayAt(i).format(DateTimeFormatter.ofPattern(if(axis.days==7)"EEE" else "d MMM")),modifier=if(axis.days==7)Modifier.weight(1f) else Modifier,textAlign=TextAlign.Center,color=Muted,style=MaterialTheme.typography.labelSmall) }
         }else (0..4).forEach{i->Text(if(i==4)"24:00" else Instant.ofEpochMilli(range.from+(range.until-range.from)*i/4).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")),color=Muted,style=MaterialTheme.typography.labelSmall)}
     }
-    if(expanded && samples.isNotEmpty())Text("Min ${formatValue(metric,low)} · Max ${formatValue(metric,high)} · ${samples.size} ${if(calendar)"recorded days" else "samples"}",color=Secondary,style=MaterialTheme.typography.labelSmall)
+    if(expanded) {
+        val stats=if(calendar && historyToday!=null) samples.filter { Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate()<historyToday } else samples
+        if(stats.isNotEmpty()) Text("Min ${formatValue(metric,stats.minOf{it.value})} · Max ${formatValue(metric,stats.maxOf{it.value})} · ${stats.size} ${if(calendar)"recorded complete days" else "samples"}",color=Secondary,style=MaterialTheme.typography.labelSmall)
+    }
 }
 /** Main sleep is the longest recorded session, not necessarily overnight or a scheduled bedtime. */
-@Composable private fun SleepDayContent(daily:Daily,zone:ZoneId,showAdditionalTimelines:Boolean){
+@Composable private fun SleepDayContent(daily:Daily,zone:ZoneId,cursors:MutableMap<Long,Long>,showAdditionalTimelines:Boolean){
     val main=daily.sleep
     if(main==null){Text(daily.readings[Metric.SLEEP]?.availability?.label ?: "No recorded sleep",color=Secondary,style=MaterialTheme.typography.bodySmall);return}
     Text(formatValue(Metric.SLEEP,main.asleepMillis/60_000.0),style=valueStyle,color=TextGreen)
-    SleepTimeline(main,zone)
+    SleepTimeline(main,zone,cursors)
     val additional=daily.additionalSleep
     if(additional.isNotEmpty()){
         HorizontalDivider(color=Line)
         Text("Additional sleep · ${formatValue(Metric.SLEEP,additional.sumOf{it.asleepMillis}/60_000.0)}",style=MaterialTheme.typography.titleSmall)
         additional.forEachIndexed{index,session ->
             Text("${sleepTime(session.from,zone)} – ${sleepTime(session.until,zone)} · ${formatValue(Metric.SLEEP,session.asleepMillis/60_000.0)}",color=Secondary,style=MaterialTheme.typography.bodySmall)
-            if(showAdditionalTimelines){key(session.from,session.until,index){SleepTimeline(session,zone)}}
+            if(showAdditionalTimelines){key(session.from,session.until,index){SleepTimeline(session,zone,cursors)}}
         }
     }
 }
-@Composable private fun SleepTimeline(sleep:SleepSummary,zone:ZoneId){
+@Composable private fun SleepTimeline(sleep:SleepSummary,zone:ZoneId,cursors:MutableMap<Long,Long>){
     val axis=remember(sleep.from,sleep.until){TimelineAxis(Range(sleep.from,sleep.until))}
-    var target by remember(sleep){mutableStateOf<Long?>(null)}
+    val target=cursors[sleep.from]?.takeIf { it >= sleep.from && it < sleep.until }
+    fun setTarget(value:Long?) { if(value==null) cursors.remove(sleep.from) else cursors[sleep.from]=value }
     val segment=target?.let{sleepSegmentAt(sleep,it)}
     Text(if(target==null) "${sleepTime(sleep.from,zone)} – ${sleepTime(sleep.until,zone)}" else segment?.let{"${it.stage.label} · ${sleepTime(it.from,zone)}–${sleepTime(it.until,zone)} · ${(it.until-it.from)/60_000} min"} ?: "Unrecorded stage · ${time(target!!,zone)}",color=TextGreen,style=MaterialTheme.typography.bodyMedium)
     Canvas(Modifier.fillMaxWidth().height(80.dp).semantics{
         contentDescription="Sleep-stage timeline, ${time(sleep.from,zone)} to ${time(sleep.until,zone)}. Watch estimates."
         stateDescription=segment?.let{"${it.stage.label}, ${time(it.from,zone)} to ${time(it.until,zone)}"} ?: "No stage selected"
         customActions=listOf(CustomAccessibilityAction("Previous stage"){
-            val p=sleep.segments.filter{it.from < (segment?.from ?: target ?: sleep.until)}.maxByOrNull{it.from};if(p==null)false else{target=p.from;true}
+            val p=sleep.segments.filter{it.from < (segment?.from ?: target ?: sleep.until)}.maxByOrNull{it.from};if(p==null)false else{setTarget(p.from);true}
         },CustomAccessibilityAction("Next stage"){
-            val p=sleep.segments.filter{it.from > (segment?.from ?: target ?: (sleep.from-1))}.minByOrNull{it.from};if(p==null)false else{target=p.from;true}
-        },CustomAccessibilityAction("Clear selection"){target=null;true})
-    }.scrub(axis){target=it}){
+            val p=sleep.segments.filter{it.from > (segment?.from ?: target ?: (sleep.from-1))}.minByOrNull{it.from};if(p==null)false else{setTarget(p.from);true}
+        },CustomAccessibilityAction("Clear selection"){setTarget(null);true})
+    }.scrub(axis){setTarget(it)}){
         val row=size.height/(if(sleep.segments.any{it.stage==SleepStage.UNCLASSIFIED})5f else 4f)
         sleep.segments.forEach{seg->val x=(axis.fraction(seg.from)*size.width).toFloat();val end=(axis.fraction(seg.until)*size.width).toFloat();drawRect(stageColor(seg.stage),Offset(x,seg.stage.ordinal*row),Size((end-x).coerceAtLeast(0f),row-2.dp.toPx()))}
         target?.let{val x=(axis.fraction(it)*size.width).toFloat();drawLine(TextGreen,Offset(x,0f),Offset(x,size.height),1.dp.toPx())}
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(time(sleep.from,zone),color=Muted);Text(time(sleep.until,zone),color=Muted)}
-    if(target!=null)TextButton(onClick={target=null}){Text("Clear selection")}
+    if(target!=null)TextButton(onClick={setTarget(null)}){Text("Clear selection")}
     SleepStage.entries.filter{it!=SleepStage.UNCLASSIFIED || sleep.segments.any{seg->seg.stage==it}}.forEach{stage ->
         val ms=stageMillis(sleep,stage)
         val duration=when{ms==null->"Not reported";ms in 1L..59_999L->"Less than 1 min";else->"${ms/60_000} min"}
@@ -553,7 +573,7 @@ private fun periodLabel(day:LocalDate,period:Period):String {
     val start=periodStart(day,period);val end=shiftPeriod(day,period,1).minusDays(1)
     return when(period){Period.WEEK->"${start.format(DateTimeFormatter.ofPattern("d MMM"))} – ${end.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}";Period.MONTH->start.format(DateTimeFormatter.ofPattern("MMMM yyyy"));Period.YEAR->start.year.toString()}
 }
-@Composable private fun History(trends:List<Trend>,day:LocalDate,today:LocalDate,period:Period,onPeriod:(Period)->Unit,onShift:(Long)->Unit,onCurrent:()->Unit,zone:ZoneId,loading:Boolean,sleepOnlyRespiration:Boolean,onWorkouts:()->Unit,onMetric:(Metric)->Unit){
+@Composable private fun History(trends:List<Trend>,day:LocalDate,today:LocalDate,period:Period,onPeriod:(Period)->Unit,onShift:(Long)->Unit,onCurrent:()->Unit,zone:ZoneId,loading:Boolean,sleepOnlyRespiration:Boolean,cursors:MutableMap<Metric,Long>,onWorkouts:()->Unit,onMetric:(Metric)->Unit){
     Heading("Your trends.")
     Row(Modifier.fillMaxWidth().background(SurfaceGreen,RoundedCornerShape(16.dp)).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
         Period.entries.forEach{p-> FilterChip(selected=p==period,onClick={onPeriod(p)},label={Text(p.label)},modifier=Modifier.weight(1f),border=null,colors=FilterChipDefaults.filterChipColors(containerColor=SurfaceGreen,labelColor=Secondary,selectedContainerColor=Line,selectedLabelColor=TextGreen))}
@@ -575,7 +595,7 @@ private fun periodLabel(day:LocalDate,period:Period):String {
         val trend=trends.find{it.metric==metric}
         Panel(Modifier.fillMaxWidth()){
             Text(historyTitle(metric,sleepOnlyRespiration),color=Secondary,style=MaterialTheme.typography.titleSmall)
-            InteractiveTimeline(metric,trend?.readings.orEmpty(),periodRange(day,period,zone),zone,calendar=true,loading=loading,availability=trend?.availability,historyToday=today)
+            InteractiveTimeline(metric,trend?.readings.orEmpty(),periodRange(day,period,zone),zone,cursors,calendar=true,loading=loading,availability=trend?.availability,historyToday=today)
             TextButton(onClick={onMetric(metric)}){Text("Details")}
         }
     }
@@ -671,7 +691,7 @@ private fun periodLabel(day:LocalDate,period:Period):String {
                 if (watch.busy) Text(watch.busyTask?.takeIf { it.isNotBlank() } ?: "Watch busy",color=Secondary,style=MaterialTheme.typography.bodySmall)
                 watch.lastFetchEnd?.let { at ->
                     val stamp = Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM,FormatStyle.SHORT))
-                    Text("Last data report · $stamp",color=Secondary,style=MaterialTheme.typography.labelSmall)
+                    Text("Last fetch ended · $stamp",color=Secondary,style=MaterialTheme.typography.labelSmall)
                 }
             }
             if (snapshot != null && (snapshot.watches.size > 1 || (watch == null && snapshot.watches.isNotEmpty()))) {
@@ -773,18 +793,18 @@ private data class DeviceRow(val title: String, val subtitle: String? = null, va
         Icon(Icons.Outlined.KeyboardArrowRight,null,tint=color)
     }
 }
-@Composable private fun MetricDetail(metric:Metric,daily:Daily,trends:List<Trend>,zone:ZoneId,history:Boolean,historyRange:Range,today:LocalDate,loading:Boolean,dismiss:()->Unit){
+@Composable private fun MetricDetail(metric:Metric,daily:Daily,trends:List<Trend>,zone:ZoneId,history:Boolean,historyRange:Range,today:LocalDate,loading:Boolean,cursors:MutableMap<Metric,Long>,sleepCursors:MutableMap<Long,Long>,dismiss:()->Unit){
     val reading=daily.readings[metric]; val trend=trends.find{it.metric==metric}
     AlertDialog(onDismissRequest=dismiss,title={Text(if(history)historyTitle(metric,daily.sleepOnlyRespiration) else metricTitle(metric,daily.sleepOnlyRespiration))},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
         if(history){
-            InteractiveTimeline(metric,trend?.readings.orEmpty(),historyRange,zone,calendar=true,loading=loading,availability=trend?.availability,expanded=true,historyToday=today)
+            InteractiveTimeline(metric,trend?.readings.orEmpty(),historyRange,zone,cursors,calendar=true,loading=loading,availability=trend?.availability,expanded=true,historyToday=today)
             trend?.source?.let{Text(it,color=Secondary)}
         }else{
             val samples=if(metric==Metric.HEART)daily.heart else daily.series[metric].orEmpty()
-            if(samples.isNotEmpty())InteractiveTimeline(metric,samples,daily.range,zone,loading=loading,availability=reading?.availability,expanded=true)
+            if(samples.isNotEmpty())InteractiveTimeline(metric,samples,daily.range,zone,cursors,loading=loading,availability=reading?.availability,expanded=true)
             else{ReadingText(metric,reading,loading,zone)}
             reading?.source?.let{Text("Source: $it",color=Secondary)}
-            if(metric==Metric.SLEEP){Text("Main sleep",style=MaterialTheme.typography.titleMedium);SleepDayContent(daily,zone,showAdditionalTimelines=true)}
+            if(metric==Metric.SLEEP){Text("Main sleep",style=MaterialTheme.typography.titleMedium);SleepDayContent(daily,zone,sleepCursors,showAdditionalTimelines=true)}
         }
     }},confirmButton={TextButton(onClick=dismiss){Text("Close")}})
 }
@@ -873,12 +893,13 @@ private data class DeviceRow(val title: String, val subtitle: String? = null, va
         return
     }
     val frames=detail.frames
+    val recordedFrames=remember(frames){frames.filter{it.values.isNotEmpty()}}
     val range=remember(record){record.range}
     val axis=remember(range){TimelineAxis(range)}
     val fields=detail.charts.keys
-    var selection by remember(record,frames){mutableStateOf(WorkoutSelection(frames.last().at,frames.last()))}
+    var selection by remember(record,frames){mutableStateOf(WorkoutSelection(recordedFrames.last().at,recordedFrames.last()))}
     fun move(delta:Int):Boolean {
-        val next=adjacentWorkoutFrame(frames,selection.at,delta)
+        val next=adjacentWorkoutFrame(recordedFrames,selection.at,delta)
         if(next==null)return false
         selection=WorkoutSelection(next.at,next);return true
     }
@@ -888,9 +909,9 @@ private data class DeviceRow(val title: String, val subtitle: String? = null, va
     Text("${workoutElapsed(selection.at-record.start)} elapsed · $stamp",color=Secondary,style=MaterialTheme.typography.bodySmall)
     if(selection.frame==null)Text("No recorded samples at this time",color=Secondary,style=MaterialTheme.typography.bodySmall)
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        IconButton(onClick={move(-1)},enabled=selection.at>frames.first().at){Icon(Icons.Outlined.KeyboardArrowLeft,"Previous recorded point")}
-        IconButton(onClick={move(1)},enabled=selection.at<frames.last().at){Icon(Icons.Outlined.KeyboardArrowRight,"Next recorded point")}
-        Spacer(Modifier.weight(1f));TextButton(onClick={selection=WorkoutSelection(frames.last().at,frames.last())}){Text("Latest")}
+        IconButton(onClick={move(-1)},enabled=selection.at>recordedFrames.first().at){Icon(Icons.Outlined.KeyboardArrowLeft,"Previous recorded point")}
+        IconButton(onClick={move(1)},enabled=selection.at<recordedFrames.last().at){Icon(Icons.Outlined.KeyboardArrowRight,"Next recorded point")}
+        Spacer(Modifier.weight(1f));TextButton(onClick={selection=WorkoutSelection(recordedFrames.last().at,recordedFrames.last())}){Text("Latest")}
     }
     fields.forEach { field ->
         val value=selection.frame?.values?.get(field)
@@ -905,7 +926,7 @@ private data class DeviceRow(val title: String, val subtitle: String? = null, va
         Canvas(Modifier.fillMaxWidth().height(104.dp).semantics {
             contentDescription="${field.title} workout timeline; selection shared across all charts"
             stateDescription="${value?.let{field.format(it)+" "+field.unit} ?: "No sample"}, $stamp"
-            customActions=listOf(CustomAccessibilityAction("Previous recorded point"){move(-1)},CustomAccessibilityAction("Next recorded point"){move(1)},CustomAccessibilityAction("Latest recorded"){selection=WorkoutSelection(frames.last().at,frames.last());true})
+            customActions=listOf(CustomAccessibilityAction("Previous recorded point"){move(-1)},CustomAccessibilityAction("Next recorded point"){move(1)},CustomAccessibilityAction("Latest recorded"){selection=WorkoutSelection(recordedFrames.last().at,recordedFrames.last());true})
         }.scrub(axis){selection=selectWorkoutFrame(frames,range,it)}) {
             val w=size.width;val h=size.height
             fun pos(at:Long,v:Double)=Offset((axis.fraction(at)*w).toFloat().coerceIn(0f,w),((high-v)/(high-low)*h).toFloat().coerceIn(0f,h))

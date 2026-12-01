@@ -6,7 +6,7 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':1050,'height':930})
     errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
-    page.set_content((root/'still-docs/mockup-dev5.2.6.html').read_text());page.wait_for_selector('h2')
+    page.set_content((root/'still-docs/mockup-dev5.2.7.html').read_text());page.wait_for_selector('h2')
     screen=page.locator('#screen');dlg=page.locator('#dialog')
     page.get_by_role('button',name='First run',exact=True).click()
     assert 'Set up your watch.' in screen.inner_text() and not page.locator('#bottom').is_visible()
@@ -18,7 +18,7 @@ with sync_playwright() as pw:
     page.get_by_role('button',name='Loading',exact=True).click();assert 'Loading watch' in screen.inner_text() and screen.get_by_role('button',name='Pair a watch',exact=True).count()==0
     page.evaluate("go('Today')");assert 'Loading' in screen.inner_text() and 'No watch' not in screen.inner_text()
     page.get_by_role('button',name='Sample data',exact=True).click();page.evaluate("go('Device')")
-    assert 'Last data report' in screen.inner_text();screen.get_by_role('button',name='Sync now',exact=True).click()
+    assert 'Last fetch ended' in screen.inner_text();screen.get_by_role('button',name='Sync now',exact=True).click()
     assert 'Sync requested' in screen.inner_text() and screen.get_by_role('button',name='Sync now',exact=True).is_disabled()
     page.wait_for_function("state.busy===true");assert 'Fetching activity data' in screen.inner_text();page.locator('.phone').screenshot(path='/tmp/still-dev5.2.5-sync-preview.png')
     page.evaluate("go('History')");assert 'Connected' in screen.inner_text()
