@@ -6,7 +6,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
-const val EXPORT_SCHEMA_VERSION = 1
+const val EXPORT_SCHEMA_VERSION = 2
 const val MAX_EXPORT_DAYS = 31L
 
 enum class ExportFormat(val extension: String, val label: String) { CSV("csv", "CSV"), JSON("json", "JSON") }

@@ -6,9 +6,12 @@ import kotlin.math.roundToInt
 
 enum class Metric(val title: String, val unit: String) {
     HEART("Heart rate", "bpm"), RESTING("Resting heart rate", "bpm"), HRV("HRV", "ms"),
-    STEPS("Steps", "steps"), SLEEP("Sleep duration", "min"), OXYGEN("Blood oxygen", "%"),
+    STEPS("Steps", "steps"), SLEEP("Total sleep", "min"), OXYGEN("Blood oxygen", "%"),
     RESPIRATION("Respiration", "/min"), TEMPERATURE("Skin temperature deviation", "°C")
 }
+fun metricTitle(metric: Metric, sleepOnlyRespiration: Boolean = false): String =
+    if (metric == Metric.RESPIRATION && sleepOnlyRespiration) "Sleeping respiratory rate" else metric.title
+
 enum class Availability(val label: String) {
     AVAILABLE("Recorded"), MISSING("No recorded samples"), UNSUPPORTED("Not supported"),
     UNVERIFIED("Not yet verified"), ERROR("Could not read data")
@@ -22,10 +25,10 @@ data class Reading(val availability: Availability, val value: Double? = null, va
 data class Watch(val id: String, val name: String, val connection: Connection, val battery: Int?, val canSync: Boolean = false, val canReconnect: Boolean = false, val actions: Set<WatchAction> = emptySet(), val modelCode: String = "UNKNOWN", val canDisconnect: Boolean = false, val canForget: Boolean = false, val canSendWeather: Boolean = false)
 data class Range(val from: Long, val until: Long) { init { require(from < until) }; operator fun contains(at: Long) = at >= from && at < until }
 data class ActivityRecord(val at: Long, val bpm: Int?, val steps: Int?)
-enum class SleepStage(val label: String) { AWAKE("Awake"), REM("REM"), LIGHT("Light"), DEEP("Deep") }
+enum class SleepStage(val label: String) { AWAKE("Awake"), REM("REM"), LIGHT("Light"), DEEP("Deep"), UNCLASSIFIED("Asleep · stage unspecified") }
 data class SleepSegment(val from: Long, val until: Long, val stage: SleepStage) { init { require(from < until) } }
 data class SleepSummary(val from: Long, val until: Long, val segments: List<SleepSegment>)
-data class Daily(val day: LocalDate, val range: Range, val readings: Map<Metric, Reading> = emptyMap(), val heart: List<Point> = emptyList(), val sleep: SleepSummary? = null, val series: Map<Metric,List<Point>> = emptyMap())
+data class Daily(val day: LocalDate, val range: Range, val readings: Map<Metric, Reading> = emptyMap(), val heart: List<Point> = emptyList(), val sleep: SleepSummary? = null, val series: Map<Metric,List<Point>> = emptyMap(), val additionalSleep: List<SleepSummary> = emptyList(), val sleepOnlyRespiration: Boolean = false)
 data class Trend(val metric: Metric, val range: Range, val readings: List<Point> = emptyList(), val availability: Availability = Availability.UNVERIFIED, val source: String? = null)
 data class LocalWeather(val location: String?, val condition: String?, val celsius: Double?, val at: Long,
     val lowCelsius: Double? = null, val highCelsius: Double? = null, val locationCount: Int = 1)
@@ -100,6 +103,7 @@ fun formatValue(metric: Metric, value: Double): String = when(metric) {
     Metric.SLEEP -> { val m = value.roundToInt(); "${m/60}h ${m%60}m" }
     Metric.TEMPERATURE -> String.format(java.util.Locale.getDefault(), "%+.1f",value)
     Metric.RESPIRATION -> String.format(java.util.Locale.getDefault(), "%.1f",value)
+    Metric.HRV -> java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(value)
     else -> java.text.NumberFormat.getIntegerInstance().format(value.roundToInt())
 }
 

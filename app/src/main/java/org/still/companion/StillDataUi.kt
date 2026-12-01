@@ -25,14 +25,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 @Composable
-internal fun DashboardDialog(layout: DashboardLayout, save: (DashboardLayout) -> Unit, close: () -> Unit) {
+internal fun DashboardDialog(layout: DashboardLayout, save: (DashboardLayout) -> Unit, close: () -> Unit, sleepOnlyRespiration: Boolean = false) {
     AlertDialog(onDismissRequest = close, title = { Text("Your dashboard.") }, text = {
         Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Choose and reorder the optional Today cards. Heart rate and resting heart rate stay at the top. History is unchanged.", style = MaterialTheme.typography.bodySmall)
             layout.order.forEachIndexed { index, metric ->
                 HorizontalDivider()
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(metric.title, Modifier.weight(1f))
+                    Text(metricTitle(metric,sleepOnlyRespiration), Modifier.weight(1f))
                     Switch(checked = metric !in layout.hidden, onCheckedChange = { save(layout.toggle(metric)) }, modifier = Modifier.semantics { contentDescription = "Show ${metric.title}" })
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -42,7 +42,7 @@ internal fun DashboardDialog(layout: DashboardLayout, save: (DashboardLayout) ->
             }
             HorizontalDivider()
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Last night timeline", Modifier.weight(1f))
+                Text("Main sleep timeline", Modifier.weight(1f))
                 Switch(checked = layout.showNight, onCheckedChange = { save(layout.night(it)) }, modifier = Modifier.semantics { contentDescription = "Show last night timeline" })
             }
             TextButton(onClick = { save(DashboardLayout.decode()) }) { Text("Restore default layout") }

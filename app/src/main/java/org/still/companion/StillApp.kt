@@ -76,7 +76,7 @@ private val largeValueStyle = valueStyle.copy(fontSize = 49.sp,lineHeight = 55.s
 private val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
 private val clockFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 private fun time(at: Long, zone: ZoneId) = Instant.ofEpochMilli(at).atZone(zone).format(clockFormat)
-private fun stageColor(stage: SleepStage) = when(stage){SleepStage.AWAKE -> Awake; SleepStage.REM -> Rem; SleepStage.LIGHT -> Light; SleepStage.DEEP -> Deep}
+private fun stageColor(stage: SleepStage) = when(stage){SleepStage.AWAKE -> Awake; SleepStage.REM -> Rem; SleepStage.LIGHT -> Light; SleepStage.DEEP -> Deep; SleepStage.UNCLASSIFIED -> Muted}
 private enum class Tab(val title: String) { TODAY("Today"), HISTORY("History"), DEVICE("Device") }
 private data class LoadState(val request: Request? = null, val snapshot: Snapshot? = null, val loading: Boolean = true, val error: Boolean = false)
 
@@ -197,7 +197,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                         Tab.TODAY -> Today(daily,zone,loading,layout,{dashboardOpen=true}){detail=it}
                         Tab.HISTORY -> History(snapshot?.trends.orEmpty(),historyDay,today,period,{ next ->
                             historyText=historyDate(historyDay,next,today)?.toString(); periodText=next.name
-                        },{ delta -> historyText=historyDate(shiftPeriod(historyDay,period,delta),period,today)?.toString() },{historyText=null},zone,loading){detail=it}
+                        },{ delta -> historyText=historyDate(shiftPeriod(historyDay,period,delta),period,today)?.toString() },{historyText=null},zone,loading,daily.sleepOnlyRespiration){detail=it}
                         Tab.DEVICE -> Device(snapshot,selectedId,{selectedId=it},{revision++},{command(repository::sync)},{command(repository::reconnect)},openLegacy,actionRunning,openPair,openSettings,{backupWarning=true},openAppSettings,openChannel,openWatchAction,{dashboardOpen=true},openPermissions,openNotificationAccess,{exportWatch=it},{command(repository::disconnect)},{forgetTarget=it},acceptsWeather,{acceptsWeather=it;preferences.saveAcceptsWeather(it)},fahrenheit,{fahrenheit=it;preferences.saveFahrenheit(it)},{command(repository::sendCachedWeather)}){ item -> watch?.id?.let { pendingSetting=it to item } }
                     }
                     if (tab != Tab.DEVICE.name) TextButton(onClick={revision++},enabled=!loading,modifier=Modifier.align(Alignment.CenterHorizontally)){Text("Refresh local data")}
@@ -205,7 +205,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                 }
             }
         }
-        if (dashboardOpen) DashboardDialog(layout, { layout = it; preferences.saveDashboard(it) }, { dashboardOpen = false })
+        if (dashboardOpen) DashboardDialog(layout, { layout = it; preferences.saveDashboard(it) }, { dashboardOpen = false }, daily.sleepOnlyRespiration)
         if (backupWarning) BackupWarningDialog({ backupWarning = false; openData() }, { backupWarning = false })
         forgetTarget?.let { target -> ForgetWatchDialog(target, { forgetTarget = null }) { deleteFiles ->
             forgetTarget = null
@@ -257,12 +257,22 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         if(day!=currentDay) TextButton(onClick=today){Text("Today")}
     }
 }
-@Composable private fun ReadingText(metric:Metric,r:Reading?,loading:Boolean,large:Boolean=false){
+private fun readingCaption(metric:Metric,r:Reading?,zone:ZoneId,loading:Boolean):String {
+    if(loading) return "Reading local data…"
+    val at=r?.at
+    if(r?.availability!=Availability.AVAILABLE || at==null) return r?.availability?.label ?: Availability.UNVERIFIED.label
+    return when(metric){
+        Metric.STEPS -> "Through ${selectedTime(at,zone)}"
+        Metric.SLEEP -> "Last session ended ${selectedTime(at,zone)}"
+        else -> "Recorded ${selectedTime(at,zone)}"
+    }
+}
+@Composable private fun ReadingText(metric:Metric,r:Reading?,loading:Boolean,zone:ZoneId,large:Boolean=false){
     Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(5.dp)){
         Text(r?.value?.let{formatValue(metric,it)} ?: "—",style=if(large)largeValueStyle else valueStyle,color=TextGreen)
         if(metric!=Metric.SLEEP && metric!=Metric.STEPS) Text(metric.unit,Modifier.padding(bottom=5.dp),color=Secondary,style=MaterialTheme.typography.labelMedium)
     }
-    Text(if(loading)"Reading local data…" else r?.availability?.label ?: Availability.UNVERIFIED.label,color=Secondary,style=MaterialTheme.typography.labelSmall)
+    Text(readingCaption(metric,r,zone,loading),color=Secondary,style=MaterialTheme.typography.labelSmall)
 }
 @Composable private fun Today(d:Daily,zone:ZoneId,loading:Boolean,layout:DashboardLayout,customize:()->Unit,onMetric:(Metric)->Unit){
     Heading(if(d.day==LocalDate.now(zone))"Your day." else "Your day.")
@@ -270,20 +280,22 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         Text("Heart rate",color=Secondary,style=MaterialTheme.typography.titleSmall)
         InteractiveTimeline(Metric.HEART,d.heart,d.range,zone,loading=loading,availability=d.readings[Metric.HEART]?.availability,large=true)
         val resting=d.readings[Metric.RESTING]
-        Text("Resting · ${resting?.value?.let{formatValue(Metric.RESTING,it)+" bpm"} ?: "—"}",color=Secondary,style=MaterialTheme.typography.bodySmall)
+        if(resting?.availability!=Availability.UNSUPPORTED) {
+            Text("Resting · ${resting?.value?.let{formatValue(Metric.RESTING,it)+" bpm"} ?: "—"}${resting?.at?.let{" · ${selectedTime(it,zone)}"} ?: ""}",color=Secondary,style=MaterialTheme.typography.bodySmall)
+        }
         TextButton(onClick={onMetric(Metric.HEART)}){Text("Details")}
     }
-    val metrics=layout.visible
+    val metrics=layout.visible.filter { d.readings[it]?.availability != Availability.UNSUPPORTED }
     metrics.chunked(2).forEach { pair -> Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
         pair.forEach{metric -> Panel(Modifier.weight(1f).heightIn(min=126.dp),{onMetric(metric)}){
-            Text(metric.title,color=Secondary,style=MaterialTheme.typography.labelLarge)
-            ReadingText(metric,d.readings[metric],loading)
+            Text(metricTitle(metric,d.sleepOnlyRespiration),color=Secondary,style=MaterialTheme.typography.labelLarge)
+            ReadingText(metric,d.readings[metric],loading,zone)
         }}
         if(pair.size==1) Spacer(Modifier.weight(1f))
     }}
-    if(layout.showNight) Panel(Modifier.fillMaxWidth()){
-        Text("Last night",style=MaterialTheme.typography.titleMedium)
-        if(d.sleep==null){Text("No verified sleep timeline available.",color=Secondary,style=MaterialTheme.typography.bodySmall)} else SleepTimeline(d.sleep,zone)
+    if(layout.showNight && d.readings[Metric.SLEEP]?.availability != Availability.UNSUPPORTED) Panel(Modifier.fillMaxWidth()){
+        Text("Main sleep",style=MaterialTheme.typography.titleMedium)
+        SleepDayContent(d,zone,showAdditionalTimelines=false)
         TextButton(onClick={onMetric(Metric.SLEEP)}){Text("Details")}
     }
     TextButton(onClick=customize,modifier=Modifier.fillMaxWidth()){Text("Customize dashboard")}
@@ -306,7 +318,8 @@ private fun selectedTime(at:Long,zone:ZoneId):String {
     return if(zone.rules.getValidOffsets(dateTime.toLocalDateTime()).size>1)
         dateTime.format(DateTimeFormatter.ofPattern("HH:mm xxx")) else time(at,zone)
 }
-private fun historyTitle(metric:Metric)=when(metric){Metric.HEART->"Average heart rate";Metric.SLEEP->"Main sleep duration";else->metric.title}
+private fun sleepTime(at:Long,zone:ZoneId) = Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM HH:mm")) + if(zone.rules.getValidOffsets(Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()).size>1) " ${Instant.ofEpochMilli(at).atZone(zone).offset}" else ""
+private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(metric){Metric.HEART->"Average heart rate";else->metricTitle(metric,sleepOnlyRespiration)}
 @Composable private fun InteractiveTimeline(metric:Metric,points:List<Point>,range:Range,zone:ZoneId,
     calendar:Boolean=false,loading:Boolean=false,availability:Availability?=null,large:Boolean=false,expanded:Boolean=false,historyToday:LocalDate?=null){
     val axis=remember(range,calendar,zone){TimelineAxis(range,if(calendar)zone else null)}
@@ -364,11 +377,27 @@ private fun historyTitle(metric:Metric)=when(metric){Metric.HEART->"Average hear
     }
     if(expanded && samples.isNotEmpty())Text("Min ${formatValue(metric,low)} · Max ${formatValue(metric,high)} · ${samples.size} ${if(calendar)"recorded days" else "samples"}",color=Secondary,style=MaterialTheme.typography.labelSmall)
 }
+/** Main sleep is the longest recorded session, not necessarily overnight or a scheduled bedtime. */
+@Composable private fun SleepDayContent(daily:Daily,zone:ZoneId,showAdditionalTimelines:Boolean){
+    val main=daily.sleep
+    if(main==null){Text(daily.readings[Metric.SLEEP]?.availability?.label ?: "No recorded sleep",color=Secondary,style=MaterialTheme.typography.bodySmall);return}
+    Text(formatValue(Metric.SLEEP,main.asleepMillis/60_000.0),style=valueStyle,color=TextGreen)
+    SleepTimeline(main,zone)
+    val additional=daily.additionalSleep
+    if(additional.isNotEmpty()){
+        HorizontalDivider(color=Line)
+        Text("Additional sleep · ${formatValue(Metric.SLEEP,additional.sumOf{it.asleepMillis}/60_000.0)}",style=MaterialTheme.typography.titleSmall)
+        additional.forEachIndexed{index,session ->
+            Text("${sleepTime(session.from,zone)} – ${sleepTime(session.until,zone)} · ${formatValue(Metric.SLEEP,session.asleepMillis/60_000.0)}",color=Secondary,style=MaterialTheme.typography.bodySmall)
+            if(showAdditionalTimelines){key(session.from,session.until,index){SleepTimeline(session,zone)}}
+        }
+    }
+}
 @Composable private fun SleepTimeline(sleep:SleepSummary,zone:ZoneId){
     val axis=remember(sleep.from,sleep.until){TimelineAxis(Range(sleep.from,sleep.until))}
     var target by remember(sleep){mutableStateOf<Long?>(null)}
     val segment=target?.let{sleepSegmentAt(sleep,it)}
-    Text(if(target==null) "${time(sleep.from,zone)}–${time(sleep.until,zone)}" else segment?.let{"${it.stage.label} · ${time(it.from,zone)}–${time(it.until,zone)} · ${(it.until-it.from)/60_000} min"} ?: "Unrecorded stage · ${time(target!!,zone)}",color=TextGreen,style=MaterialTheme.typography.bodyMedium)
+    Text(if(target==null) "${sleepTime(sleep.from,zone)} – ${sleepTime(sleep.until,zone)}" else segment?.let{"${it.stage.label} · ${sleepTime(it.from,zone)}–${sleepTime(it.until,zone)} · ${(it.until-it.from)/60_000} min"} ?: "Unrecorded stage · ${time(target!!,zone)}",color=TextGreen,style=MaterialTheme.typography.bodyMedium)
     Canvas(Modifier.fillMaxWidth().height(80.dp).semantics{
         contentDescription="Sleep-stage timeline, ${time(sleep.from,zone)} to ${time(sleep.until,zone)}. Watch estimates."
         stateDescription=segment?.let{"${it.stage.label}, ${time(it.from,zone)} to ${time(it.until,zone)}"} ?: "No stage selected"
@@ -378,20 +407,24 @@ private fun historyTitle(metric:Metric)=when(metric){Metric.HEART->"Average hear
             val p=sleep.segments.filter{it.from > (segment?.from ?: target ?: (sleep.from-1))}.minByOrNull{it.from};if(p==null)false else{target=p.from;true}
         },CustomAccessibilityAction("Clear selection"){target=null;true})
     }.scrub(axis){target=it}){
-        val row=size.height/4f
+        val row=size.height/(if(sleep.segments.any{it.stage==SleepStage.UNCLASSIFIED})5f else 4f)
         sleep.segments.forEach{seg->val x=(axis.fraction(seg.from)*size.width).toFloat();val end=(axis.fraction(seg.until)*size.width).toFloat();drawRect(stageColor(seg.stage),Offset(x,seg.stage.ordinal*row),Size((end-x).coerceAtLeast(0f),row-2.dp.toPx()))}
         target?.let{val x=(axis.fraction(it)*size.width).toFloat();drawLine(TextGreen,Offset(x,0f),Offset(x,size.height),1.dp.toPx())}
     }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(time(sleep.from,zone),color=Muted);Text(time(sleep.until,zone),color=Muted)}
     if(target!=null)TextButton(onClick={target=null}){Text("Clear selection")}
-    SleepStage.entries.forEach{stage -> val min=sleep.segments.filter{it.stage==stage}.sumOf{it.until-it.from}/60_000; Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(10.dp).background(stageColor(stage),RoundedCornerShape(3.dp)));Spacer(Modifier.width(8.dp));Text("${stage.label} · ${if(min==0L) "—" else "$min min"}",style=MaterialTheme.typography.bodySmall,color=Secondary)}}
-    Text("Watch/provider sleep-stage estimates; unknown stages are left blank.",color=Secondary,style=MaterialTheme.typography.labelSmall)
+    SleepStage.entries.filter{it!=SleepStage.UNCLASSIFIED || sleep.segments.any{seg->seg.stage==it}}.forEach{stage ->
+        val ms=stageMillis(sleep,stage)
+        val duration=when{ms==null->"Not reported";ms in 1L..59_999L->"Less than 1 min";else->"${ms/60_000} min"}
+        Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(10.dp).background(stageColor(stage),RoundedCornerShape(3.dp)));Spacer(Modifier.width(8.dp));Text("${stage.label} · $duration",style=MaterialTheme.typography.bodySmall,color=Secondary)}
+    }
+    Text("Provider estimates · gaps are not counted as sleep.",color=Secondary,style=MaterialTheme.typography.labelSmall)
 }
 private fun periodLabel(day:LocalDate,period:Period):String {
     val start=periodStart(day,period);val end=shiftPeriod(day,period,1).minusDays(1)
     return when(period){Period.WEEK->"${start.format(DateTimeFormatter.ofPattern("d MMM"))} – ${end.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}";Period.MONTH->start.format(DateTimeFormatter.ofPattern("MMMM yyyy"));Period.YEAR->start.year.toString()}
 }
-@Composable private fun History(trends:List<Trend>,day:LocalDate,today:LocalDate,period:Period,onPeriod:(Period)->Unit,onShift:(Long)->Unit,onCurrent:()->Unit,zone:ZoneId,loading:Boolean,onMetric:(Metric)->Unit){
+@Composable private fun History(trends:List<Trend>,day:LocalDate,today:LocalDate,period:Period,onPeriod:(Period)->Unit,onShift:(Long)->Unit,onCurrent:()->Unit,zone:ZoneId,loading:Boolean,sleepOnlyRespiration:Boolean,onMetric:(Metric)->Unit){
     Heading("Your trends.")
     Row(Modifier.fillMaxWidth().background(SurfaceGreen,RoundedCornerShape(16.dp)).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
         Period.entries.forEach{p-> FilterChip(selected=p==period,onClick={onPeriod(p)},label={Text(p.label)},modifier=Modifier.weight(1f),border=null,colors=FilterChipDefaults.filterChipColors(containerColor=SurfaceGreen,labelColor=Secondary,selectedContainerColor=Line,selectedLabelColor=TextGreen))}
@@ -403,10 +436,10 @@ private fun periodLabel(day:LocalDate,period:Period):String {
         IconButton(onClick={onShift(1)},enabled=!current){Icon(Icons.Outlined.KeyboardArrowRight,"Next ${period.label.lowercase()}",tint=if(current)Line else Secondary)}
         if(!current)TextButton(onClick=onCurrent){Text("Current")}
     }
-    listOf(Metric.RESTING,Metric.HRV,Metric.SLEEP,Metric.HEART,Metric.STEPS,Metric.OXYGEN,Metric.RESPIRATION,Metric.TEMPERATURE).forEach{metric->
+    listOf(Metric.RESTING,Metric.HRV,Metric.SLEEP,Metric.HEART,Metric.STEPS,Metric.OXYGEN,Metric.RESPIRATION).filter{metric->trends.find{it.metric==metric}?.availability!=Availability.UNSUPPORTED}.forEach{metric->
         val trend=trends.find{it.metric==metric}
         Panel(Modifier.fillMaxWidth()){
-            Text(historyTitle(metric),color=Secondary,style=MaterialTheme.typography.titleSmall)
+            Text(historyTitle(metric,sleepOnlyRespiration),color=Secondary,style=MaterialTheme.typography.titleSmall)
             InteractiveTimeline(metric,trend?.readings.orEmpty(),periodRange(day,period,zone),zone,calendar=true,loading=loading,availability=trend?.availability,historyToday=today)
             TextButton(onClick={onMetric(metric)}){Text("Details")}
         }
@@ -555,16 +588,16 @@ private val groups=linkedMapOf(
 }
 @Composable private fun MetricDetail(metric:Metric,daily:Daily,trends:List<Trend>,zone:ZoneId,history:Boolean,historyRange:Range,today:LocalDate,loading:Boolean,dismiss:()->Unit){
     val reading=daily.readings[metric]; val trend=trends.find{it.metric==metric}
-    AlertDialog(onDismissRequest=dismiss,title={Text(if(history)historyTitle(metric) else metric.title)},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+    AlertDialog(onDismissRequest=dismiss,title={Text(if(history)historyTitle(metric,daily.sleepOnlyRespiration) else metricTitle(metric,daily.sleepOnlyRespiration))},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
         if(history){
             InteractiveTimeline(metric,trend?.readings.orEmpty(),historyRange,zone,calendar=true,loading=loading,availability=trend?.availability,expanded=true,historyToday=today)
             trend?.source?.let{Text(it,color=Secondary)}
         }else{
             val samples=if(metric==Metric.HEART)daily.heart else daily.series[metric].orEmpty()
             if(samples.isNotEmpty())InteractiveTimeline(metric,samples,daily.range,zone,loading=loading,availability=reading?.availability,expanded=true)
-            else{ReadingText(metric,reading,loading);reading?.at?.let{Text("Recorded ${Instant.ofEpochMilli(it).atZone(zone).format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM))}",color=Secondary)}}
+            else{ReadingText(metric,reading,loading,zone)}
             reading?.source?.let{Text("Source: $it",color=Secondary)}
-            if(metric==Metric.SLEEP)daily.sleep?.let{SleepTimeline(it,zone)}
+            if(metric==Metric.SLEEP){Text("Main sleep",style=MaterialTheme.typography.titleMedium);SleepDayContent(daily,zone,showAdditionalTimelines=true)}
         }
     }},confirmButton={TextButton(onClick=dismiss){Text("Close")}})
 }

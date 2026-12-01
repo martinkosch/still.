@@ -131,8 +131,8 @@ android {
     flavorDimensions.add("device_type")
     productFlavors {
         create("mainline") {
-            versionNameSuffix = "-still-dev.5.2.1"
-            versionCode = 262
+            versionNameSuffix = "-still-dev.5.2.2"
+            versionCode = 263
             isDefault = true
             dimension = "device_type"
         }

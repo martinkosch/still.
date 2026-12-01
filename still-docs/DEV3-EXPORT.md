@@ -11,7 +11,9 @@
 
 If a read fails completely, no export file is created. If individual metrics cannot be read, ERROR rows remain in the file and are counted in the review. The date range is read a day at a time; it is not an atomic historical snapshot if new sync data arrives during the operation. Device selection is exact and preparation fails if the chosen watch disappears before a subsequent day's read. Existing records on a disconnected watch may still be exported. A failed/interrupted document write may leave an empty or partial file. An activity recreation discards the in-memory prepared data; a delayed picker result without matching prepared data is not written. Check the final document after saving.
 
-## Schema version 1
+## Schema version 2 (Dev 5.2.2)
+
+The schema 1 format is retained structurally, but the SLEEP value now represents total recorded non-overlapping sleep on the wake date rather than only the longest session. Treat these schemas as semantically different.
 
 Both formats use the same eight metric identifiers for every day. JSON stores export metadata once and daily records in `rows`. CSV repeats the metadata in every row, with the following headers:
 
@@ -21,7 +23,7 @@ schema_version,exported_at_utc,device_model_code,time_zone,local_date,day_start_
 
 | Field | Meaning |
 | --- | --- |
-| `schema_version` | Integer 1 |
+| `schema_version` | Integer 2 |
 | `exported_at_utc` | UTC ISO-8601 instant when preparation completed |
 | `device_model_code` | Stable upstream DeviceType enum name, not a unique identifier or user alias |
 | `time_zone` | ZoneId used for the local calendar boundaries |
@@ -43,18 +45,18 @@ JSON also has `kind: daily_summaries`, `first_local_date`, `last_local_date`, an
 | RESTING | bpm | Latest valid upstream resting-HR sample |
 | HRV | ms | Latest valid upstream HRV sample |
 | STEPS | steps | Sum of valid recorded interval counts; conflicting duplicates omitted |
-| SLEEP | min | Longest upstream session ending on that local date; excludes separate shorter sessions/naps |
+| SLEEP | min | Sum of recorded non-overlapping asleep intervals in sessions ending on that local date; includes additional sessions and unclassified asleep, excludes awake/gaps; timestamp is last session end |
 | OXYGEN | % | Latest valid upstream SpO2 sample |
-| RESPIRATION | /min | Latest valid upstream respiratory-rate sample; may be sleep only |
+| RESPIRATION | /min | Latest valid upstream respiratory-rate sample; source identifies sleep-only capability when applicable |
 | TEMPERATURE | °C | Skin-temperature deviation remains unverified/unsupported; no fabricated value |
 
-`AVAILABLE` means a finite value was mapped. `MISSING` means no valid recorded value, not a measured zero. `UNSUPPORTED` reflects upstream capability, not independent firmware proof. `UNVERIFIED` means no validated mapping. `ERROR` means the metric provider read failed. Sleep stages and other manufacturer estimates are not clinical measurements. The mapped sources and status must be compared to original Gadgetbridge on the same watch and firmware before relying on them. These exports are not intended for restoring the upstream database; use the existing full backup/restore if necessary.
+`AVAILABLE` means a finite value was mapped. `MISSING` means no valid recorded value, not a measured zero. `UNSUPPORTED` reflects upstream capability, not independent firmware proof. `UNVERIFIED` means no validated mapping. `ERROR` means the metric provider read failed or sleep records conflict. Sleep stages and other manufacturer estimates are not clinical measurements. The mapped sources and status must be compared to original Gadgetbridge on the same watch and firmware before relying on them. These exports are not intended for restoring the upstream database; use the existing full backup/restore if necessary.
 
 ## Privacy boundaries
 
 - No new storage or internet permission is required for the document picker. The private mainline manifest must be verified after compilation. The new export path skips the settings and weather reads; the underlying upstream provider behavior is not a full security audit.
 - Dashboard visibility is a private UI preference, not a change to watch data collection or export content. The new preference file contains presentation options only. It is not included in the original upstream full-backup format; expect to reconfigure it after a full restore or reinstall.
-- The optional screen-protection flag applies to StillActivity; behavior varies by Android/device and does not guarantee protection of legacy screens, system dialogs, external files, or a physically photographed display.
+- The former optional general screen-protection flag was removed in Dev 5.1. Credential entry protection remains.
 - Existing upstream full backups include global/device preferences and the database. Those backups may expose authentication keys in plaintext. They are preserved for interoperability and migration, but are **not encrypted by this implementation**. There is no new encryption or Keystore migration for existing credentials. Treat them as sensitive, keep private, and protect them with external encryption. The existing controls remain accessible, including direct legacy navigation that can bypass the new warning.
 - The forget action delegates to the original deletion implementation. It removes device-specific preferences (including credentials stored there), database records and cache, and unpairs the watch. Optional removal of the upstream device export folder requires separate selection; other external copies, backups and previously shared data are not removed. It does not promise secure erasure or factory reset. The original code may report errors or incomplete filesystem deletion; check its result. Clearing app storage in Android removes local app state, not independent documents or data already shared with other apps.
 
@@ -71,7 +73,7 @@ Before using real records, compile and verify the actual private APK with `bash 
 | Spring/fall local time changes | UTC bounds span 23/25 hours when appropriate; days and timestamps agree with source |
 | Document picker cancel and denied/unwritable destination | No success message unless stream closed successfully; no app-private temporary copy; failed writes warn about possible partial document |
 | Rotate/recreate during prepare/picker/write | No wrong-device or stale export; cancelled in-memory payload; inspect potentially empty/partial file after interruption |
-| Privacy toggle on/off, restart, recent apps | Android screenshot/recent-preview behavior matches documented StillActivity scope; no claim about legacy activities |
+| Credential entry, restart, recent apps | Verify credential-entry protection; no whole-dashboard privacy switch |
 | Permissions and notification access shortcuts | Open Android settings; return to app and verify actual changes; no new broad permissions |
 | Disconnect and reconnect | Existing service state changes; pairing and records retained; explicit disconnect removes last-connected entry |
 | Forget confirmation and cancel (disposable pairing) | Cancel leaves data; actual deletion only after acknowledgement; busy/unavailable target rejected; optional upstream export-folder deletion respects choice; verify records/prefs/bonding and re-provisioning |

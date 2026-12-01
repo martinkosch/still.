@@ -79,7 +79,7 @@ class GadgetbridgeRepository : StillRepository {
             // load() does not fall back when an ID is supplied. Abort if the selected watch disappears.
             check(snapshot.selected?.let { it.id == deviceId && it.modelCode == model } == true)
             // Export only summaries. Do not retain the chart samples or stage timeline.
-            days += snapshot.daily.copy(heart = emptyList(), sleep = null, series = emptyMap())
+            days += snapshot.daily.copy(heart = emptyList(), sleep = null, series = emptyMap(), additionalSleep = emptyList())
         }
         return HealthExport(model, selection, Instant.now(), days.toList())
     }
@@ -102,7 +102,7 @@ class GadgetbridgeRepository : StillRepository {
             backendNote = if (request.deviceId != null && watches.isNotEmpty()) "The selected watch is unavailable. Select another in Device."
             else "Pair your watch in Device. Existing Gadgetbridge setup and authentication are available there.",
             weather = if (request.deviceOnly && includeDeviceExtras) localWeather() else null)
-        if (request.deviceOnly) return Snapshot(watches, selected, Daily(request.day, range), weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
+        if (request.deviceOnly) return Snapshot(watches, selected, Daily(request.day, range, sleepOnlyRespiration = device.deviceCoordinator.supportsSleepRespiratoryRate(device) && !device.deviceCoordinator.supportsRespiratoryRate(device)), weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
         return withContext(Dispatchers.IO) {
             GBApplication.acquireDbReadOnly().use { db ->
                 val dao = db.daoSession
@@ -170,6 +170,7 @@ class GadgetbridgeRepository : StillRepository {
                     }
                 }
                 // Provider capabilities are upstream declarations, not hardware-test results.
+                val sleepOnlyRespiration = c.supportsSleepRespiratoryRate(device) && !c.supportsRespiratoryRate(device)
                 val sources = listOf(
                     metricSeries(Metric.RESTING, c.supportsHeartRateRestingMeasurement(device), span,
                         "Watch resting-heart-rate samples", { c.getHeartRateRestingSampleProvider(device, dao) }) { it.heartRate.toDouble().takeIf { v -> v in 1.0..254.0 } },
@@ -178,7 +179,7 @@ class GadgetbridgeRepository : StillRepository {
                     metricSeries(Metric.OXYGEN, c.supportsSpo2(device), span,
                         "Watch SpO₂ samples", { c.getSpo2SampleProvider(device, dao) }) { it.spo2.toDouble().takeIf { v -> v in 1.0..100.0 } },
                     metricSeries(Metric.RESPIRATION, c.supportsRespiratoryRate(device) || c.supportsSleepRespiratoryRate(device), span,
-                        "Watch respiratory-rate samples (may be sleep only)", { c.getRespiratoryRateSampleProvider(device, dao) }) { it.respiratoryRate.toDouble().takeIf { v -> v.isFinite() && v > 0 } }
+                        if (sleepOnlyRespiration) "Watch sleeping respiratory-rate samples" else "Watch respiratory-rate samples", { c.getRespiratoryRateSampleProvider(device, dao) }) { it.respiratoryRate.toDouble().takeIf { v -> v.isFinite() && v > 0 } }
                 )
                 val trends = sources.map { s ->
                     readings[s.metric] = reading(s, range)
@@ -188,19 +189,24 @@ class GadgetbridgeRepository : StillRepository {
                 // Temperature providers may expose absolute values; do not imply a deviation from a baseline.
                 readings[Metric.TEMPERATURE] = Reading(if (c.supportsTemperatureMeasurement(device)) Availability.UNVERIFIED else Availability.UNSUPPORTED)
                 var sleep: SleepSummary? = null
+                var additionalSleep = emptyList<SleepSummary>()
                 try {
                     if (c.supportsSleepMeasurement(device)) {
-                        val sessions = c.getSleepSessionProvider(device, dao)
-                            .getSleepSessionsEndingIn((span.from / 1000 - 1).toInt(), ((span.until - 1) / 1000).toInt())
-                            .filter { it.endTime in span && it.totalSleepDuration > 0 }
-                        val byDay = sessions.groupBy { Instant.ofEpochMilli(it.endTime).atZone(request.zone).toLocalDate() }
-                        // Prefer the longest session ending on that local date; exclude naps from this metric.
-                        val main = byDay.mapValues { (_, entries) -> entries.maxBy { it.totalSleepDuration } }
-                        val night = main[request.day]
-                        readings[Metric.SLEEP] = night?.let { Reading(Availability.AVAILABLE, it.totalSleepDuration / 60.0, it.endTime, "Longest upstream sleep session ending on selected date; watch/provider estimate") } ?: Reading(Availability.MISSING)
-                        sleep = night?.let(::sleepSummary)
-                        val points = main.entries.sortedBy { it.key }.map { (date, session) -> Point(dayRange(date, request.zone).from, session.totalSleepDuration / 60.0) }
-                        trends += Trend(Metric.SLEEP, calendarSpan, points, if (points.isEmpty()) Availability.MISSING else Availability.AVAILABLE, "Longest sleep session per wake date; provider estimates")
+                        // Look one day either side to detect overlapping revisions consistently in Today and History.
+                        val lookFrom = (span.from / 1000 - 86_401).coerceAtLeast(Int.MIN_VALUE.toLong() + 86_401).toInt()
+                        val lookTo = ((span.until - 1) / 1000 + 86_400).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                        val sessions = c.getSleepSessionProvider(device, dao).getSleepSessionsEndingIn(lookFrom, lookTo)
+                        val byDay = sleepDays(sessions.map(::sleepSummary), request.zone).filterKeys { dayRange(it, request.zone).from in span }
+                        val night = byDay[request.day] ?: SleepDay(Availability.MISSING)
+                        readings[Metric.SLEEP] = night.totalMinutes?.let { Reading(Availability.AVAILABLE, it, night.lastEnd, SLEEP_SOURCE) }
+                            ?: Reading(night.status, source = SLEEP_SOURCE)
+                        sleep = night.main
+                        additionalSleep = night.additional
+                        val points = byDay.entries.sortedBy { it.key }.mapNotNull { (date, session) ->
+                            session.totalMinutes?.let { Point(dayRange(date, request.zone).from, it) }
+                        }
+                        val status = when { points.isNotEmpty() -> Availability.AVAILABLE; byDay.values.any { it.status == Availability.ERROR } -> Availability.ERROR; else -> Availability.MISSING }
+                        trends += Trend(Metric.SLEEP, calendarSpan, points, status, SLEEP_SOURCE)
                     } else {
                         readings[Metric.SLEEP] = Reading(Availability.UNSUPPORTED)
                         trends += Trend(Metric.SLEEP, calendarSpan, availability = Availability.UNSUPPORTED)
@@ -210,7 +216,7 @@ class GadgetbridgeRepository : StillRepository {
                     readings[Metric.SLEEP] = Reading(Availability.ERROR)
                     trends += Trend(Metric.SLEEP, calendarSpan, availability = Availability.ERROR)
                 }
-                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep, sources.associate { it.metric to it.values.filter { point -> point.at in range } }), trends, weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
+                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep, sources.associate { it.metric to it.values.filter { point -> point.at in range } }, additionalSleep, sleepOnlyRespiration), trends, weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
             }
         }
     }
@@ -242,18 +248,19 @@ class GadgetbridgeRepository : StillRepository {
         return Trend(series.metric, range, points, series.status, "Latest valid sample per local day · ${series.source}")
     }
 
-    private fun sleepSummary(session: SleepSession): SleepSummary? {
+    private fun sleepSummary(session: SleepSession): SleepSummary {
         val segments = session.stages.mapNotNull { stage ->
             val kind = when(stage.kind) {
                 ActivityKind.AWAKE_SLEEP -> SleepStage.AWAKE
                 ActivityKind.REM_SLEEP -> SleepStage.REM
                 ActivityKind.LIGHT_SLEEP -> SleepStage.LIGHT
                 ActivityKind.DEEP_SLEEP -> SleepStage.DEEP
+                ActivityKind.SLEEP_ANY -> SleepStage.UNCLASSIFIED
                 else -> null // Do not assign an unknown stage to a known stage.
             }
             kind?.takeIf { stage.endTime > stage.startTime }?.let { SleepSegment(stage.startTime, stage.endTime, it) }
         }
-        return if (segments.isEmpty()) null else SleepSummary(session.startTime, session.endTime, segments)
+        return SleepSummary(session.startTime, session.endTime, segments)
     }
 
     override suspend fun sync(deviceId: String): String = withContext(Dispatchers.Main.immediate) {

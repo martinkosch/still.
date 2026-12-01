@@ -46,6 +46,36 @@ fun main(args: Array<String>) {
     val night=SleepSummary(0,1000,listOf(SleepSegment(0,200,SleepStage.LIGHT),SleepSegment(200,400,SleepStage.DEEP),SleepSegment(500,1000,SleepStage.REM)))
     check(sleepSegmentAt(night,199)?.stage==SleepStage.LIGHT && sleepSegmentAt(night,200)?.stage==SleepStage.DEEP && sleepSegmentAt(night,400)==null && sleepSegmentAt(night,1000)==null)
     println("PASS: calendar periods, leap years, DST slots, original-sample selection, missing days, zero, duplicates and sleep boundaries")
+    val minute=60_000L
+    val wake=spring.from+6*60*minute
+    val main=SleepSummary(wake-420*minute,wake,listOf(
+        SleepSegment(wake-420*minute,wake-300*minute,SleepStage.LIGHT),
+        SleepSegment(wake-420*minute,wake-300*minute,SleepStage.LIGHT), // duplicate stage
+        SleepSegment(wake-300*minute,wake-280*minute,SleepStage.AWAKE),
+        SleepSegment(wake-280*minute,wake-180*minute,SleepStage.DEEP),
+        SleepSegment(wake-180*minute,wake-60*minute,SleepStage.REM),
+        SleepSegment(wake-50*minute,wake,SleepStage.UNCLASSIFIED)))
+    val nap=SleepSummary(wake+300*minute,wake+330*minute,listOf(SleepSegment(wake+300*minute,wake+330*minute,SleepStage.UNCLASSIFIED)))
+    val normalized=normalizeSleep(main)!!
+    check(normalized.asleepMillis==390*minute && normalized.segments.size==5)
+    check(stageMillis(normalized,SleepStage.UNCLASSIFIED)==50*minute)
+    check(stageMillis(nap,SleepStage.DEEP)==null)
+    check(stageMillis(nap.copy(segments=listOf(SleepSegment(nap.from,nap.until,SleepStage.LIGHT))),SleepStage.REM)==0L)
+    val total=sleepDays(listOf(main,nap,main),zone).getValue(LocalDate.of(2026,3,29))
+    check(total.main==normalized && total.additional==listOf(nap) && total.totalMinutes==420.0 && total.lastEnd==nap.until)
+    check(sleepDays(listOf(main,nap.copy(from=main.from,segments=listOf(SleepSegment(main.from,nap.until,SleepStage.LIGHT)))),zone).values.single().status==Availability.ERROR)
+    val conflicting=main.copy(segments=main.segments+SleepSegment(main.from,main.from+minute,SleepStage.DEEP))
+    check(normalizeSleep(conflicting)==null)
+    check(sleepDays(listOf(conflicting,nap),zone).values.single().totalMinutes==null)
+    check(sleepDays(listOf(nap.copy(segments=emptyList())),zone).isEmpty())
+    check(sleepDays(listOf(nap.copy(segments=listOf(SleepSegment(nap.from,nap.until,SleepStage.AWAKE)))),zone).isEmpty())
+    val midnightSession=SleepSummary(spring.until-minute,spring.until,listOf(SleepSegment(spring.until-minute,spring.until,SleepStage.LIGHT)))
+    check(sleepDays(listOf(midnightSession),zone).keys.single()==LocalDate.of(2026,3,30))
+    val crossDay=SleepSummary(spring.until-2*minute,spring.until+minute,listOf(SleepSegment(spring.until-2*minute,spring.until+minute,SleepStage.LIGHT)))
+    val beforeMidnight=SleepSummary(spring.until-3*minute,spring.until-minute,listOf(SleepSegment(spring.until-3*minute,spring.until-minute,SleepStage.LIGHT)))
+    check(sleepDays(listOf(crossDay,beforeMidnight),zone).values.all{it.status==Availability.ERROR})
+    check(metricTitle(Metric.RESPIRATION,true)=="Sleeping respiratory rate" && metricTitle(Metric.RESPIRATION,false)=="Respiration")
+    println("PASS: sleep totals, main/additional sessions, unspecified stages, duplicate and overlapping intervals, missing vs zero stages, wake dates and DST")
     val r = Range(0, 1000000)
     val (readings, points) = readingsForActivity(listOf(
         ActivityRecord(0, 72, 10), ActivityRecord(0, 72, 10),
@@ -96,9 +126,9 @@ fun main(args: Array<String>) {
     check(select("missing") == null)
     check(selectDevice(emptyList<Watch>(), null, { it.id }, { true }) == null)
     val defaultLayout = DashboardLayout.decode()
-    check(defaultLayout.visible == dashboardMetrics && defaultLayout.showNight)
+    check(defaultLayout.visible == dashboardMetrics && defaultLayout.showNight && Metric.TEMPERATURE !in defaultLayout.visible)
     val migrated = DashboardLayout.decode("STEPS,BOGUS,STEPS,HRV,HEART", "HEART,HRV,UNKNOWN", false)
-    check(migrated.order == listOf(Metric.STEPS, Metric.HRV, Metric.SLEEP, Metric.OXYGEN, Metric.RESPIRATION, Metric.TEMPERATURE))
+    check(migrated.order == listOf(Metric.STEPS, Metric.HRV, Metric.SLEEP, Metric.OXYGEN, Metric.RESPIRATION))
     check(migrated.hidden == setOf(Metric.HRV) && !migrated.showNight)
     check(migrated.toggle(Metric.HEART) == migrated)
     check(migrated.toggle(Metric.HRV).visible == migrated.order)
@@ -125,13 +155,13 @@ fun main(args: Array<String>) {
         Metric.STEPS to Reading(Availability.AVAILABLE, 0.0, spring.from + 60_000, "Step intervals"),
         Metric.HRV to Reading(Availability.ERROR),
         Metric.OXYGEN to Reading(Availability.UNSUPPORTED),
-        Metric.SLEEP to Reading(Availability.MISSING),
+        Metric.SLEEP to Reading(Availability.AVAILABLE, total.totalMinutes!!, total.lastEnd, SLEEP_SOURCE),
         Metric.RESPIRATION to Reading(Availability.UNVERIFIED),
         Metric.TEMPERATURE to Reading(Availability.AVAILABLE, -0.5, spring.from + 60_000, "=synthetic_formula")),
         heart = listOf(Point(spring.from + 60_000, 199.0)))
     val second = Daily(selection.last, next, mapOf(Metric.HEART to Reading(Availability.MISSING)))
     val export = HealthExport("AMAZFITACTIVE2ROUND", selection, created, listOf(first, second))
-    check(export.rowCount == 16 && export.recordedCount == 3 && export.errorCount == 1)
+    check(export.rowCount == 16 && export.recordedCount == 4 && export.errorCount == 1)
     check(runCatching { HealthExport("Alias with private name", selection, created, listOf(first, second)) }.isFailure)
     check(runCatching { HealthExport("MODEL", selection, created, listOf(second, first)) }.isFailure)
     check(runCatching { HealthExport("MODEL", selection, created, listOf(first, second.copy(range=spring))) }.isFailure)

@@ -1,4 +1,4 @@
-# still. — Dev 5.2.1
+# still. — Dev 5.2.2
 
 Private forest-green Android companion based on the supplied Gadgetbridge source.
 
@@ -11,3 +11,5 @@ Dev 5 adds authentication-entry and logging hardening, private network-helper gu
 Dev 5.1 simplifies Device settings: no privacy slogan, no separate privacy panel or whole-dashboard screenshot toggle. Export, backup, permissions and confirmed forget-watch actions remain directly accessible. Credential protections, offline restrictions and warnings remain unchanged.
 
 Dev 5.2.1 is the first audit-correction increment: calendar History and reusable interactive timelines. Today has an independent date; tap/drag chart data to inspect recorded values and timestamps. See [the increment notes and remaining checks](still-docs/DEV5.2.1-TIMELINES.md) and [the browser mockup](still-docs/mockup-dev5.2.1.html).
+
+Dev 5.2.2 corrects sleep aggregation and measurement labels: main and additional sleep, unclassified asleep, recorded sample times, sleep-only respiration, hidden unimplemented temperature, and schema 2 daily exports. See [measurement notes](still-docs/DEV5.2.2-METRICS.md) and [current browser mockup](still-docs/mockup-dev5.2.2.html).
