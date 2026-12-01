@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.Collections
 import javax.inject.Inject
 import javax.inject.Singleton
+import org.still.companion.DashboardWeatherInput
 
 /**
  * Holds the latest weather received from the weather provider app, and persists it to the cache
@@ -35,6 +36,11 @@ class WeatherRepository @Inject constructor(
 
     /** Guards [version] and every write to [weatherSpecs]. */
     private val lock = Any()
+    // In-memory companion metadata belongs to the same accepted primary observation.
+    // Cached legacy WeatherSpec cannot reconstruct field presence; wait for a fresh broadcast.
+    private var dashboardWeather: DashboardWeatherInput? = null
+
+    fun getDashboardWeather(): DashboardWeatherInput? = synchronized(lock) { dashboardWeather }
 
     private val _updates = MutableStateFlow(0L)
     val updates: StateFlow<Long> = _updates.asStateFlow()
@@ -66,6 +72,7 @@ class WeatherRepository @Inject constructor(
         val specs = snapshot(newSpecs)
         synchronized(lock) {
             weatherSpecs = specs
+            dashboardWeather = null
             version++
             _updates.value++
         }
@@ -73,7 +80,8 @@ class WeatherRepository @Inject constructor(
     }
 
     /** Validate and replace the whole generic update atomically against the current cache. */
-    fun setGenericWeatherSpecIfFresh(newSpecs: Collection<WeatherSpec>, nowSeconds: Long): Boolean {
+    @JvmOverloads
+    fun setGenericWeatherSpecIfFresh(newSpecs: Collection<WeatherSpec>, nowSeconds: Long, companion: DashboardWeatherInput? = null): Boolean {
         val specs = snapshot(newSpecs)
         synchronized(lock) {
             if (specs.isEmpty() || specs.any { incoming ->
@@ -82,6 +90,7 @@ class WeatherRepository @Inject constructor(
                             !WeatherPayloadValidation.mayReplace(incoming.timestamp.toLong(), old.timestamp.toLong(), nowSeconds) }
                 }) return false
             weatherSpecs = specs
+            dashboardWeather = companion?.takeIf { it.observedAt == specs.first().timestamp.toLong() }
             version++
             _updates.value++
             cacheManager?.save(specs)
@@ -104,6 +113,7 @@ class WeatherRepository @Inject constructor(
                 return
             }
             weatherSpecs = snapshot(loadedSpecs)
+            dashboardWeather = null
             _updates.value++
         }
     }

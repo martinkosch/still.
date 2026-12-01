@@ -1,0 +1,32 @@
+[
+  {
+    "face": "essential",
+    "aod_example_lit_percent": 4.64,
+    "aod_max_tested_percent": 5.96,
+    "method": "digit-max enumeration + 12h indicator"
+  },
+  {
+    "face": "analog",
+    "aod_example_lit_percent": 2.63,
+    "aod_max_tested_percent": 2.64,
+    "method": "144 sampled hand positions (not exhaustive)"
+  },
+  {
+    "face": "health",
+    "aod_example_lit_percent": 3.38,
+    "aod_max_tested_percent": 4.47,
+    "method": "digit-max enumeration + 12h indicator"
+  },
+  {
+    "face": "everyday",
+    "aod_example_lit_percent": 3.9,
+    "aod_max_tested_percent": 5.07,
+    "method": "digit-max enumeration + 12h indicator"
+  },
+  {
+    "face": "home",
+    "aod_example_lit_percent": 3.98,
+    "aod_max_tested_percent": 5.14,
+    "method": "digit-max enumeration + 12h indicator"
+  }
+]

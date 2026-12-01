@@ -1,0 +1,3 @@
+(node:5672) ExperimentalWarning: VM Modules is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+PASS: 160 dashboard widget/detail/menu scenarios, 59 data assertions, 1246 icon-row bounds/spacing checks, 40 identical paired-header checks, focus timer cancellation, navigation, drawing bounds, local-cache expiry, missing-data behavior.

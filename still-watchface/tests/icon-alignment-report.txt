@@ -1,0 +1,1 @@
+PASS: 858 dynamic icon-row elements fit the circle, 538 adjacent ink gaps (minimum 11px, maximum center difference 5.5px), 6 native-face max-value icon/metric pairs.

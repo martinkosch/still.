@@ -1,0 +1,123 @@
+[
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "background/normal.png",
+      "x": 0,
+      "y": 0,
+      "show_level": "@N"
+    }
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "background/aod.png",
+      "x": 0,
+      "y": 0,
+      "show_level": "@A"
+    }
+  },
+  {
+    "kind": "IMG_DATE",
+    "params": {
+      "day_startX": 214,
+      "day_startY": 322,
+      "day_zero": 1,
+      "day_align": "@align.LEFT",
+      "day_space": 0,
+      "day_follow": 0,
+      "day_sc_array": [
+        "date/digit/0.png",
+        "date/digit/1.png",
+        "date/digit/2.png",
+        "date/digit/3.png",
+        "date/digit/4.png",
+        "date/digit/5.png",
+        "date/digit/6.png",
+        "date/digit/7.png",
+        "date/digit/8.png",
+        "date/digit/9.png"
+      ],
+      "day_tc_array": [
+        "date/digit/0.png",
+        "date/digit/1.png",
+        "date/digit/2.png",
+        "date/digit/3.png",
+        "date/digit/4.png",
+        "date/digit/5.png",
+        "date/digit/6.png",
+        "date/digit/7.png",
+        "date/digit/8.png",
+        "date/digit/9.png"
+      ],
+      "day_en_array": [
+        "date/digit/0.png",
+        "date/digit/1.png",
+        "date/digit/2.png",
+        "date/digit/3.png",
+        "date/digit/4.png",
+        "date/digit/5.png",
+        "date/digit/6.png",
+        "date/digit/7.png",
+        "date/digit/8.png",
+        "date/digit/9.png"
+      ],
+      "show_level": "@N"
+    }
+  },
+  {
+    "kind": "TIME_POINTER",
+    "params": {
+      "show_level": "@N",
+      "hour_centerX": 233,
+      "hour_centerY": 233,
+      "hour_posX": 9,
+      "hour_posY": 121,
+      "hour_path": "hands/normal/hour.png",
+      "minute_centerX": 233,
+      "minute_centerY": 233,
+      "minute_posX": 7,
+      "minute_posY": 175,
+      "minute_path": "hands/normal/minute.png",
+      "second_centerX": 233,
+      "second_centerY": 233,
+      "second_posX": 7,
+      "second_posY": 187,
+      "second_path": "hands/normal/second.png"
+    }
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "hands/normal/cap.png",
+      "x": 224,
+      "y": 224,
+      "show_level": "@N"
+    }
+  },
+  {
+    "kind": "TIME_POINTER",
+    "params": {
+      "show_level": "@A",
+      "hour_centerX": 233,
+      "hour_centerY": 233,
+      "hour_posX": 7,
+      "hour_posY": 121,
+      "hour_path": "hands/aod/hour.png",
+      "minute_centerX": 233,
+      "minute_centerY": 233,
+      "minute_posX": 7,
+      "minute_posY": 175,
+      "minute_path": "hands/aod/minute.png"
+    }
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "hands/aod/cap.png",
+      "x": 227,
+      "y": 227,
+      "show_level": "@A"
+    }
+  }
+]

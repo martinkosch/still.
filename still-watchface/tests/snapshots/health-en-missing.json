@@ -1,0 +1,511 @@
+[
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "background/normal.png",
+      "x": 0,
+      "y": 0,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "background/aod.png",
+      "x": 0,
+      "y": 0,
+      "show_level": 2
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG_WEEK",
+    "params": {
+      "x": 124,
+      "y": 91,
+      "week_en": [
+        "date/en/week0.png",
+        "date/en/week1.png",
+        "date/en/week2.png",
+        "date/en/week3.png",
+        "date/en/week4.png",
+        "date/en/week5.png",
+        "date/en/week6.png"
+      ],
+      "week_tc": [
+        "date/en/week0.png",
+        "date/en/week1.png",
+        "date/en/week2.png",
+        "date/en/week3.png",
+        "date/en/week4.png",
+        "date/en/week5.png",
+        "date/en/week6.png"
+      ],
+      "week_sc": [
+        "date/en/week0.png",
+        "date/en/week1.png",
+        "date/en/week2.png",
+        "date/en/week3.png",
+        "date/en/week4.png",
+        "date/en/week5.png",
+        "date/en/week6.png"
+      ],
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG_DATE",
+    "params": {
+      "day_startX": 215,
+      "day_startY": 91,
+      "day_zero": 1,
+      "day_align": "LEFT",
+      "day_space": 0,
+      "day_follow": 0,
+      "day_sc_array": [
+        "date/digit/0.png",
+        "date/digit/1.png",
+        "date/digit/2.png",
+        "date/digit/3.png",
+        "date/digit/4.png",
+        "date/digit/5.png",
+        "date/digit/6.png",
+        "date/digit/7.png",
+        "date/digit/8.png",
+        "date/digit/9.png"
+      ],
+      "day_tc_array": [
+        "date/digit/0.png",
+        "date/digit/1.png",
+        "date/digit/2.png",
+        "date/digit/3.png",
+        "date/digit/4.png",
+        "date/digit/5.png",
+        "date/digit/6.png",
+        "date/digit/7.png",
+        "date/digit/8.png",
+        "date/digit/9.png"
+      ],
+      "day_en_array": [
+        "date/digit/0.png",
+        "date/digit/1.png",
+        "date/digit/2.png",
+        "date/digit/3.png",
+        "date/digit/4.png",
+        "date/digit/5.png",
+        "date/digit/6.png",
+        "date/digit/7.png",
+        "date/digit/8.png",
+        "date/digit/9.png"
+      ],
+      "show_level": 1,
+      "month_startX": 261,
+      "month_startY": 91,
+      "month_follow": 0,
+      "month_align": "LEFT",
+      "month_is_character": true,
+      "month_en_array": [
+        "date/en/month0.png",
+        "date/en/month1.png",
+        "date/en/month2.png",
+        "date/en/month3.png",
+        "date/en/month4.png",
+        "date/en/month5.png",
+        "date/en/month6.png",
+        "date/en/month7.png",
+        "date/en/month8.png",
+        "date/en/month9.png",
+        "date/en/month10.png",
+        "date/en/month11.png"
+      ],
+      "month_tc_array": [
+        "date/en/month0.png",
+        "date/en/month1.png",
+        "date/en/month2.png",
+        "date/en/month3.png",
+        "date/en/month4.png",
+        "date/en/month5.png",
+        "date/en/month6.png",
+        "date/en/month7.png",
+        "date/en/month8.png",
+        "date/en/month9.png",
+        "date/en/month10.png",
+        "date/en/month11.png"
+      ],
+      "month_sc_array": [
+        "date/en/month0.png",
+        "date/en/month1.png",
+        "date/en/month2.png",
+        "date/en/month3.png",
+        "date/en/month4.png",
+        "date/en/month5.png",
+        "date/en/month6.png",
+        "date/en/month7.png",
+        "date/en/month8.png",
+        "date/en/month9.png",
+        "date/en/month10.png",
+        "date/en/month11.png"
+      ]
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG_TIME",
+    "params": {
+      "hour_zero": 1,
+      "hour_startX": 106,
+      "hour_startY": 140,
+      "hour_array": [
+        "clock/normal/0.png",
+        "clock/normal/1.png",
+        "clock/normal/2.png",
+        "clock/normal/3.png",
+        "clock/normal/4.png",
+        "clock/normal/5.png",
+        "clock/normal/6.png",
+        "clock/normal/7.png",
+        "clock/normal/8.png",
+        "clock/normal/9.png"
+      ],
+      "hour_space": 1,
+      "hour_align": "LEFT",
+      "minute_zero": 1,
+      "minute_startX": 242,
+      "minute_startY": 140,
+      "minute_array": [
+        "clock/normal/0.png",
+        "clock/normal/1.png",
+        "clock/normal/2.png",
+        "clock/normal/3.png",
+        "clock/normal/4.png",
+        "clock/normal/5.png",
+        "clock/normal/6.png",
+        "clock/normal/7.png",
+        "clock/normal/8.png",
+        "clock/normal/9.png"
+      ],
+      "minute_space": 1,
+      "minute_align": "LEFT",
+      "minute_follow": 0,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "clock/normal/colon.png",
+      "x": 223,
+      "y": 140,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "TEXT_IMG",
+    "params": {
+      "x": 124,
+      "y": 274,
+      "w": 96,
+      "h": 52,
+      "font_array": [
+        "metric/pulse/0.png",
+        "metric/pulse/1.png",
+        "metric/pulse/2.png",
+        "metric/pulse/3.png",
+        "metric/pulse/4.png",
+        "metric/pulse/5.png",
+        "metric/pulse/6.png",
+        "metric/pulse/7.png",
+        "metric/pulse/8.png",
+        "metric/pulse/9.png"
+      ],
+      "h_space": 0,
+      "align_h": "LEFT",
+      "negative_image": "metric/pulse/minus.png",
+      "dot_image": "metric/pulse/colon.png",
+      "show_level": 1,
+      "text": ""
+    },
+    "visible": false
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "metric/pulse/empty.png",
+      "x": 124,
+      "y": 274,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "TEXT_IMG",
+    "params": {
+      "x": 280,
+      "y": 274,
+      "w": 142,
+      "h": 52,
+      "font_array": [
+        "metric/steps/0.png",
+        "metric/steps/1.png",
+        "metric/steps/2.png",
+        "metric/steps/3.png",
+        "metric/steps/4.png",
+        "metric/steps/5.png",
+        "metric/steps/6.png",
+        "metric/steps/7.png",
+        "metric/steps/8.png",
+        "metric/steps/9.png"
+      ],
+      "h_space": 0,
+      "align_h": "LEFT",
+      "negative_image": "metric/steps/minus.png",
+      "dot_image": "metric/steps/colon.png",
+      "show_level": 1,
+      "type": "STEP"
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "icons/heart.png",
+      "x": 76,
+      "y": 280,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "icons/steps.png",
+      "x": 232,
+      "y": 280,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "divider.png",
+      "x": 93,
+      "y": 260,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "weather-symbol.png",
+      "x": 84,
+      "y": 371,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "TEXT_IMG",
+    "params": {
+      "x": 129,
+      "y": 368,
+      "w": 90,
+      "h": 40,
+      "font_array": [
+        "metric/current/0.png",
+        "metric/current/1.png",
+        "metric/current/2.png",
+        "metric/current/3.png",
+        "metric/current/4.png",
+        "metric/current/5.png",
+        "metric/current/6.png",
+        "metric/current/7.png",
+        "metric/current/8.png",
+        "metric/current/9.png"
+      ],
+      "h_space": 0,
+      "align_h": "CENTER_H",
+      "negative_image": "metric/current/minus.png",
+      "dot_image": "metric/current/colon.png",
+      "show_level": 1,
+      "unit_en": "metric/current/unit.png",
+      "unit_sc": "metric/current/unit.png",
+      "unit_tc": "metric/current/unit.png",
+      "imperial_unit_en": "metric/current/unit.png",
+      "imperial_unit_sc": "metric/current/unit.png",
+      "imperial_unit_tc": "metric/current/unit.png",
+      "type": "WEATHER_CURRENT"
+    },
+    "visible": false
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "metric/current/empty.png",
+      "x": 154,
+      "y": 368,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "TEXT_IMG",
+    "params": {
+      "x": 217,
+      "y": 374,
+      "w": 70,
+      "h": 29,
+      "font_array": [
+        "metric/low/0.png",
+        "metric/low/1.png",
+        "metric/low/2.png",
+        "metric/low/3.png",
+        "metric/low/4.png",
+        "metric/low/5.png",
+        "metric/low/6.png",
+        "metric/low/7.png",
+        "metric/low/8.png",
+        "metric/low/9.png"
+      ],
+      "h_space": 0,
+      "align_h": "CENTER_H",
+      "negative_image": "metric/low/minus.png",
+      "dot_image": "metric/low/colon.png",
+      "show_level": 1,
+      "unit_en": "metric/low/unit.png",
+      "unit_sc": "metric/low/unit.png",
+      "unit_tc": "metric/low/unit.png",
+      "imperial_unit_en": "metric/low/unit.png",
+      "imperial_unit_sc": "metric/low/unit.png",
+      "imperial_unit_tc": "metric/low/unit.png",
+      "type": "WEATHER_LOW"
+    },
+    "visible": false
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "metric/low/empty.png",
+      "x": 232,
+      "y": 374,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "TEXT_IMG",
+    "params": {
+      "x": 302,
+      "y": 374,
+      "w": 70,
+      "h": 29,
+      "font_array": [
+        "metric/high/0.png",
+        "metric/high/1.png",
+        "metric/high/2.png",
+        "metric/high/3.png",
+        "metric/high/4.png",
+        "metric/high/5.png",
+        "metric/high/6.png",
+        "metric/high/7.png",
+        "metric/high/8.png",
+        "metric/high/9.png"
+      ],
+      "h_space": 0,
+      "align_h": "CENTER_H",
+      "negative_image": "metric/high/minus.png",
+      "dot_image": "metric/high/colon.png",
+      "show_level": 1,
+      "unit_en": "metric/high/unit.png",
+      "unit_sc": "metric/high/unit.png",
+      "unit_tc": "metric/high/unit.png",
+      "imperial_unit_en": "metric/high/unit.png",
+      "imperial_unit_sc": "metric/high/unit.png",
+      "imperial_unit_tc": "metric/high/unit.png",
+      "type": "WEATHER_HIGH"
+    },
+    "visible": false
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "metric/high/empty.png",
+      "x": 317,
+      "y": 374,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "weather-divider.png",
+      "x": 282,
+      "y": 374,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG_TIME",
+    "params": {
+      "hour_zero": 1,
+      "hour_startX": 106,
+      "hour_startY": 140,
+      "hour_array": [
+        "clock/aod/0.png",
+        "clock/aod/1.png",
+        "clock/aod/2.png",
+        "clock/aod/3.png",
+        "clock/aod/4.png",
+        "clock/aod/5.png",
+        "clock/aod/6.png",
+        "clock/aod/7.png",
+        "clock/aod/8.png",
+        "clock/aod/9.png"
+      ],
+      "hour_space": 1,
+      "hour_align": "LEFT",
+      "minute_zero": 1,
+      "minute_startX": 242,
+      "minute_startY": 140,
+      "minute_array": [
+        "clock/aod/0.png",
+        "clock/aod/1.png",
+        "clock/aod/2.png",
+        "clock/aod/3.png",
+        "clock/aod/4.png",
+        "clock/aod/5.png",
+        "clock/aod/6.png",
+        "clock/aod/7.png",
+        "clock/aod/8.png",
+        "clock/aod/9.png"
+      ],
+      "minute_space": 1,
+      "minute_align": "LEFT",
+      "minute_follow": 0,
+      "show_level": 2
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "clock/aod/colon.png",
+      "x": 223,
+      "y": 140,
+      "show_level": 2
+    },
+    "visible": true
+  },
+  {
+    "kind": "WIDGET_DELEGATE",
+    "params": {},
+    "visible": true
+  }
+]

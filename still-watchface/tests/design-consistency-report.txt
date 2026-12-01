@@ -1,0 +1,1 @@
+PASS: 40 pixel-identical paired headers, 11 pixel-identical Home/widget clock assets, aligned active/AOD Home clock.

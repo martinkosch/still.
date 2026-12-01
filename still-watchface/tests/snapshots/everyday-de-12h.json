@@ -1,0 +1,537 @@
+[
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "background/normal.png",
+      "x": 0,
+      "y": 0,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "background/aod.png",
+      "x": 0,
+      "y": 0,
+      "show_level": 2
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "weather-symbol.png",
+      "x": 174,
+      "y": 83,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "TEXT_IMG",
+    "params": {
+      "x": 230,
+      "y": 80,
+      "w": 126,
+      "h": 50,
+      "font_array": [
+        "metric/current/0.png",
+        "metric/current/1.png",
+        "metric/current/2.png",
+        "metric/current/3.png",
+        "metric/current/4.png",
+        "metric/current/5.png",
+        "metric/current/6.png",
+        "metric/current/7.png",
+        "metric/current/8.png",
+        "metric/current/9.png"
+      ],
+      "h_space": 0,
+      "align_h": "LEFT",
+      "negative_image": "metric/current/minus.png",
+      "dot_image": "metric/current/colon.png",
+      "show_level": 1,
+      "unit_en": "metric/current/unit.png",
+      "unit_sc": "metric/current/unit.png",
+      "unit_tc": "metric/current/unit.png",
+      "imperial_unit_en": "metric/current/unit.png",
+      "imperial_unit_sc": "metric/current/unit.png",
+      "imperial_unit_tc": "metric/current/unit.png",
+      "type": "WEATHER_CURRENT"
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "metric/current/empty.png",
+      "x": 234,
+      "y": 80,
+      "show_level": 1
+    },
+    "visible": false
+  },
+  {
+    "kind": "TEXT_IMG",
+    "params": {
+      "x": 97,
+      "y": 139,
+      "w": 96,
+      "h": 29,
+      "font_array": [
+        "metric/low/0.png",
+        "metric/low/1.png",
+        "metric/low/2.png",
+        "metric/low/3.png",
+        "metric/low/4.png",
+        "metric/low/5.png",
+        "metric/low/6.png",
+        "metric/low/7.png",
+        "metric/low/8.png",
+        "metric/low/9.png"
+      ],
+      "h_space": 0,
+      "align_h": "CENTER_H",
+      "negative_image": "metric/low/minus.png",
+      "dot_image": "metric/low/colon.png",
+      "show_level": 1,
+      "unit_en": "metric/low/unit.png",
+      "unit_sc": "metric/low/unit.png",
+      "unit_tc": "metric/low/unit.png",
+      "imperial_unit_en": "metric/low/unit.png",
+      "imperial_unit_sc": "metric/low/unit.png",
+      "imperial_unit_tc": "metric/low/unit.png",
+      "type": "WEATHER_LOW"
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "metric/low/empty.png",
+      "x": 125,
+      "y": 139,
+      "show_level": 1
+    },
+    "visible": false
+  },
+  {
+    "kind": "TEXT_IMG",
+    "params": {
+      "x": 273,
+      "y": 139,
+      "w": 96,
+      "h": 29,
+      "font_array": [
+        "metric/high/0.png",
+        "metric/high/1.png",
+        "metric/high/2.png",
+        "metric/high/3.png",
+        "metric/high/4.png",
+        "metric/high/5.png",
+        "metric/high/6.png",
+        "metric/high/7.png",
+        "metric/high/8.png",
+        "metric/high/9.png"
+      ],
+      "h_space": 0,
+      "align_h": "CENTER_H",
+      "negative_image": "metric/high/minus.png",
+      "dot_image": "metric/high/colon.png",
+      "show_level": 1,
+      "unit_en": "metric/high/unit.png",
+      "unit_sc": "metric/high/unit.png",
+      "unit_tc": "metric/high/unit.png",
+      "imperial_unit_en": "metric/high/unit.png",
+      "imperial_unit_sc": "metric/high/unit.png",
+      "imperial_unit_tc": "metric/high/unit.png",
+      "type": "WEATHER_HIGH"
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "metric/high/empty.png",
+      "x": 301,
+      "y": 139,
+      "show_level": 1
+    },
+    "visible": false
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "weather-divider.png",
+      "x": 217,
+      "y": 139,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG_TIME",
+    "params": {
+      "hour_zero": 1,
+      "hour_startX": 96,
+      "hour_startY": 198,
+      "hour_array": [
+        "clock/normal/0.png",
+        "clock/normal/1.png",
+        "clock/normal/2.png",
+        "clock/normal/3.png",
+        "clock/normal/4.png",
+        "clock/normal/5.png",
+        "clock/normal/6.png",
+        "clock/normal/7.png",
+        "clock/normal/8.png",
+        "clock/normal/9.png"
+      ],
+      "hour_space": 1,
+      "hour_align": "LEFT",
+      "minute_zero": 1,
+      "minute_startX": 243,
+      "minute_startY": 198,
+      "minute_array": [
+        "clock/normal/0.png",
+        "clock/normal/1.png",
+        "clock/normal/2.png",
+        "clock/normal/3.png",
+        "clock/normal/4.png",
+        "clock/normal/5.png",
+        "clock/normal/6.png",
+        "clock/normal/7.png",
+        "clock/normal/8.png",
+        "clock/normal/9.png"
+      ],
+      "minute_space": 1,
+      "minute_align": "LEFT",
+      "minute_follow": 0,
+      "show_level": 1,
+      "am_x": 212,
+      "am_y": 176,
+      "am_en_path": "clock/normal/am.png",
+      "am_sc_path": "clock/normal/am.png",
+      "am_tc_path": "clock/normal/am.png",
+      "pm_x": 212,
+      "pm_y": 176,
+      "pm_en_path": "clock/normal/pm.png",
+      "pm_sc_path": "clock/normal/pm.png",
+      "pm_tc_path": "clock/normal/pm.png"
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "clock/normal/colon.png",
+      "x": 223,
+      "y": 198,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG_WEEK",
+    "params": {
+      "x": 124,
+      "y": 318,
+      "week_en": [
+        "date/de/week0.png",
+        "date/de/week1.png",
+        "date/de/week2.png",
+        "date/de/week3.png",
+        "date/de/week4.png",
+        "date/de/week5.png",
+        "date/de/week6.png"
+      ],
+      "week_tc": [
+        "date/de/week0.png",
+        "date/de/week1.png",
+        "date/de/week2.png",
+        "date/de/week3.png",
+        "date/de/week4.png",
+        "date/de/week5.png",
+        "date/de/week6.png"
+      ],
+      "week_sc": [
+        "date/de/week0.png",
+        "date/de/week1.png",
+        "date/de/week2.png",
+        "date/de/week3.png",
+        "date/de/week4.png",
+        "date/de/week5.png",
+        "date/de/week6.png"
+      ],
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG_DATE",
+    "params": {
+      "day_startX": 215,
+      "day_startY": 318,
+      "day_zero": 1,
+      "day_align": "LEFT",
+      "day_space": 0,
+      "day_follow": 0,
+      "day_sc_array": [
+        "date/digit/0.png",
+        "date/digit/1.png",
+        "date/digit/2.png",
+        "date/digit/3.png",
+        "date/digit/4.png",
+        "date/digit/5.png",
+        "date/digit/6.png",
+        "date/digit/7.png",
+        "date/digit/8.png",
+        "date/digit/9.png"
+      ],
+      "day_tc_array": [
+        "date/digit/0.png",
+        "date/digit/1.png",
+        "date/digit/2.png",
+        "date/digit/3.png",
+        "date/digit/4.png",
+        "date/digit/5.png",
+        "date/digit/6.png",
+        "date/digit/7.png",
+        "date/digit/8.png",
+        "date/digit/9.png"
+      ],
+      "day_en_array": [
+        "date/digit/0.png",
+        "date/digit/1.png",
+        "date/digit/2.png",
+        "date/digit/3.png",
+        "date/digit/4.png",
+        "date/digit/5.png",
+        "date/digit/6.png",
+        "date/digit/7.png",
+        "date/digit/8.png",
+        "date/digit/9.png"
+      ],
+      "show_level": 1,
+      "month_startX": 261,
+      "month_startY": 318,
+      "month_follow": 0,
+      "month_align": "LEFT",
+      "month_is_character": true,
+      "month_en_array": [
+        "date/de/month0.png",
+        "date/de/month1.png",
+        "date/de/month2.png",
+        "date/de/month3.png",
+        "date/de/month4.png",
+        "date/de/month5.png",
+        "date/de/month6.png",
+        "date/de/month7.png",
+        "date/de/month8.png",
+        "date/de/month9.png",
+        "date/de/month10.png",
+        "date/de/month11.png"
+      ],
+      "month_tc_array": [
+        "date/de/month0.png",
+        "date/de/month1.png",
+        "date/de/month2.png",
+        "date/de/month3.png",
+        "date/de/month4.png",
+        "date/de/month5.png",
+        "date/de/month6.png",
+        "date/de/month7.png",
+        "date/de/month8.png",
+        "date/de/month9.png",
+        "date/de/month10.png",
+        "date/de/month11.png"
+      ],
+      "month_sc_array": [
+        "date/de/month0.png",
+        "date/de/month1.png",
+        "date/de/month2.png",
+        "date/de/month3.png",
+        "date/de/month4.png",
+        "date/de/month5.png",
+        "date/de/month6.png",
+        "date/de/month7.png",
+        "date/de/month8.png",
+        "date/de/month9.png",
+        "date/de/month10.png",
+        "date/de/month11.png"
+      ]
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "icons/battery.png",
+      "x": 100,
+      "y": 370,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "TEXT_IMG",
+    "params": {
+      "x": 132,
+      "y": 365,
+      "w": 94,
+      "h": 36,
+      "font_array": [
+        "metric/battery/0.png",
+        "metric/battery/1.png",
+        "metric/battery/2.png",
+        "metric/battery/3.png",
+        "metric/battery/4.png",
+        "metric/battery/5.png",
+        "metric/battery/6.png",
+        "metric/battery/7.png",
+        "metric/battery/8.png",
+        "metric/battery/9.png"
+      ],
+      "h_space": 0,
+      "align_h": "LEFT",
+      "negative_image": "metric/battery/minus.png",
+      "dot_image": "metric/battery/colon.png",
+      "show_level": 1,
+      "unit_en": "metric/battery/unit.png",
+      "unit_sc": "metric/battery/unit.png",
+      "unit_tc": "metric/battery/unit.png",
+      "imperial_unit_en": "metric/battery/unit.png",
+      "imperial_unit_sc": "metric/battery/unit.png",
+      "imperial_unit_tc": "metric/battery/unit.png",
+      "text": "84u"
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "metric/battery/empty.png",
+      "x": 132,
+      "y": 365,
+      "show_level": 1
+    },
+    "visible": false
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "icons/heart.png",
+      "x": 278,
+      "y": 370,
+      "show_level": 1
+    },
+    "visible": true
+  },
+  {
+    "kind": "TEXT_IMG",
+    "params": {
+      "x": 308,
+      "y": 365,
+      "w": 74,
+      "h": 36,
+      "font_array": [
+        "metric/pulse/0.png",
+        "metric/pulse/1.png",
+        "metric/pulse/2.png",
+        "metric/pulse/3.png",
+        "metric/pulse/4.png",
+        "metric/pulse/5.png",
+        "metric/pulse/6.png",
+        "metric/pulse/7.png",
+        "metric/pulse/8.png",
+        "metric/pulse/9.png"
+      ],
+      "h_space": 0,
+      "align_h": "LEFT",
+      "negative_image": "metric/pulse/minus.png",
+      "dot_image": "metric/pulse/colon.png",
+      "show_level": 1,
+      "text": "64"
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "metric/pulse/empty.png",
+      "x": 308,
+      "y": 365,
+      "show_level": 1
+    },
+    "visible": false
+  },
+  {
+    "kind": "IMG_TIME",
+    "params": {
+      "hour_zero": 1,
+      "hour_startX": 96,
+      "hour_startY": 198,
+      "hour_array": [
+        "clock/aod/0.png",
+        "clock/aod/1.png",
+        "clock/aod/2.png",
+        "clock/aod/3.png",
+        "clock/aod/4.png",
+        "clock/aod/5.png",
+        "clock/aod/6.png",
+        "clock/aod/7.png",
+        "clock/aod/8.png",
+        "clock/aod/9.png"
+      ],
+      "hour_space": 1,
+      "hour_align": "LEFT",
+      "minute_zero": 1,
+      "minute_startX": 243,
+      "minute_startY": 198,
+      "minute_array": [
+        "clock/aod/0.png",
+        "clock/aod/1.png",
+        "clock/aod/2.png",
+        "clock/aod/3.png",
+        "clock/aod/4.png",
+        "clock/aod/5.png",
+        "clock/aod/6.png",
+        "clock/aod/7.png",
+        "clock/aod/8.png",
+        "clock/aod/9.png"
+      ],
+      "minute_space": 1,
+      "minute_align": "LEFT",
+      "minute_follow": 0,
+      "show_level": 2,
+      "am_x": 212,
+      "am_y": 176,
+      "am_en_path": "clock/aod/am.png",
+      "am_sc_path": "clock/aod/am.png",
+      "am_tc_path": "clock/aod/am.png",
+      "pm_x": 212,
+      "pm_y": 176,
+      "pm_en_path": "clock/aod/pm.png",
+      "pm_sc_path": "clock/aod/pm.png",
+      "pm_tc_path": "clock/aod/pm.png"
+    },
+    "visible": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "src": "clock/aod/colon.png",
+      "x": 223,
+      "y": 198,
+      "show_level": 2
+    },
+    "visible": true
+  },
+  {
+    "kind": "WIDGET_DELEGATE",
+    "params": {},
+    "visible": true
+  }
+]

@@ -1,0 +1,83 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 19082002,
+    "appName": "still. Analog",
+    "appType": "watchface",
+    "version": {
+      "code": 4,
+      "name": "0.2.1"
+    },
+    "vender": "still.",
+    "description": "Minimal offline watchface for Amazfit Active 2 Round",
+    "icon": "icon.png",
+    "cover": [
+      "preview.png"
+    ]
+  },
+  "permissions": [],
+  "runtime": {
+    "apiVersion": {
+      "compatible": "1.0.0",
+      "minVersion": "1.0.0",
+      "target": "4.2.0"
+    }
+  },
+  "targets": {
+    "466x466-active-2-round": {
+      "module": {
+        "watchface": {
+          "path": "watchface/index",
+          "main": 1,
+          "editable": 0,
+          "lockscreen": 1
+        }
+      },
+      "platforms": [
+        {
+          "name": "Active 2 Round 8913152",
+          "deviceSource": 8913152
+        },
+        {
+          "name": "Active 2 Round 8913153",
+          "deviceSource": 8913153
+        },
+        {
+          "name": "Active 2 Round 8913155",
+          "deviceSource": 8913155
+        },
+        {
+          "name": "Active 2 Round 8913159",
+          "deviceSource": 8913159
+        },
+        {
+          "name": "Active 2 Round 10092800",
+          "deviceSource": 10092800
+        },
+        {
+          "name": "Active 2 Round 10092801",
+          "deviceSource": 10092801
+        },
+        {
+          "name": "Active 2 Round 10092803",
+          "deviceSource": 10092803
+        },
+        {
+          "name": "Active 2 Round 10092807",
+          "deviceSource": 10092807
+        }
+      ],
+      "designWidth": 466
+    }
+  },
+  "i18n": {
+    "en-US": {
+      "appName": "still. Analog"
+    },
+    "de-DE": {
+      "appName": "still. Analog"
+    }
+  },
+  "defaultLanguage": "en-US",
+  "debug": false
+}

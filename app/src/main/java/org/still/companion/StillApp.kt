@@ -502,7 +502,7 @@ private fun extraMetricTitle(metric:Metric):String = if(metric==Metric.VO2) "VO�
         // Never show a prior date's summary while a new query is starting.
         val data=result?.takeIf{it.day==day}
         if(data==null) Text("Reading recorded nights…",color=Secondary)
-        else if(data.values.isEmpty()) Text(if(data.status==Availability.ERROR)"Could not read overnight data" else "Not enough recorded sleep for this date",color=Secondary)
+        else if(data.values.isEmpty()) Text(if(data.status==Availability.ERROR)"Could not read overnight data" else "No overnight measurements available for this date",color=Secondary)
         else {
             data.session?.let { Text("${sleepTime(it.from,zone)} – ${sleepTime(it.until,zone)}",color=Secondary,style=MaterialTheme.typography.bodySmall) }
             var expandedMetric by rememberSaveable { mutableStateOf<String?>(null) }
@@ -628,7 +628,12 @@ private fun historyTitle(metric:Metric,sleepOnlyRespiration:Boolean=false)=when(
 /** Main sleep is the longest recorded session, not necessarily overnight or a scheduled bedtime. */
 @Composable private fun SleepDayContent(daily:Daily,zone:ZoneId,cursors:MutableMap<Long,Long>,showAdditionalTimelines:Boolean){
     val main=daily.sleep
-    if(main==null){Text(daily.readings[Metric.SLEEP]?.availability?.label ?: "No recorded sleep",color=Secondary,style=MaterialTheme.typography.bodySmall);return}
+    if(main==null){Text(when(daily.readings[Metric.SLEEP]?.availability) {
+        Availability.ERROR -> "Could not read sleep data"
+        Availability.UNSUPPORTED -> "Sleep not supported"
+        Availability.UNVERIFIED -> "Sleep availability not verified"
+        else -> "No sleep recorded"
+    },color=Secondary,style=MaterialTheme.typography.bodySmall);return}
     Text(formatValue(Metric.SLEEP,main.asleepMillis/60_000.0),style=valueStyle,color=TextGreen)
     SleepTimeline(main,zone,cursors)
     daily.readings[Metric.SLEEP_SCORE]?.takeIf{it.availability==Availability.AVAILABLE}?.let { reading ->

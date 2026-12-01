@@ -1,26 +1,140 @@
-# still. face — 0.1.0 (source only)
+# still. — watchfaces + dashboards
 
-Original 466 × 466 round watchface for Amazfit Active 2. Black AMOLED background; geometric sage/neutral glyphs, 24/12-hour clock via the native time widget, month-day, step counter and battery. Native OS widgets, no JS timer, background service, GPS, health API polling, network permission or extra sensors. Normal mode includes date/counters; AOD contains only white thin hour/minute glyphs and the AM/PM indicator in 12-hour mode. Device firmware controls AOD scheduling, burn-in mitigation, data availability, and display behavior. No battery-life claim.
+**Version 0.2.8 · development source preview** · Amazfit Active 2 Round standard/premium · 466 × 466 · API target 4.2.
 
-## Build and validate
+![Home and four secondary widgets](previews/dashboards-collection.png)
 
-1. Install Node.js and the official Zeus CLI (`npm install -g @zeppos/zeus-cli`). Use a current Zepp OS simulator that supports the target; note its version. See <https://docs.zepp.com/docs/guides/tools/cli/>. This environment has Node but not Zeus or the simulator.
-2. Replace the **placeholder** `app.appId` in `app.json` with your own assigned, unique Zepp developer watchface ID. Do not install the placeholder blindly, since it could collide with another installed watchface. Keep it stable after first installation. The eight `deviceSource` entries come from the official [round Active 2 device list](https://docs.zepp.com/docs/reference/related-resources/device-list/); the Square version is deliberately excluded. Verify actual model/firmware and API support (target/minimum 4.2.0) before installing.
-3. Run `node tools/check_face.js` (mock widgets only). The original PNG assets are included; regeneration is optional: `python -m pip install Pillow`, then `python tools/generate_assets.py`. No font files are needed or included. The source previews are rendered from the same asset PNGs, not screenshots from the simulator; sample digits are illustrative.
-4. From this folder, run `zeus dev`, select the Active 2 round simulator and verify normal/AOD layout. Run `zeus build`; the official CLI should output a `.zab` in `dist/`. If the CLI template uses a different watchface entry registration or asset layout, use `zeus create` to generate a watchface template for this device, copy the assets and adapt the registration wrapper/module path to that template. The source uses the documented `hmUI` widget properties but the `WatchFace` source wrapper, widget positioning/AM-PM behavior, and Zeus packaging have not been verified by the real CLI.
-5. The supplied Gadgetbridge `ZeppOsFwHelper.java` reads ZAB/ZPK packages and chooses a compatible `deviceSource`. With a successfully built and simulator-tested file, open still. > Device > Watch > Install local file. Select the actual `.zab`, review the existing installer's detected type and compatibility. If it is not recognized specifically as a compatible watchface, stop. Do not rename a source ZIP to ZAB or bypass the compatibility checks. Keep your original watchface available for recovery.
-6. Compare normal 12/24-hour settings, 00:00 and 23:59, midnight date rollover, battery 0/100%, steps 0/99999, missing counter data, AOD after several minutes, transitions, and 48–72-hour battery use under identical conditions with a stock watchface. Check whether the platform displays missing data correctly; heart rate was intentionally omitted from this first face rather than imply an unverified live sensor value. Test Standard and Premium firmware separately. No installation or hardware test has run yet.
+A quiet home watchface, with focused, swipeable dashboards for health and environmental data. Essential and Analog remain unchanged; Health, Everyday and Home now use the approved icon-first visual language. Everything runs locally. No network requests, phone account or telemetry in the watchface/mini-program code. The watch itself still needs its separate initial provisioning; Gadgetbridge setup for Amazfit can require a Zepp account and authentication key.
 
-## Source references
+**Status:** source projects, generated assets, and host-side tests. Not officially compiled or tested on a physical watch. The `.zip` is a development archive, not a watch installer. No `.zab` is included.
 
-- <https://docs.zepp.com/docs/watchface/app-json/> — config v3, platform declarations
-- <https://docs.zepp.com/docs/watchface/api/hmUI/widget/IMG_TIME/> — native digit time
-- <https://docs.zepp.com/docs/watchface/api/hmUI/widget/IMG_DATE/> — date
-- <https://docs.zepp.com/docs/watchface/api/hmUI/widget/TEXT_IMG/> — counters
-- <https://docs.zepp.com/docs/watchface/api/hmUI/widget/data_type/> — step/battery data
-- <https://docs.zepp.com/docs/watchface/api/hmUI/createWidget/> — display levels (`ONAL_AOD` is the documented spelling)
-- <https://docs.zepp.com/docs/watchface/specification/> — AOD lit pixels below 10%, white on black, no seconds.
+## 1. Collection and navigation
 
-The generator counts transparent-edge glyph pixels conservatively, assuming the four largest digits plus colon and both AM/PM indicators. The 4.42% bound is for generated assets on a round 466-pixel display, not an actual firmware screen measurement or battery test.
+| Installable project | Contents |
+| --- | --- |
+| `faces/home` | Main screen: date, native weather temperature, centered time, last pulse, steps, battery bar; time-only AOD |
+| `dashboards` | One native mini-program, with four Secondary Widgets: Pulse, Outside, Vitals, Sleep, and seven detailed application pages |
+| `faces/essential` | Original minimal digital face, date, battery bar |
+| `faces/analog` | Unbranded Braun-inspired analog dial, date, yellow seconds hand |
+| `faces/health` | Time, pulse, steps, weather temperature range |
+| `faces/everyday` | Time, weather, date, battery and pulse |
 
-The original watchface JS, assets and generator are AGPL-3.0-or-later, like the surrounding still. fork. The upstream Zepp documentation is linked, not bundled. See the included LICENSE.
+Select **Home** (or any of the original faces). After installing `dashboards`, use the watch's native widget settings to add **Pulse → Outside → Vitals → Sleep** in that order. On supported firmware the route is Settings → Preferences → Widget, or press and hold an existing widget and use its edit controls. Swipe left from the watchface to reach the widgets; a physical button returns to the main face. System navigation is retained, not intercepted by our code. Remove/reorder other stock widgets as desired.
+
+- Pulse: latest cached HR, central time, today's actual minute history, resting HR and maximum of available samples. Tap graph or value to open the larger chart with min/mean/max, sample counts and 1h / 6h / day ranges. Missing minutes produce gaps rather than interpolation. The graph covers midnight to now; stats are based on recorded minute readings, not an estimate of every beat.
+- Outside: weather condition, current and feels-like temperatures, daily high/low, local time, wind speed, precipitation probability and weather data age. Tap the readings to open details, including a 12-hour temperature/apparent-temperature/rain forecast, sunrise and sunset, and a shortcut to the stock weather app. Outside does not access the local barometer or derived altitude; **custom weather snapshot delivery from the phone is not implemented yet**. Home still uses the native watchface weather cache. See §3.
+- Vitals: most recent available SpO₂ (past 24h), resting HR, last stress score, last sleep duration; nightly HRV only from a validated local companion snapshot. Tap metrics for details, including reading age for HRV and SpO₂ when timestamps are available and a seven-night HRV trend, respiration and skin-temperature deviation (if supplied by the companion). All fields are estimates or last recorded values, not clinical or continuous live measurements.
+- Sleep: last recorded sleep duration and score, centered time, four-row stage timeline (awake, REM, light, deep), deep/REM totals when full stage coverage is available. Tap for a larger timeline, stage totals, and optional overnight average pulse/HRV and a seven-night summary of duration and nightly HRV. Native `Sleep.getInfo()`, `getStage()` and `getStageConstantObj()` provide the data; no new sleep algorithm. Stage estimates are not clinical measurements. Midnight crossing is normalized, unknown or conflicting epochs remain gaps. The API does not expose a session date, so session matching for optional companion summaries is provisional and must be checked on the actual watch.
+- All four dashboards use a central clock and no AOD; the watchface handles AOD. The widgets refresh once during construction, on focus, and at most once per minute while focused. Timers stop on pause/destruction. No optical sensor starts, GPS starts, barometer reads or listeners or persistent background service. System firmware remains responsible for regular health recording.
+- English and German labels; 24h/12h according to watch settings. Outside uses fixed metric units (°C, km/h). The existing native watchface weather widgets follow firmware temperature preferences; validate on hardware.
+
+The four glance dashboards and their primary detail pages use the same header component. Each pair keeps the same title, latest reading, icon, unit, subtitle, and vertical position. Home and the four widgets share the same 108 px light clock glyphs and coordinates. Home AOD follows the revised active clock position and size; the four other AODs are unchanged. Essential and Analog are unchanged.
+
+### Icon and text alignment
+
+In v0.2.8 the shared design tokens in `shared/design.json` generate `dashboards/shared/style.js` and common clock assets. Titles use 21 px type; primary readings use 42 px type at y=105, with 44 px hero icons (52 × 45 px weather condition tile), 10 px spacing and 18 px supporting text at y=143. Pulse uses a small inline bpm unit on both pages; Sleep moves the moon next to its duration on both pages. Explicit physiology labels remain. All paired headers are produced by `header(kind)` rather than separately tuned layouts. Secondary detail pages use the same title position and style. Home and the four widgets use identical clock assets and center at y=233. Native Health, Everyday and Home place data icons immediately left of values, using reserved maximum-width bitmap slots rather than dynamic text measurement. Fixed native slots can shift the optical group center with value length; verify on-device. Generic weather glyphs on native watchfaces do not claim a current condition.
+
+- Original monochrome outline PNGs share a consistent stroke weight, normalized visible ink bounds, and a subdued green palette; the apparent-temperature hand remains yellow. No emoji/font glyph dependency or animated icons.
+- Native Health, Home and Everyday use fixed leading icons and left-aligned native bitmap digits with room for maximum tested values. All icons are normal-mode only.
+- Dashboard/detail rows measure each text token at runtime with the documented `getTextLayout` API, lay the icon and text out together via `prop.MORE`, and vertically center visible icon tiles. A conservative width fallback handles measurement errors. Positions adapt to different values and languages. Weather condition artwork is centered by actual ink bounds. No separate plot legend is reintroduced; the existing forecast hand remains directly beside its first valid curve height.
+- Keep precise labels and units: HRV, SpO₂, stress, resting pulse, min/avg/max, sleep stages, sample counts and time ranges. Other obvious labels become icons. Navigation, chart data, refresh cadence, permissions, and companion schema are unchanged.
+
+### Detail pages
+
+Outside is now weather-only. Wind and rain probability replace local pressure and estimated altitude. The barometer permission, pressure chart and pressure-history contract were removed. If pressure is ever wanted, use explicitly labeled Breezy Weather provider pressure rather than watch measurements; no pressure field is required or displayed in this release.
+
+![Extended detail views](previews/details-collection.png)
+
+| Enter from | Details | Data source |
+| --- | --- | --- |
+| Pulse | Tap 1h, 6h or day; min/mean/max and number of actual readings for selected range. Short windows use an adaptive y-axis. | Native minute-level heart-rate history, no extra sensor reads when changing range. |
+| Outside → Hourly | Next 12 hours: air temperature (solid white), apparent temperature (dashed yellow with hand pictogram aligned to the first valid feels-like value in the plot gutter; no separate legend), precipitation probability, last cached wind and maximum available hourly wind in the next 12h, sunrise/sunset and forecast age. | Optional local companion forecast with real timestamps. |
+| Vitals → Night trends | Seven local wake dates, HRV graph and average; most recent date's respiratory rate and skin-temperature deviation from personal baseline. | Optional local companion nightly summaries. |
+| Sleep → 7 nights | Seven-night sleep duration bars, mean and coverage count, nightly HRV graph and mean. | Optional local companion nightly summaries. |
+
+Pulse time windows are restricted to **today's** native history. After midnight a 1h/6h selection may be shorter; actual left axis time is displayed. The top pulse value is the latest firmware value, not necessarily measured at the graph endpoint. Stats apply only to the plotted readings. Night charts preserve missing dates and show means over valid samples only, not over seven assumed readings. Forecasts are predictions, not measurements. Long gaps in the weather series (>75 minutes) are not bridged. Details read a snapshot on opening and do not install timers, background sensors or new network permissions. See the [companion contract](docs/COMPANION-SNAPSHOT.md) for all optional fields.
+
+## 2. Build and install
+
+Requires a supported Node.js/npm and Zepp's official Zeus CLI. The generated assets are included; no Python or font files needed to compile. On a network-enabled development computer:
+
+```sh
+npm install -g @zeppos/zeus-cli
+zeus --version
+node scripts/build.cjs home
+node scripts/build.cjs dashboards
+```
+
+Or `cd faces/home && zeus build` (and separately `cd dashboards && zeus build` from the collection root). `node scripts/build.cjs all` builds all six projects. The wrapper copies newly generated `.zab` files from each project's `dist/` folder to the collection's `dist/<project>/`. If the CLI prompts for a target, choose the round Active 2; retain any build logs. CLI login or a refreshed official template may be necessary. Generate a matching watchface or empty mini-program template with `zeus create` if the manifest format is rejected; compare files instead of changing the package extension.
+
+The five watchfaces use the existing native watchface globals and widget API. The Dashboards mini-program uses modern `@zos/*` ES module APIs, minimum API 3.0, target 4.2. All eight Active 2 Round deviceSource IDs from the existing validated target list are included. Square Active 2 and Active 3 are excluded. Numeric app IDs 19082001–19082006 are provisional and must be checked for conflicts before installation/distribution. All six app IDs are retained. Essential and Analog retain version code 4 / 0.2.1; Health, Everyday, Home and Dashboards use version code 11 / 0.2.8. For an existing v0.2.7 installation, rebuild/update those four packages; keep Essential and Analog.
+
+1. Before installing, pair with Gadgetbridge and confirm ordinary health and Breezy Weather synchronization. Keep a working stock face and do not reset/unpair unnecessarily.
+2. Record watch firmware, device source, Gadgetbridge and Zeus versions. First install the newly compiled **Home** ZAB via Gadgetbridge's file/app installer. Do not select a firmware flashing screen. Test time, date, weather, battery, pulse, AOD and rollback to a stock face.
+3. Install the separate **Dashboards** ZAB. Accept only requested health permissions. Verify that Pulse, Outside, Vitals and Sleep actually appear in the system's widget list. Add them in your preferred order.
+4. Swipe, tap and return to the watchface. Confirm graph values against the native heart rate app, weather against Breezy Weather (including age, wind, rain probability and sunrise/sunset), and Vitals and Sleep against stock health readings. Test missing-data and stale-data behavior.
+5. If installation fails, retain exact error/logs and try official `zeus dev` simulator or official `zeus preview` developer installation if appropriate. Neither successful Gadgetbridge ZAB registration of custom secondary widgets nor runtime access to all these readings is established for this physical device yet.
+
+## 3. The weather and HRV bridge: important distinction
+
+Zepp announced in 2023 that its mini-program weather sensor API would return undefined, while watchface weather APIs remain available. Therefore Home uses the existing native data widgets; Outside does **not** make HTTP requests or assume access to that same cache. `dashboards/shared/sensors.js` reads a small `snapshot-v1.json` in the mini-program's private data directory. `dashboards/shared/data.js` validates freshness and values. The phone-to-private-file transport is a future task for our Gadgetbridge fork (see [bridge contract](docs/COMPANION-SNAPSHOT.md)). Until then, Outside displays dashes and SYNC NEEDED for unavailable weather (including feels-like). Its detail page can open native weather. Vitals shows a dash for HRV. Sleep shows native stage estimates and duration where available; the optional session-matched overnight average pulse and HRV in its detail page remain missing until the bridge is built. No dummy values or demo snapshots ship in live app assets. Preview values are synthetic test fixtures only.
+
+This deliberate limitation keeps the project offline rather than secretly introducing a weather web service. Breezy Weather may use external forecast providers separately; our planned Android app receives weather locally. No personal health data should be sent to a weather provider.
+
+## 4. Rebuild and test the source
+
+```sh
+python -m pip install Pillow CairoSVG
+python scripts/generate.py
+python scripts/dashboard-assets.py
+node tests/mock-runtime.cjs
+node --experimental-vm-modules tests/dashboards.cjs
+python scripts/render.py
+python scripts/render-dashboards.py
+python tests/icon-alignment.py
+python tests/design-consistency.py
+```
+
+Node 22 was used for host tests. Inter Display Light/Regular/Medium must be installed locally for asset generation (set `STILL_FONT_DIR` to the font directory; no raw font files are included). The watchface PNGs and shared digit/weather artwork are bundled. Dashboard dynamic measurement text uses the watch's system font, so the Inter-based host render approximates its typography. The precomputed test glyph advance table is only a mock; no font files are bundled. Actual native positioning still needs hardware verification. Mock previews are generated from the actual source's widget calls and draw commands. They are not Zepp simulator or real watch screenshots.
+
+Source organization:
+
+```
+faces/                        # five standalone watchface projects
+shared/design.json            # colors, device targets and stable IDs
+shared/runtime.js             # common native watchface runtime
+scripts/generate.py            # native face assets and project generator
+scripts/dashboard-assets.py    # dashboard bitmap digits and weather icons
+scripts/icons.py               # original shared monochrome bitmap generator
+dashboards/app.json            # one mini-program, 4 native Secondary Widgets
+dashboards/shared/data.js      # validated cache + minute graph helpers
+dashboards/shared/sensors.js   # local sensor and file adapters
+dashboards/shared/ui.js        # shared visual components and detailed pages
+dashboards/shared/lifecycle.js # focus-only refresh
+scripts/build.cjs              # builds via real Zeus (when available)
+tests/                        # executable host mocks and output snapshots
+previews/                     # exact-size renders + overview sheets
+docs/                         # companion bridge and prior version references
+```
+
+## 5. Integrate with still. Android later
+
+Retain Gadgetbridge's backend and weather integration. Bundle only officially compiled, device-tested ZABs with their respective previews, app IDs, version, supported deviceSources and checksums. Install via existing watchface/app transfer implementation. Implement the minimal, local snapshot transport as a separately tested feature (not assumed to be available in unmodified Gadgetbridge). Preserve user control of widget arrangement and watchface choice. Never silently substitute fabricated health data. See [Validation](VALIDATION.md) for all outstanding tests. Previous version documentation is retained under `docs/v0.1.1-*` and `docs/v0.2.0-*` for reference. Schema 1 remains backward compatible. The legacy `pressureHistory` object is ignored since 0.2.3; do not generate or send it. Previous 0.2.1 and 0.2.2 documentation is retained under `docs/v0.2.1-*` and `docs/v0.2.2-*` for historical reference.
+
+## References
+
+- [Supported devices and resolution](https://docs.zepp.com/docs/reference/related-resources/device-list/)
+- [Native watchface project](https://docs.zepp.com/docs/watchface/app-json/) · [Zeus CLI](https://docs.zepp.com/docs/guides/tools/cli/)
+- [Secondary Widget registration](https://docs.zepp.com/docs/guides/framework/device/secondary-widget/) · [Widget design/preview requirements](https://docs.zepp.com/docs/designs/customization/widget/) · [Mini-program manifest](https://docs.zepp.com/docs/reference/app-json/)
+- [HeartRate](https://docs.zepp.com/docs/reference/device-app-api/newAPI/sensor/HeartRate/) · [Sleep](https://docs.zepp.com/docs/reference/device-app-api/newAPI/sensor/Sleep/) · [BloodOxygen](https://docs.zepp.com/docs/reference/device-app-api/newAPI/sensor/BloodOxygen/) · [Stress](https://docs.zepp.com/docs/reference/device-app-api/newAPI/sensor/Stress/)
+- [Text measurement](https://docs.zepp.com/docs/v2/reference/device-app-api/newAPI/ui/getTextLayout/) · [Widget positioning](https://docs.zepp.com/docs/reference/device-app-api/newAPI/ui/setProperty/)
+- [Canvas](https://docs.zepp.com/docs/reference/device-app-api/newAPI/ui/widget/CANVAS/) · [local file read](https://docs.zepp.com/docs/reference/device-app-api/newAPI/fs/readFileSync/) · [2023 weather API adjustment](https://github.com/orgs/zepp-health/discussions/83)
+- [Gadgetbridge Zepp OS support](https://gadgetbridge.org/basics/topics/zeppos/)
+
+Original project license selection is deferred; respect upstream AGPL obligations if incorporating code into the Gadgetbridge fork.
+
+- [Breezy Weather features and feels-like temperature](https://github.com/breezy-weather/breezy-weather) · [Gadgetbridge weather sharing](https://gadgetbridge.org/internals/development/weather-support/)
+
+0.2.4 adds optional hourly `forecast.hours[].windKmh` in schema 1. The displayed 12H MAX is the highest available forecast wind-speed sample in the next 12 hours, not gust speed or a guarantee of full-hour coverage. Missing/invalid samples are ignored; without hourly wind, the forecast maximum is a dash. Existing current wind uses `weather.windKmh` independently. No local wind or pressure measurements. Previous 0.2.3 docs are retained under `docs/v0.2.3-*`.
+
+Historical 0.2.5 was a forecast-only visual refinement: the left gutter hand marker aligns with the first valid apparent-temperature point, is omitted if none exists, and leaves later missing-data gaps intact. The separate legend is removed and the temperature plot is taller. No data schema changes. The five faces, four widgets and other detail screens were unchanged in that release. Prior 0.2.5 documents are retained under `docs/v0.2.5-*`.

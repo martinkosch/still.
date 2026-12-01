@@ -1,0 +1,71 @@
+{
+  "resolution": 466,
+  "target": "466x466-active-2-round",
+  "deviceSources": [
+    8913152,
+    8913153,
+    8913155,
+    8913159,
+    10092800,
+    10092801,
+    10092803,
+    10092807
+  ],
+  "colors": {
+    "background": "#070C09",
+    "aod": "#000000",
+    "primary": "#DBE6D9",
+    "accent": "#91B69A",
+    "divider": "#34473B",
+    "yellow": "#D8B855",
+    "aodText": "#B5B5B5",
+    "minorTick": "#5E6C62"
+  },
+  "faces": {
+    "essential": 19082001,
+    "analog": 19082002,
+    "health": 19082003,
+    "everyday": 19082004,
+    "home": 19082005
+  },
+  "version": "0.2.8",
+  "versionCode": 11,
+  "dashboardAppId": 19082006,
+  "faceVersions": {
+    "essential": {
+      "code": 4,
+      "name": "0.2.1"
+    },
+    "analog": {
+      "code": 4,
+      "name": "0.2.1"
+    },
+    "health": {
+      "code": 11,
+      "name": "0.2.8"
+    },
+    "everyday": {
+      "code": 11,
+      "name": "0.2.8"
+    },
+    "home": {
+      "code": 11,
+      "name": "0.2.8"
+    }
+  },
+  "dashboardStyle": {
+    "titleY": 43,
+    "titleHeight": 25,
+    "titleSize": 21,
+    "primaryCenterY": 105,
+    "primarySize": 42,
+    "primaryIcon": 44,
+    "primaryGap": 10,
+    "supportCenterY": 143,
+    "supportSize": 18,
+    "clockY": 177,
+    "clockSize": 108,
+    "clockCell": 63,
+    "clockHeight": 112
+  }
+}

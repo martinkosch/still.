@@ -13,4 +13,5 @@
     <string name="still_notification_workout">workout · min</string>
     <string name="still_notification_intensity">intensity · min</string>
     <string name="still_notification_resting">resting · bpm</string>
+    <string name="still_notification_partial_error">Some activity data unavailable</string>
 </resources>

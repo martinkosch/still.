@@ -1,0 +1,2 @@
+PASS: schema mapping, missing fields, no sleep, awake exclusion, duplicate forecast hours, timezone/day change, stale/future data, exact UTF-8 bytes
+PASS: actual v0.2.8 watch parser reads all Kotlin-generated wire fixtures; no fake zero, no health when absent, date/zone freshness, bounded JSON

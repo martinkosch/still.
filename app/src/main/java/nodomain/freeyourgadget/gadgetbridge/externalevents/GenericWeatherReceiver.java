@@ -38,6 +38,10 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.model.WeatherSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService;
 import org.still.companion.StillWeatherPolicy;
+import org.still.companion.DashboardWeatherInput;
+import org.still.companion.DashboardWeatherInputJson;
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
+import java.time.ZoneId;
 
 public class GenericWeatherReceiver extends BroadcastReceiver {
     private static final Logger LOG = LoggerFactory.getLogger(GenericWeatherReceiver.class);
@@ -66,6 +70,7 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
             final Bundle bundle = intent.getExtras();
             if (bundle == null) return;
             final ArrayList<WeatherSpec> weathers = new ArrayList<>();
+            JSONObject primaryJson = null;
             final long receivedAt = System.currentTimeMillis() / 1000L;
 
             if (bundle.containsKey(EXTRA_WEATHER_GZ)) {
@@ -76,6 +81,7 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
                 if (json != null && json.length() > 1){
                     JSONArray weather = new JSONArray(json);
                     requireLocationCount(weather.length());
+                    primaryJson = weather.getJSONObject(0);
                     for (int i = 0; i < weather.length(); i++) {
                         weathers.add(weatherFromJson(weather.getJSONObject(i), receivedAt));
                     }
@@ -90,6 +96,7 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
                 final String primary = Objects.requireNonNull(bundle.getString(EXTRA_WEATHER_JSON));
                 WeatherPayloadLimits.checkJsonEnvelope(primary);
                 final JSONObject primaryWeatherJson = new JSONObject(primary);
+                primaryJson = primaryWeatherJson;
                 final WeatherSpec primaryWeather = weatherFromJson(primaryWeatherJson, receivedAt);
 
                 weathers.add(primaryWeather);
@@ -114,7 +121,11 @@ public class GenericWeatherReceiver extends BroadcastReceiver {
             bundle.clear();
             intent.replaceExtras((Bundle)null);
 
-            if (!GBApplication.app().getWeatherRepository().setGenericWeatherSpecIfFresh(weathers, receivedAt)) {
+            // Keep optional field presence from the original, already-validated primary object.
+            // WeatherSpec uses zero defaults for missing wind/rain; those must not become real readings.
+            final DashboardWeatherInput dashboard = BuildConfig.PRIVATE_STILL && primaryJson != null
+                    ? DashboardWeatherInputJson.fromPrimary(primaryJson, weathers.get(0).getTimestamp(), ZoneId.systemDefault()) : null;
+            if (!GBApplication.app().getWeatherRepository().setGenericWeatherSpecIfFresh(weathers, receivedAt, dashboard)) {
                 LOG.debug("Ignored stale or out-of-order generic weather update");
                 return;
             }

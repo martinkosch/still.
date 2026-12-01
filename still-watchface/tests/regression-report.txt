@@ -1,0 +1,1 @@
+PASS: Essential and Analog project files byte-for-byte unchanged; four unchanged AOD previews. Home AOD updated to match new shared clock. Sensor and data modules and companion contract identical to v0.2.7. No dashboard render ellipsis warnings.

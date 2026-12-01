@@ -94,6 +94,52 @@ class GadgetbridgeRepository : StillRepository {
         "Cached weather update requested. Check the watch; delivery is not confirmed."
     }
 
+    /** Phone half of the v0.2.8 dashboard bridge. No transport is called here.
+     * Future caller must obtain explicit device-scoped consent and a verified private-file route.
+     * No additional sensor requests; no generated health data is persisted.
+     */
+    suspend fun prepareDashboardSnapshot(deviceId: String, includeSleep: Boolean = false): ByteArray {
+        val device = withContext(Dispatchers.Main.immediate) { devices().firstOrNull { it.address == deviceId } }
+            ?: error("Selected watch unavailable")
+        check(device.type in setOf(DeviceType.AMAZFITACTIVE2, DeviceType.AMAZFITACTIVE2NFC)) { "Active 2 round required" }
+        val zone = ZoneId.systemDefault()
+        val now = System.currentTimeMillis()
+        val day = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val nights = if (!includeSleep || !device.deviceCoordinator.supportsSleepMeasurement(device)) emptyList() else withContext(Dispatchers.IO) {
+            GBApplication.acquireDbReadOnly().use { db ->
+                val dao = db.daoSession
+                val c = device.deviceCoordinator
+                val from = dayRange(day.minusDays(6), zone).from
+                val sessions = sleepDays(c.getSleepSessionProvider(device,dao).getSleepSessionsEndingIn(
+                    (from/1000-86_401).coerceAtLeast(Int.MIN_VALUE.toLong()+86_401).toInt(),
+                    (now/1000+86_400).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()).map(::sleepSummary).filter { it.until<=now },zone)
+                val activity = if(c.supportsActivityTracking(device) && c.supportsHeartRateMeasurement(device)) c.getSampleProvider(device,dao) else null
+                sessions.filterKeys { it in day.minusDays(6)..day }.values.mapNotNull { night ->
+                    coroutineContext.ensureActive()
+                    val session = night.main ?: return@mapNotNull null
+                    val range = Range(session.from,session.until)
+                    val hr = activity?.getAllActivitySamples((range.from/1000).toInt(),((range.until-1)/1000).toInt()).orEmpty().mapNotNull { sample ->
+                        sample.heartRate.takeIf { sample.kind!=ActivityKind.NOT_WORN && it in 25..250 }?.let { Point(sample.timestamp*1000L,it.toDouble()) }
+                    }
+                    val resp = metricSeries(Metric.RESPIRATION,c.supportsRespiratoryRate(device)||c.supportsSleepRespiratoryRate(device),range,
+                        "Watch respiration",{c.getRespiratoryRateSampleProvider(device,dao)}) { it.respiratoryRate.toDouble().takeIf { v->v.isFinite() && v in 1.0..80.0 } }.values
+                    val hrv = metricSeries(Metric.HRV,c.supportsHrvMeasurement(device),range,
+                        "Watch HRV in ms",{c.getHrvValueSampleProvider(device,dao)}) { it.value.toDouble().takeIf { v->v in 1.0..1000.0 } }.values
+                    // Actual recorded HRV samples only; no inferred beat intervals. Skin delta requires its own historical baseline.
+                    dashboardNight(session,hr,resp,now,zone,hrv)
+                }
+            }
+        }
+        check(withContext(Dispatchers.Main.immediate) { devices().any { it.address==deviceId && it.type==device.type } }) { "Selected watch disappeared" }
+        val context = GBApplication.app()
+        val selection = StillUiPreferences(context).selection()
+        val ids = withContext(Dispatchers.Main.immediate) { devices().map { it.address } }
+        check(notificationDeviceId(selection,ids)==deviceId) { "Watch selection changed" }
+        check(ZoneId.systemDefault()==zone && Instant.now().atZone(zone).toLocalDate()==day) { "Date or timezone changed; prepare again" }
+        val weather = if(StillWeatherPolicy.acceptGenericWeather(context)) context.weatherRepository.getDashboardWeather() else null
+        return encodeDashboardSnapshot(weather,nights,System.currentTimeMillis()/1000,zone)
+    }
+
     override suspend fun changeSetting(deviceId: String, setting: WatchSetting, expected: String?, value: String): RequestResult = withContext(Dispatchers.Main.immediate) {
         val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext RequestResult(false, "Watch no longer available.")
         ZeppSettingsBridge.request(device, setting, expected, value)

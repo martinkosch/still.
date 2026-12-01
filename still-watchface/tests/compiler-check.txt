@@ -1,0 +1,1 @@
+Zeus CLI is not available. Install it: npm install -g @zeppos/zeus-cli

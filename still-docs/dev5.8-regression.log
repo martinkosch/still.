@@ -1,0 +1,22 @@
+PASS: stale and out-of-order observations, optional temperature sentinel, reversed ranges, forecast numeric bounds
+PASS: required Kelvin observation and timestamp validation; one complete JSON envelope
+PASS: generic weather gzip round trip, legacy quoted text, malformed UTF-8, compressed/expanded limits, truncated gzip, depth and envelope checks
+PASS: config allowlist, device isolation, stale expectations, single-use token, actual reports, mismatch, timeout, late reports, rejection and reconnect reset
+test_alignment_failure (__main__.ReleaseToolChecks.test_alignment_failure) ... ok
+test_debug_fixture (__main__.ReleaseToolChecks.test_debug_fixture) ... ok
+test_debuggable_release (__main__.ReleaseToolChecks.test_debuggable_release) ... ok
+test_incomplete_backup_rules (__main__.ReleaseToolChecks.test_incomplete_backup_rules) ... ok
+test_network_permission (__main__.ReleaseToolChecks.test_network_permission) ... ok
+test_no_overwrite (__main__.ReleaseToolChecks.test_no_overwrite) ... ok
+test_no_pinned_signer (__main__.ReleaseToolChecks.test_no_pinned_signer) ... ok
+test_unsigned (__main__.ReleaseToolChecks.test_unsigned) ... ok
+test_valid_release_fixture (__main__.ReleaseToolChecks.test_valid_release_fixture) ... ok
+test_wrong_signer (__main__.ReleaseToolChecks.test_wrong_signer) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 19.659s
+
+OK
+PASS: five shortcut keys resolve to existing preference screens; all five targeted legacy activities are declared; route recheck present (static only)
+PASS: 11 XML resources, IDs, approved icon geometry and typography, adaptive layout, one service notification, sanitized public version, read-only day scope and lifecycle hooks (static only)
+PASS: browser preview at 320/390/800 px, compact/expanded, missing-field layout, light mode and percentage formatting

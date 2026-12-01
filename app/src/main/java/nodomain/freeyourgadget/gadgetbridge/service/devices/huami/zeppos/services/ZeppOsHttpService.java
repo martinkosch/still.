@@ -34,6 +34,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.WeatherPayloadValidation;
+import nodomain.freeyourgadget.gadgetbridge.model.WeatherSpec;
+import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsTransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsWeatherHandler;
@@ -165,6 +169,15 @@ public class ZeppOsHttpService extends AbstractZeppOsService {
         final String host = url.getHost();
         final String path = url.getPath();
         final Map<String, String> query = HttpUtils.urlQueryParameters(url.getQuery());
+
+        // These requests are answered from the existing local cache, never by HTTP on the phone.
+        if (BuildConfig.PRIVATE_STILL && path.startsWith("/weather/")) {
+            final WeatherSpec cached = Weather.getWeatherSpec();
+            if (cached == null || !WeatherPayloadValidation.fresh(cached.getTimestamp(), System.currentTimeMillis() / 1000L)) {
+                replyHttpNoInternet(requestId);
+                return;
+            }
+        }
 
         if (path.startsWith("/weather/v6/")) {
             final byte[] response = ZeppOsWeatherHandlerV6.handleHttpRequest(path, query);

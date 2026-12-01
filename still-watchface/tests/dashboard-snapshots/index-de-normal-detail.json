@@ -1,0 +1,126 @@
+[
+  {
+    "kind": "FILL_RECT",
+    "params": {
+      "x": 0,
+      "y": 0,
+      "w": 466,
+      "h": 466,
+      "color": 461833
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 93,
+      "y": 43,
+      "w": 280,
+      "h": 25,
+      "text_size": 21,
+      "color": 9549466,
+      "text": "DASHBOARDS",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 92,
+      "y": 111,
+      "w": 282,
+      "h": 58,
+      "text_size": 34,
+      "color": 14411481,
+      "text": "Puls",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "FILL_RECT",
+    "params": {
+      "x": 120,
+      "y": 173,
+      "w": 226,
+      "h": 2,
+      "color": 3426107
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 92,
+      "y": 181,
+      "w": 282,
+      "h": 58,
+      "text_size": 34,
+      "color": 14411481,
+      "text": "Draußen",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "FILL_RECT",
+    "params": {
+      "x": 120,
+      "y": 243,
+      "w": 226,
+      "h": 2,
+      "color": 3426107
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 92,
+      "y": 251,
+      "w": 282,
+      "h": 58,
+      "text_size": 34,
+      "color": 14411481,
+      "text": "Vitalwerte",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "FILL_RECT",
+    "params": {
+      "x": 120,
+      "y": 313,
+      "w": 226,
+      "h": 2,
+      "color": 3426107
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 92,
+      "y": 321,
+      "w": 282,
+      "h": 58,
+      "text_size": 34,
+      "color": 14411481,
+      "text": "Schlaf",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  }
+]

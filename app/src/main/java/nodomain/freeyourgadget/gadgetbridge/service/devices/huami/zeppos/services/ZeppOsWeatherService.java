@@ -25,6 +25,8 @@ import java.util.Locale;
 import java.util.Objects;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.WeatherPayloadValidation;
 import nodomain.freeyourgadget.gadgetbridge.model.WeatherSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.AbstractZeppOsService;
@@ -63,6 +65,11 @@ public class ZeppOsWeatherService extends AbstractZeppOsService {
         final WeatherSpec weatherSpec = Weather.getWeatherSpec();
         if (weatherSpec == null) {
             LOG.warn("No weather found in singleton");
+            return;
+        }
+
+        if (BuildConfig.PRIVATE_STILL && !WeatherPayloadValidation.fresh(weatherSpec.getTimestamp(), System.currentTimeMillis() / 1000L)) {
+            LOG.debug("Skipping stale weather location update");
             return;
         }
 

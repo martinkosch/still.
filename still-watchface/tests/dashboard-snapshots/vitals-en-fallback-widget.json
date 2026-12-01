@@ -1,0 +1,256 @@
+[
+  {
+    "kind": "FILL_RECT",
+    "params": {
+      "x": 0,
+      "y": 0,
+      "w": 466,
+      "h": 466,
+      "color": 461833
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 93,
+      "y": 43,
+      "w": 280,
+      "h": 25,
+      "text_size": 21,
+      "color": 9549466,
+      "text": "VITALS",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 72,
+      "y": 76,
+      "w": 148,
+      "h": 58,
+      "text_size": 42,
+      "color": 14411481,
+      "text": "56",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 246,
+      "y": 76,
+      "w": 148,
+      "h": 58,
+      "text_size": 42,
+      "color": 14411481,
+      "text": "98%",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 66,
+      "y": 131,
+      "w": 160,
+      "h": 24,
+      "text_size": 18,
+      "color": 9549466,
+      "text": "NIGHT HRV · MS",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 240,
+      "y": 131,
+      "w": 160,
+      "h": 24,
+      "text_size": 18,
+      "color": 9549466,
+      "text": "LAST SpO₂",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 95,
+      "y": 177,
+      "src": "clock/1.png"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 159,
+      "y": 177,
+      "src": "clock/0.png"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 243,
+      "y": 177,
+      "src": "clock/4.png"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 307,
+      "y": 177,
+      "src": "clock/2.png"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 222,
+      "y": 177,
+      "src": "clock/colon.png"
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 185,
+      "y": 155,
+      "w": 96,
+      "h": 19,
+      "text_size": 15,
+      "color": 9549466,
+      "text": "",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 71,
+      "y": 311,
+      "w": 150,
+      "h": 58,
+      "text_size": 38,
+      "color": 14411481,
+      "text": "52",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 71,
+      "y": 371,
+      "w": 150,
+      "h": 25,
+      "text_size": 18,
+      "color": 9549466,
+      "text": "RESTING · bpm",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 245,
+      "y": 311,
+      "w": 150,
+      "h": 58,
+      "text_size": 38,
+      "color": 14411481,
+      "text": "24",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 245,
+      "y": 371,
+      "w": 150,
+      "h": 25,
+      "text_size": 18,
+      "color": 9549466,
+      "text": "STRESS",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 176,
+      "y": 405,
+      "src": "icons/bed-26.png"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 209,
+      "y": 405,
+      "w": 82,
+      "h": 26,
+      "text_size": 20,
+      "color": 9549466,
+      "text": "7h 42m",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "FILL_RECT",
+    "params": {
+      "x": 95,
+      "y": 296,
+      "w": 276,
+      "h": 2,
+      "color": 3426107
+    },
+    "draw": []
+  }
+]

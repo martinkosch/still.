@@ -217,6 +217,10 @@ public class ZeppOsFwHelper {
     }
 
     private void processZipFile(final ZipFile zipFile) {
+        processZipFile(zipFile, true);
+    }
+
+    private void processZipFile(final ZipFile zipFile, final boolean allowContainer) {
         // Attempt to handle as a firmware
         byte[] firmwareBin;
         firmwareBin = getFileFromZip(zipFile, "META/firmware.bin");
@@ -326,46 +330,56 @@ public class ZeppOsFwHelper {
             return;
         }
 
-        // Attempt to handle as a zab file
-        byte[] zpkDeviceZipBytes = handleZabPackage(zipFile);
-        if (zpkDeviceZipBytes == null) {
-            // Attempt to handle as direct zpk
-            zpkDeviceZipBytes = getFileFromZip(zipFile, "device.zip");
+        // A ZAB/ZPK must contain a directly installable device archive, not another container.
+        if (!allowContainer) return;
+        final JSONObject manifest = getJson(zipFile, "manifest.json");
+        if (manifest != null && manifest.has("zpks")) {
+            // Never bypass an explicit ZAB target list by falling back to an unscoped device.zip.
+            handleZabPackage(zipFile, manifest);
+        } else if (manifest != null || zipFile.getEntry("manifest.json") == null) {
+            // Direct ZPK, including a valid non-ZAB manifest if present.
+            processDeviceArchive(getFileFromZip(zipFile, "device.zip"));
         }
+    }
 
-        if (zpkDeviceZipBytes != null) {
-            final File cacheDir = context.getCacheDir();
-            final File zpkCacheDir = new File(cacheDir, "zpk");
-            //noinspection ResultOfMethodCallIgnored
-            zpkCacheDir.mkdir();
-
-            final File zpkFile;
-            try {
-                zpkFile = File.createTempFile("zpk", "zip", context.getCacheDir());
-                zpkFile.deleteOnExit();
-            } catch (final IOException e) {
-                LOG.error("Failed to create temp file for zpk", e);
-                return;
+    /** Validate and parse each candidate independently; a corrupt compatible ZPK must not hide a later one. */
+    private boolean processDeviceArchive(final byte[] deviceZip) {
+        if (deviceZip == null || !GBZipFile.isZipFile(deviceZip)) return false;
+        final File candidate;
+        try {
+            candidate = File.createTempFile("zpk", "zip", context.getCacheDir());
+            candidate.deleteOnExit();
+        } catch (final IOException e) {
+            LOG.warn("Failed to create temporary device archive", e);
+            return false;
+        }
+        boolean accepted = false;
+        firmwareType = HuamiFirmwareType.INVALID;
+        gbDeviceApp = null;
+        version = "Unknown";
+        try {
+            try (FileOutputStream output = new FileOutputStream(candidate)) {
+                output.write(deviceZip);
             }
-
-            try (FileOutputStream outputStream = new FileOutputStream(zpkFile)) {
-                outputStream.write(zpkDeviceZipBytes);
-            } catch (final IOException e) {
-                LOG.error("Failed to write zpk bytes to temporary file", e);
-                return;
+            // The magic number alone does not establish a valid ZIP. Check the real central directory.
+            try (ZipFile inner = new ZipFile(candidate, java.util.zip.ZipFile.OPEN_READ)) {
+                processZipFile(inner, false);
             }
-
-            try (ZipFile zpkZpkFile = new ZipFile(zpkFile, java.util.zip.ZipFile.OPEN_READ)) {
-                processZipFile(zpkZpkFile);
-            } catch (final ZipException e) {
-                LOG.warn("{} is not a valid zip file", uri, e);
-            } catch (final IOException e) {
-                LOG.warn("Error while processing {}", uri, e);
-            }
-
-            if (firmwareType != HuamiFirmwareType.INVALID) {
-                file = zpkFile;
-                crc32 = CheckSums.getCRC32(zpkDeviceZipBytes);
+            if (firmwareType == HuamiFirmwareType.INVALID) return false;
+            file = candidate;
+            crc32 = CheckSums.getCRC32(deviceZip);
+            accepted = true;
+            return true;
+        } catch (final IOException | RuntimeException e) {
+            LOG.warn("Invalid nested Zepp device archive", e);
+            return false;
+        } finally {
+            if (!accepted) {
+                firmwareType = HuamiFirmwareType.INVALID;
+                gbDeviceApp = null;
+                version = "Unknown";
+                //noinspection ResultOfMethodCallIgnored
+                candidate.delete();
             }
         }
     }
@@ -378,18 +392,14 @@ public class ZeppOsFwHelper {
      * <p>
      * Right now, we only handle the first compatible zpk file that is supported by the connected device.
      */
-    private byte[] handleZabPackage(final ZipFile zipFile) {
-        final JSONObject manifest = getJson(zipFile, "manifest.json");
-        if (manifest == null) {
-            return null;
-        }
+    private void handleZabPackage(final ZipFile zipFile, final JSONObject manifest) {
 
         final JSONArray zpks;
         try {
             zpks = manifest.getJSONArray("zpks");
         } catch (final Exception e) {
             LOG.error("Failed to get zpks from manifest.json", e);
-            return null;
+            return;
         }
 
         // Iterate all zpks until a compatible one is found
@@ -406,18 +416,18 @@ public class ZeppOsFwHelper {
                         // It's compatible with the device, fetch device.zip
                         final String name = zpkEntry.getString("name");
                         final byte[] zpkBytes = getFileFromZip(zipFile, name);
-                        if (!GBZipFile.isZipFile(zpkBytes)) {
+                        if (zpkBytes == null || !GBZipFile.isZipFile(zpkBytes)) {
                             LOG.warn("bytes for {} not a zip file", name);
                             continue;
                         }
                         final GBZipFile zpkFile = new GBZipFile(zpkBytes);
                         final byte[] deviceZip = zpkFile.getFileFromZip("device.zip");
-                        if (!GBZipFile.isZipFile(zpkBytes)) {
+                        if (deviceZip == null || !GBZipFile.isZipFile(deviceZip)) {
                             LOG.warn("bytes for device.zip of zpk {} not a zip file", name);
                             continue;
                         }
 
-                        return deviceZip;
+                        if (processDeviceArchive(deviceZip)) return;
                     }
                 }
             } catch (final Exception e) {
@@ -425,9 +435,7 @@ public class ZeppOsFwHelper {
             }
         }
 
-        LOG.warn("No compatible zpk found in zab file");
-
-        return null;
+        LOG.warn("No valid compatible zpk found in zab file");
     }
 
     @Nullable

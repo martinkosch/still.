@@ -1,11 +1,11 @@
-# still. — development build 5.7
+# still. — development build 5.8
 
 Native Android source integration, based on the supplied Gadgetbridge source archive. This is a development snapshot, **not a compiled APK or a hardware-tested release**.
 
 ## Baseline and architecture
 
 - Upstream archive commit: `e5507037086e5dd7388a47f731f8ed80f03a1823` (archive metadata), version `2026.11.1`.
-- Build the `mainline` flavor. Its package ID is `org.still.companion` and version suffix is `-still-dev.5.7` (mainline versionCode 273). The internal Gadgetbridge Java/Kotlin namespace, database, BLE transport, device coordinators, services and legacy activities are retained. The separate upstream Bangle.js variant retains its original launcher and network-permission declarations; it is not the private still. build.
+- Build the `mainline` flavor. Its package ID is `org.still.companion` and version suffix is `-still-dev.5.8` (mainline versionCode 274). The internal Gadgetbridge Java/Kotlin namespace, database, BLE transport, device coordinators, services and legacy activities are retained. The separate upstream Bangle.js variant retains its original launcher and network-permission declarations; it is not the private still. build.
 - `app/src/main/java/org/still/companion/StillActivity.kt` is the new launcher; `StillApp.kt` is the Compose UI, `Domain.kt` is the presentation model, and `GadgetbridgeRepository.kt` maps the existing backend. No independent Bluetooth connection or second database is introduced.
 - The entire original upstream source and license notices are retained, with a small set of integration edits. The archive is an upstream snapshot, not a Git clone; initialize a local Git repository or apply the accompanying patch to an exact upstream checkout to retain history. Do not invent a Git commit or reset an existing checkout.
 
@@ -16,6 +16,10 @@ Native Android source integration, based on the supplied Gadgetbridge source arc
 3. If successful, find the debug APK in `app/build/outputs/apk/mainline/debug/` and install with `adb install -r <path-to-apk>`. Debug signing is for local testing, not distribution. A release requires a private signing key and additional privacy, licensing and device testing.
 4. Open still. and use Pair a watch on the first-run screen, or go to Device > Pair a watch. Use the existing discovery and authentication screens. The development plan describes the one-time Zepp provisioning/authentication-key step. Never paste the key into issue reports or source code. If migrating from upstream, use an explicit local backup/restore flow; this build cannot read another app's private data directly. Do not reset or unpair a working watch solely to test this build.
 5. The supplied ZIP has empty `external/jerryscript` and `external/fossil-hr-gbapps` submodule directories. If a build task needs them, obtain the exact pinned submodules from a checkout of the upstream commit (`git submodule update --init --recursive`). The archive does not contain their contents or Git history. Do not replace them with arbitrary latest revisions.
+
+## Dev 5.8 — integration handoff
+
+See [integration notes and ordered real-device checklist](DEV5.8-INTEGRATION.md). These supersede older watchface/build and weather instructions where they conflict. The exact v0.2.8 collection is in `still-watchface/`; phone-side snapshot encoding is implemented, not watch delivery. No new uploader.
 
 ## Dev 5.7 — six recorded-data notification metrics
 
@@ -68,8 +72,8 @@ Start with [DEV5-RELEASE.md](DEV5-RELEASE.md). Run `bash still-tests/preflight.s
 ## What's new in Dev 4 — weather and watchface
 
 - **Weather:** opt-in generic broadcast intake for the still. package; existing `WeatherGz` and legacy JSON formats and watch service are retained. The new receiver resource limits and malformed input rejection are tested outside Android, but actual receiver delivery and the new Android unit tests are unrun. The Device card shows cache timestamp, freshness, low/high, first location, Celsius/Fahrenheit preference and manual resend where supported. No network permission. Sender identity is not authenticated; the switch does not remove existing cache or disable all legacy weather paths. See [DEV4-WEATHER.md](DEV4-WEATHER.md) for precise setup, package adaptation and physical testing.
-- **Watchface:** `still-watchface/` contains an original 466 × 466 Zepp OS watchface project, generated PNG glyph assets, normal/AOD preview images, and tests. The official round Active 2 device-source IDs are configured. The normal face has time, date, steps and battery; AOD has thin white minute-resolution time only (optional AM/PM). No JS timer, extra permission or sensor polling. The source wrapper and package still require Zeus/simulator validation; replace the placeholder developer ID, build the actual ZAB, and use the existing installer only if recognized as compatible. See [watchface README](../still-watchface/README.md).
-- **Local verification:** `bash still-tests/run-weather-checks.sh`, `bash still-tests/run-domain-checks.sh`, `node still-watchface/tools/check_face.js`, `python still-watchface/tools/generate_assets.py` (optional Pillow). The asset generator's conservative AOD lit-pixel bound is 4.42% of the round display. The JS test is a mock, not real Zepp execution. The manifest checker self-test passes on synthetic XML, not an APK.
+- **Watchface (updated in Dev 5.8):** `still-watchface/` contains your complete v0.2.8 collection, five faces and Dashboards. See [collection README](../still-watchface/README.md) and [integration handoff](DEV5.8-INTEGRATION.md). Compile with Zeus and install through the existing Gadgetbridge installer; no APK or ZAB is included.
+- **Local verification:** `bash still-tests/run-weather-checks.sh`, `bash still-tests/run-domain-checks.sh`, `node still-watchface/tests/mock-runtime.cjs`, `node --experimental-vm-modules still-watchface/tests/dashboards.cjs`, `bash still-tests/run-dashboard-checks.sh`. These are host mocks and wire-format tests, not real Zepp execution. The manifest checker self-test passes on synthetic XML, not an APK.
 - **Build blockers:** Android SDK and Zeus CLI/simulator are absent here. Neither APK nor ZAB was built or installed. No claim of working Breezy delivery, watchface runtime compatibility, battery impact, or release readiness. The next priority is a successful Android build and hardware validation before adding more features.
 
 ## What's new in Dev 3 — data ownership and privacy
@@ -97,7 +101,7 @@ Start with [DEV5-RELEASE.md](DEV5-RELEASE.md). Run `bash still-tests/preflight.s
 | History | Independent calendar week/month/year; selectable daily mean recorded heart rate, sum of step intervals, daily latest resting HR, HRV, SpO2, respiration, and total recorded sleep per wake date; missing days left blank; no period mean as headline |
 | Device | Existing device list and state, battery, sync/reconnect commands routed to the original service, five capability-gated native quick settings for Active 2 round/NFC, direct upstream alarms/reminders/apps/local installer navigation, discovery/settings/data management/app settings links, native disconnect/confirmed forget, and fallback navigation for other functions |
 | Weather | Opt-in generic local weather intake, bounded GZ/JSON, reactive cache card, timestamps, Celsius/Fahrenheit and supported manual resend; actual Breezy delivery untested |
-| Watchface | Standalone round Active 2 source and generated assets; Zeus build/simulator/device test pending |
+| Watchface | Supplied v0.2.8 five faces + Dashboards mini-program; Zeus build/simulator/device test pending |
 | Privacy | Mainline manifest removes network and helper permissions; helper binding checks permission; inherited allowBackup=false and explicit automatic extraction exclusions; silent private connection channel; direct permission shortcuts, credential-entry screenshot protection, reviewed daily exports, backup warning; no new network path |
 | Feature retention | Existing device-specific settings, notifications, alarms, installers, integrations, backups and other device support remain in upstream code and are accessible through existing controls. Quick settings dispatch to the existing Zepp configuration service; shortcut screens use existing activities. No new firmware installer or alarm protocol is introduced. |
 

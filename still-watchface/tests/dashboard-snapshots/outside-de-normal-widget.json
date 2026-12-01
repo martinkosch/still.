@@ -1,0 +1,269 @@
+[
+  {
+    "kind": "FILL_RECT",
+    "params": {
+      "x": 0,
+      "y": 0,
+      "w": 466,
+      "h": 466,
+      "color": 461833
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 93,
+      "y": 43,
+      "w": 280,
+      "h": 25,
+      "text_size": 21,
+      "color": 9549466,
+      "text": "DRAUSSEN",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 164,
+      "y": 83,
+      "src": "weather/partly-cloudy.png"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 226,
+      "y": 81,
+      "w": 77,
+      "h": 48,
+      "text_size": 42,
+      "color": 14411481,
+      "text": "8°C",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 172,
+      "y": 131,
+      "w": 57,
+      "h": 24,
+      "text_size": 18,
+      "color": 9549466,
+      "text": "4°–10°",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 239,
+      "y": 131,
+      "src": "icons/hand-24.png"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 273,
+      "y": 131,
+      "w": 22,
+      "h": 24,
+      "text_size": 18,
+      "color": 14202965,
+      "text": "5°",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 95,
+      "y": 177,
+      "src": "clock/1.png"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 159,
+      "y": 177,
+      "src": "clock/0.png"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 243,
+      "y": 177,
+      "src": "clock/4.png"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 307,
+      "y": 177,
+      "src": "clock/2.png"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 222,
+      "y": 177,
+      "src": "clock/colon.png"
+    },
+    "draw": []
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 185,
+      "y": 155,
+      "w": 96,
+      "h": 19,
+      "text_size": 15,
+      "color": 9549466,
+      "text": "",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 106,
+      "y": 324,
+      "src": "icons/wind-32.png"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 146,
+      "y": 318,
+      "w": 40,
+      "h": 44,
+      "text_size": 38,
+      "color": 14411481,
+      "text": "12",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 260,
+      "y": 324,
+      "src": "icons/umbrella-32.png"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 300,
+      "y": 318,
+      "w": 81,
+      "h": 44,
+      "text_size": 38,
+      "color": 14411481,
+      "text": "20%",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 76,
+      "y": 369,
+      "w": 140,
+      "h": 24,
+      "text_size": 18,
+      "color": 9549466,
+      "text": "km/h",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": []
+  },
+  {
+    "kind": "IMG",
+    "params": {
+      "x": 170,
+      "y": 402,
+      "src": "icons/clock-20.png"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "TEXT",
+    "params": {
+      "x": 197,
+      "y": 400,
+      "w": 100,
+      "h": 24,
+      "text_size": 18,
+      "color": 9549466,
+      "text": "30 MIN ALT",
+      "align_h": "center",
+      "align_v": "center",
+      "text_style": "ellipsis"
+    },
+    "draw": [],
+    "rowMoved": true
+  },
+  {
+    "kind": "FILL_RECT",
+    "params": {
+      "x": 95,
+      "y": 296,
+      "w": 276,
+      "h": 2,
+      "color": 3426107
+    },
+    "draw": []
+  }
+]

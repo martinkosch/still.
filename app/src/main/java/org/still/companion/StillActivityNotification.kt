@@ -192,7 +192,7 @@ object StillActivityNotification {
                     val data = withContext(Dispatchers.IO) { readNotificationDaily(device, target, now) }
                     if (!closed && generation == token && currentKey(selected()) == target) {
                         daily = data.daily
-                        failed = data.hadError && !data.daily.hasActivity()
+                        failed = data.hadError
                     }
                 } catch (e: CancellationException) { throw e }
                   catch (_: Exception) {
@@ -212,6 +212,7 @@ object StillActivityNotification {
             val values = notificationValues(daily, battery, locale)
             val message = when {
                 device == null -> R.string.still_notification_no_watch
+                failed && daily?.hasActivity() == true -> R.string.still_notification_partial_error
                 failed -> R.string.still_notification_read_error
                 daily == null -> R.string.still_notification_loading
                 !daily!!.hasActivity() -> R.string.still_notification_no_data

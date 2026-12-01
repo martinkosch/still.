@@ -1,0 +1,163 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 19082006,
+    "appName": "still. Dashboards",
+    "appType": "app",
+    "version": {
+      "code": 11,
+      "name": "0.2.8"
+    },
+    "vender": "still.",
+    "icon": "icon.png",
+    "description": "Offline Pulse, Outside, Vitals and Sleep secondary widgets"
+  },
+  "permissions": [
+    "data:user.hd.heart_rate",
+    "data:user.hd.spo2",
+    "data:user.hd.stress",
+    "data:user.hd.sleep"
+  ],
+  "runtime": {
+    "apiVersion": {
+      "compatible": "3.0.0",
+      "minVersion": "3.0.0",
+      "target": "4.2.0"
+    }
+  },
+  "targets": {
+    "466x466-active-2-round": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index",
+            "page/pulse",
+            "page/outside",
+            "page/vitals",
+            "page/sleep",
+            "page/outside-forecast",
+            "page/vitals-trends",
+            "page/sleep-week"
+          ]
+        },
+        "secondary-widget": {
+          "widgets": [
+            {
+              "path": "secondary-widget/pulse",
+              "icon": "icon.png",
+              "name": "Pulse",
+              "runtime": {
+                "type": "js"
+              },
+              "preview": "pulse.png",
+              "i18n": {
+                "en-US": {
+                  "name": "Pulse"
+                },
+                "de-DE": {
+                  "name": "Puls"
+                }
+              }
+            },
+            {
+              "path": "secondary-widget/outside",
+              "icon": "icon.png",
+              "name": "Outside",
+              "runtime": {
+                "type": "js"
+              },
+              "preview": "outside.png",
+              "i18n": {
+                "en-US": {
+                  "name": "Outside"
+                },
+                "de-DE": {
+                  "name": "Drau\u00dfen"
+                }
+              }
+            },
+            {
+              "path": "secondary-widget/vitals",
+              "icon": "icon.png",
+              "name": "Vitals",
+              "runtime": {
+                "type": "js"
+              },
+              "preview": "vitals.png",
+              "i18n": {
+                "en-US": {
+                  "name": "Vitals"
+                },
+                "de-DE": {
+                  "name": "Vitalwerte"
+                }
+              }
+            },
+            {
+              "path": "secondary-widget/sleep",
+              "icon": "icon.png",
+              "name": "Sleep",
+              "runtime": {
+                "type": "js"
+              },
+              "preview": "sleep.png",
+              "i18n": {
+                "en-US": {
+                  "name": "Sleep"
+                },
+                "de-DE": {
+                  "name": "Schlaf"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "platforms": [
+        {
+          "name": "Active 2 Round 8913152",
+          "deviceSource": 8913152
+        },
+        {
+          "name": "Active 2 Round 8913153",
+          "deviceSource": 8913153
+        },
+        {
+          "name": "Active 2 Round 8913155",
+          "deviceSource": 8913155
+        },
+        {
+          "name": "Active 2 Round 8913159",
+          "deviceSource": 8913159
+        },
+        {
+          "name": "Active 2 Round 10092800",
+          "deviceSource": 10092800
+        },
+        {
+          "name": "Active 2 Round 10092801",
+          "deviceSource": 10092801
+        },
+        {
+          "name": "Active 2 Round 10092803",
+          "deviceSource": 10092803
+        },
+        {
+          "name": "Active 2 Round 10092807",
+          "deviceSource": 10092807
+        }
+      ],
+      "designWidth": 466
+    }
+  },
+  "i18n": {
+    "en-US": {
+      "appName": "still. Dashboards"
+    },
+    "de-DE": {
+      "appName": "still. Dashboards"
+    }
+  },
+  "defaultLanguage": "en-US",
+  "debug": false
+}
