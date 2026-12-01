@@ -41,7 +41,7 @@ fun weatherFreshness(at: Long, now: Long): WeatherFreshness = when {
 }
 fun weatherCelsius(kelvin: Int): Double? = kelvin.takeIf { it in 180..350 }?.let { it - 273.15 }
 fun weatherTemperature(celsius: Double, fahrenheit: Boolean) = if (fahrenheit) celsius * 9.0 / 5.0 + 32 else celsius
-data class Snapshot(val watches: List<Watch> = emptyList(), val selected: Watch? = null, val daily: Daily, val trends: List<Trend> = emptyList(), val backendNote: String? = null, val weather: LocalWeather? = null, val settings: List<WatchPreference> = emptyList())
+data class Snapshot(val watches: List<Watch> = emptyList(), val selected: Watch? = null, val daily: Daily, val trends: List<Trend> = emptyList(), val backendNote: String? = null, val weather: LocalWeather? = null, val settings: List<WatchPreference> = emptyList(), val shortcuts: Set<DeviceShortcut> = emptySet())
 data class Request(val deviceId: String?, val day: LocalDate, val period: Period, val zone: ZoneId = ZoneId.systemDefault(), val activityHistory: Boolean = false, val deviceOnly: Boolean = false)
 interface StillRepository {
     suspend fun load(request: Request): Snapshot

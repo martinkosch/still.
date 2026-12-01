@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.KeyboardArrowLeft
 import androidx.compose.material3.*
@@ -33,6 +32,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -82,7 +82,7 @@ private data class LoadState(val request: Request? = null, val snapshot: Snapsho
 
 @Composable
 fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: StateFlow<Int>, weatherUpdates: StateFlow<Long>,
-             openPair: () -> Unit, openSettings: (String) -> Unit, openData: () -> Unit,
+             openPair: () -> Unit, openSettings: (String, DeviceShortcut?) -> Unit, openPhoneSettings: (PhoneSettingsAction) -> Unit, openData: () -> Unit,
              openAppSettings: () -> Unit, openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit,
              preferences: StillUiPreferences,
              openPermissions: () -> Unit, openNotificationAccess: () -> Unit, forgetWatch: (Watch, Boolean) -> Unit) {
@@ -95,6 +95,8 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         var forgetTarget by remember { mutableStateOf<Watch?>(null) }
         var backupWarning by remember { mutableStateOf(false) }
         var tab by rememberSaveable { mutableStateOf(Tab.TODAY.name) }
+        var deviceSectionName by rememberSaveable { mutableStateOf<String?>(null) }
+        val deviceSection = deviceSectionName?.let { DeviceSection.valueOf(it) }
         // Null anchors follow the local current day/period, including midnight and zone changes.
         var dayText by rememberSaveable { mutableStateOf<String?>(null) }
         var historyText by rememberSaveable { mutableStateOf<String?>(null) }
@@ -164,32 +166,40 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                 finally { actionRunning = false }
             }
         }
-        BackHandler(tab != Tab.TODAY.name && detail == null) { tab = Tab.TODAY.name }
+        BackHandler(tab != Tab.TODAY.name && detail == null) {
+            if (tab == Tab.DEVICE.name && deviceSection != null) deviceSectionName = null
+            else { tab = Tab.TODAY.name; deviceSectionName = null }
+        }
         Scaffold(containerColor = Forest, bottomBar = {
             NavigationBar(containerColor = Forest, tonalElevation = 0.dp) {
                 Tab.entries.forEach { item ->
                     val isSelected = tab == item.name
-                    NavigationBarItem(selected = isSelected, onClick = {tab = item.name; detail = null; pendingSetting=null},
+                    NavigationBarItem(selected = isSelected, onClick = {tab = item.name; detail = null; pendingSetting=null; deviceSectionName=null},
                         icon = { when(item){
                             Tab.TODAY -> Icon(Icons.Outlined.Home,null)
                             Tab.HISTORY -> Icon(Icons.Outlined.DateRange,null)
-                            Tab.DEVICE -> WatchGlyph()
+                            Tab.DEVICE -> WatchGlyph(if (isSelected) TextGreen else NavMuted)
                         } }, label = {Text(item.title)},
                         colors = NavigationBarItemDefaults.colors(selectedIconColor=TextGreen, selectedTextColor=TextGreen, indicatorColor=SurfaceGreen, unselectedIconColor=NavMuted, unselectedTextColor=Muted))
                 }
             }
         }) { inset ->
-            key(tab, selectedId) {
+            key(tab, selectedId, if (tab == Tab.DEVICE.name) deviceSectionName else null) {
                 Column(Modifier.fillMaxSize().padding(inset).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp,vertical = 12.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text("still.",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.SemiBold,color=TextGreen)
                         Spacer(Modifier.weight(1f))
-                        Text(watch?.connection?.label ?: "No watch",color=if(watch?.connection==Connection.CONNECTED) Sage else Secondary,style=MaterialTheme.typography.labelMedium)
-                        watch?.battery?.let { Text("  $it%",color=Secondary,style=MaterialTheme.typography.labelMedium) }
+                        if (tab != Tab.DEVICE.name) {
+                            Text(watch?.connection?.label ?: if (loading) "Loading…" else "No watch",color=if(watch?.connection==Connection.CONNECTED) Sage else Secondary,style=MaterialTheme.typography.labelMedium)
+                            watch?.battery?.let { Text("  $it%",color=Secondary,style=MaterialTheme.typography.labelMedium) }
+                        }
                     }
-                    if (snapshot?.backendNote != null) Notice(snapshot.backendNote)
+                    if (snapshot?.backendNote != null && tab != Tab.DEVICE.name) Notice(snapshot.backendNote)
                     if (loading) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Sage,trackColor=Line)
-                    if (loaded.error && loaded.request == req) Notice("Local data could not be read. Use Refresh to retry; no values have been substituted.")
+                    if (loaded.error && loaded.request == req) {
+                        Notice("Local data could not be read. No values have been substituted.")
+                        if (tab == Tab.DEVICE.name) TextButton(onClick={revision++}) { Text("Retry") }
+                    }
                     if (tab == Tab.TODAY.name) {
                         DaySelector(day, today, {dayText=day.minusDays(1).toString()}, {dayText=day.plusDays(1).takeIf { it < today }?.toString()}, {dayText=null})
                     }
@@ -198,7 +208,11 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                         Tab.HISTORY -> History(snapshot?.trends.orEmpty(),historyDay,today,period,{ next ->
                             historyText=historyDate(historyDay,next,today)?.toString(); periodText=next.name
                         },{ delta -> historyText=historyDate(shiftPeriod(historyDay,period,delta),period,today)?.toString() },{historyText=null},zone,loading,daily.sleepOnlyRespiration){detail=it}
-                        Tab.DEVICE -> Device(snapshot,selectedId,{selectedId=it},{revision++},{command(repository::sync)},{command(repository::reconnect)},openLegacy,actionRunning,openPair,openSettings,{backupWarning=true},openAppSettings,openChannel,openWatchAction,{dashboardOpen=true},openPermissions,openNotificationAccess,{exportWatch=it},{command(repository::disconnect)},{forgetTarget=it},acceptsWeather,{acceptsWeather=it;preferences.saveAcceptsWeather(it)},fahrenheit,{fahrenheit=it;preferences.saveFahrenheit(it)},{command(repository::sendCachedWeather)}){ item -> watch?.id?.let { pendingSetting=it to item } }
+                        Tab.DEVICE -> Device(snapshot,selectedId,deviceSection,{deviceSectionName=it?.name},loading,{selectedId=it},{revision++},
+                            {command(repository::sync)},{command(repository::reconnect)},openLegacy,actionRunning,openPair,openSettings,openPhoneSettings,
+                            {backupWarning=true},openAppSettings,openChannel,openWatchAction,{dashboardOpen=true},openPermissions,openNotificationAccess,
+                            {exportWatch=it},{command(repository::disconnect)},{forgetTarget=it},acceptsWeather,{acceptsWeather=it;preferences.saveAcceptsWeather(it)},
+                            fahrenheit,{fahrenheit=it;preferences.saveFahrenheit(it)},{command(repository::sendCachedWeather)}) { item -> watch?.id?.let { pendingSetting=it to item } }
                     }
                     if (tab != Tab.DEVICE.name) TextButton(onClick={revision++},enabled=!loading,modifier=Modifier.align(Alignment.CenterHorizontally)){Text("Refresh local data")}
                     Spacer(Modifier.height(8.dp))
@@ -241,7 +255,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         message?.let { msg -> AlertDialog(onDismissRequest={message=null},title={Text("Device request")},text={Text(msg)},confirmButton={TextButton(onClick={message=null}){Text("OK")}}) }
     }
 }
-@Composable private fun WatchGlyph(){ Canvas(Modifier.size(24.dp)) { val c=TextGreen; val w=size.width; val h=size.height; drawRoundRect(c,Offset(w*.23f,h*.24f),Size(w*.54f,h*.52f),androidx.compose.ui.geometry.CornerRadius(w*.15f),style=Stroke(1.7.dp.toPx())); drawLine(c,Offset(w*.40f,0f),Offset(w*.40f,h*.24f),1.7.dp.toPx()); drawLine(c,Offset(w*.60f,0f),Offset(w*.60f,h*.24f),1.7.dp.toPx()); drawLine(c,Offset(w*.40f,h*.76f),Offset(w*.40f,h),1.7.dp.toPx()); drawLine(c,Offset(w*.60f,h*.76f),Offset(w*.60f,h),1.7.dp.toPx()) } }
+@Composable private fun WatchGlyph(color: Color = TextGreen){ Canvas(Modifier.size(24.dp)) { val c=color; val w=size.width; val h=size.height; drawRoundRect(c,Offset(w*.23f,h*.24f),Size(w*.54f,h*.52f),androidx.compose.ui.geometry.CornerRadius(w*.15f),style=Stroke(1.7.dp.toPx())); drawLine(c,Offset(w*.40f,0f),Offset(w*.40f,h*.24f),1.7.dp.toPx()); drawLine(c,Offset(w*.60f,0f),Offset(w*.60f,h*.24f),1.7.dp.toPx()); drawLine(c,Offset(w*.40f,h*.76f),Offset(w*.40f,h),1.7.dp.toPx()); drawLine(c,Offset(w*.60f,h*.76f),Offset(w*.60f,h),1.7.dp.toPx()) } }
 @Composable private fun Heading(title:String) = Text(title,style=MaterialTheme.typography.headlineLarge,color=TextGreen,fontWeight=FontWeight.Medium)
 @Composable private fun Notice(text:String) { Surface(color=SurfaceGreen,shape=RoundedCornerShape(12.dp)){Text(text,Modifier.fillMaxWidth().padding(12.dp),color=Secondary,style=MaterialTheme.typography.bodySmall)} }
 @Composable private fun Panel(modifier:Modifier=Modifier, onClick:(()->Unit)?=null, content:@Composable ColumnScope.()->Unit){
@@ -456,13 +470,13 @@ private fun periodLabel(day:LocalDate,period:Period):String {
         Text("Weather", style=MaterialTheme.typography.titleMedium)
         Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
-                Text("Accept local weather broadcasts")
+                Text("Receive local weather")
                 Text("Breezy Weather / compatible providers", color=Secondary, style=MaterialTheme.typography.labelSmall)
             }
             Switch(checked=acceptsWeather, onCheckedChange=setAcceptsWeather)
         }
         if (weather == null) {
-            Text("No cached weather yet.", color=Secondary)
+            Text("No forecast received yet.", color=Secondary)
         } else {
             weather.location?.takeIf { it.isNotBlank() }?.let { Text(it,color=Secondary) }
             Text(weather.celsius?.let(::temp) ?: "Temperature unavailable", style=if(weather.celsius!=null)valueStyle else MaterialTheme.typography.bodyMedium)
@@ -477,7 +491,6 @@ private fun periodLabel(day:LocalDate,period:Period):String {
                 WeatherFreshness.FUTURE -> "Timestamp is ahead of this phone's clock"
                 WeatherFreshness.UNKNOWN -> "Cache timestamp unavailable"
             }, color=Secondary, style=MaterialTheme.typography.labelSmall)
-            Text("Provider not authenticated. Timestamp may use receipt time when omitted.", color=Muted, style=MaterialTheme.typography.labelSmall)
         }
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text("Display units",Modifier.weight(1f),color=Secondary)
@@ -487,102 +500,140 @@ private fun periodLabel(day:LocalDate,period:Period):String {
         }
         OutlinedButton(onClick=sendWeather,enabled=watch?.canSendWeather==true && !busy && freshness==WeatherFreshness.CURRENT && weather?.celsius!=null,modifier=Modifier.fillMaxWidth()){Text("Send cached weather to watch")}
         TextButton(onClick={help=true}){Text("Set up Breezy Weather")}
-        Text("This app does not fetch forecasts. Turning intake off blocks new generic broadcasts; existing cache and other legacy weather integrations remain.",color=Muted,style=MaterialTheme.typography.labelSmall)
     }
     if(help) AlertDialog(onDismissRequest={help=false},title={Text("Local weather setup")},text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Text("1. Enable Accept local weather broadcasts here.")
+        Text("1. Enable Receive local weather here.")
         Text("2. In Breezy Weather, enable Gadgetbridge data sharing (usually Settings → External modules, or Data sharing). Refresh your forecast.")
         Text("3. Choose still. or org.still.companion if your provider offers a target selector. Check that the cache timestamp changes, then check the watch.")
         Text("If the provider only targets the original Gadgetbridge package, it must be updated to discover compatible receivers or target this app explicitly. An installed app cannot intercept intents addressed to another package.")
-        Text("The generic receiver accepts compatible broadcasts from local apps; the sender is not authenticated. Breezy Weather may use internet/location access separately. No health data is sent back by this receiver.", color=Secondary)
+        Text("The generic receiver accepts compatible broadcasts from local apps; the sender is not authenticated. Breezy Weather may use internet/location access separately. No health data is sent back by this receiver. Turning intake off blocks new generic broadcasts; existing cache and other legacy weather integrations remain. The timestamp may be receipt time if the provider omitted it.", color=Secondary)
     }},confirmButton={TextButton(onClick={help=false}){Text("Done")}})
 }
 
-private val groups=linkedMapOf(
-    "Watch" to "Watchfaces, apps, brightness, display, buttons, sound, vibration, units",
-    "Health monitoring" to "Heart rate intervals, sleep, SpO₂, stress, workouts, sensor options",
-    "Everyday features" to "Alarms, reminders, calendar, media, find device",
-    "Notifications" to "App forwarding, calls, quiet hours, privacy, test notifications",
-    "Integrations" to "Breezy Weather, Health Connect, Sleep as Android, automation",
-    "Advanced" to "Firmware, routes, logs, pairing and reset",
-    "App settings" to "Theme, visibility, permissions, storage, licensing and version"
-)
-@Composable private fun Device(snapshot:Snapshot?,selectedId:String?,select:(String)->Unit,refresh:()->Unit,sync:()->Unit,reconnect:()->Unit,legacy:(()->Unit)?,busy:Boolean,openPair:()->Unit,openSettings:(String)->Unit,openData:()->Unit,openAppSettings:()->Unit,openChannel:()->Unit,openWatchAction:(String,WatchAction)->Unit,customize:()->Unit,openPermissions:()->Unit,openNotificationAccess:()->Unit,export:(Watch)->Unit,disconnect:()->Unit,forget:(Watch)->Unit,acceptsWeather:Boolean,setAcceptsWeather:(Boolean)->Unit, fahrenheit:Boolean,setFahrenheit:(Boolean)->Unit,sendWeather:()->Unit,onSetting:(WatchPreference)->Unit){
-    Heading("Your watch.")
-    val watch=snapshot?.selected
-    Panel(Modifier.fillMaxWidth()){
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){WatchGlyph();Column(Modifier.weight(1f)){Text(watch?.name ?: "No watch selected",style=MaterialTheme.typography.titleLarge);Text(watch?.connection?.label ?: "Pair through the backend",color=Secondary)}}
-        if(snapshot!=null && (snapshot.watches.size>1 || (watch==null && snapshot.watches.isNotEmpty()))){Text("Select a device",color=Secondary);snapshot.watches.forEach{w->Row(Modifier.fillMaxWidth().clickable{select(w.id)}.heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=w.id==(watch?.id ?: selectedId),onClick={select(w.id)});Text(w.name,Modifier.weight(1f))}}}
-        val battery=watch?.battery
-        if(battery!=null){Text("Battery · $battery%",color=Secondary);LinearProgressIndicator(progress={battery/100f},modifier=Modifier.fillMaxWidth(),color=Sage,trackColor=Line)} else Text("Battery · not reported",color=Secondary)
-        Text("Last successful sync · not yet verified",color=Secondary,style=MaterialTheme.typography.bodySmall)
-        if(watch==null) Button(onClick=openPair,modifier=Modifier.fillMaxWidth()){Text("Pair a watch")}
-        else OutlinedButton(onClick={openSettings(watch.id)},modifier=Modifier.fillMaxWidth()){Text("Watch settings")}
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            Button(onClick=sync,enabled=watch?.canSync==true&&!busy,modifier=Modifier.weight(1f)){Text("Sync")}
-            OutlinedButton(onClick=reconnect,enabled=watch?.canReconnect==true&&!busy,modifier=Modifier.weight(1f)){Text("Reconnect")}
+@Composable private fun Device(
+    snapshot: Snapshot?, selectedId: String?, section: DeviceSection?, navigate: (DeviceSection?) -> Unit,
+    loading: Boolean, select: (String) -> Unit, refresh: () -> Unit, sync: () -> Unit, reconnect: () -> Unit,
+    legacy: (() -> Unit)?, busy: Boolean, openPair: () -> Unit, openSettings: (String, DeviceShortcut?) -> Unit,
+    openPhoneSettings: (PhoneSettingsAction) -> Unit, openData: () -> Unit, openAppSettings: () -> Unit,
+    openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit, customize: () -> Unit,
+    openPermissions: () -> Unit, openNotificationAccess: () -> Unit, export: (Watch) -> Unit,
+    disconnect: () -> Unit, forget: (Watch) -> Unit, acceptsWeather: Boolean, setAcceptsWeather: (Boolean) -> Unit,
+    fahrenheit: Boolean, setFahrenheit: (Boolean) -> Unit, sendWeather: () -> Unit, onSetting: (WatchPreference) -> Unit
+) {
+    val watch = snapshot?.selected
+    val ready = snapshot != null && !loading && !busy
+    if (section == null) {
+        Heading("Your watch.")
+        Panel(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                WatchGlyph(Sage)
+                Column(Modifier.weight(1f)) {
+                    Text(watch?.name ?: if (loading) "Loading watch…" else if (snapshot == null) "Watch unavailable" else "No watch selected", style = MaterialTheme.typography.titleLarge)
+                    val status = watch?.connection?.label ?: if (snapshot != null && !loading) "Choose or pair a watch" else null
+                    status?.let { Text(it, color = if (watch?.connection == Connection.CONNECTED) Sage else Secondary) }
+                }
+                watch?.battery?.let { Text("$it%", style = MaterialTheme.typography.titleLarge) }
+            }
+            watch?.battery?.let { battery ->
+                LinearProgressIndicator(progress = { battery / 100f }, modifier = Modifier.fillMaxWidth(), color = Sage, trackColor = Line)
+            }
+            if (snapshot != null && (snapshot.watches.size > 1 || (watch == null && snapshot.watches.isNotEmpty()))) {
+                Text("Select a device", color = Secondary, style = MaterialTheme.typography.labelMedium)
+                snapshot.watches.forEach { w ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(enabled = ready) { select(w.id) }, verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = w.id == (watch?.id ?: selectedId), onClick = null, enabled = ready)
+                        Text(w.name, Modifier.weight(1f))
+                    }
+                }
+            }
+            when (devicePrimary(watch, snapshot != null)) {
+                DevicePrimary.PAIR -> Button(onClick = openPair, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Pair a watch") }
+                DevicePrimary.SYNC -> Button(onClick = sync, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Sync now") }
+                DevicePrimary.RECONNECT -> Button(onClick = reconnect, enabled = ready, modifier = Modifier.fillMaxWidth()) { Text("Reconnect") }
+                DevicePrimary.NONE -> Unit
+            }
         }
-        if (watch?.canDisconnect == true) OutlinedButton(onClick=disconnect,enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Disconnect")}
-        OutlinedButton(onClick=refresh,modifier=Modifier.fillMaxWidth()){Text("Refresh local status")}
+        SettingsPanel {
+            DeviceSection.entries.forEachIndexed { index, item ->
+                if (index > 0) HorizontalDivider(color = Line)
+                DataActionRow(item.title) { navigate(item) }
+            }
+        }
+        return
     }
-    WeatherPanel(snapshot?.weather, watch, busy, acceptsWeather, setAcceptsWeather, fahrenheit, setFahrenheit, sendWeather)
-    val settings=snapshot?.settings.orEmpty()
-    if(watch!=null && settings.isNotEmpty()) Panel(Modifier.fillMaxWidth()) {
-        Text("Quick settings",style=MaterialTheme.typography.titleMedium)
-        Text("Values are from the existing local settings cache. Only reported capabilities are shown. Changes require a ready watch. Check the result on the watch.",color=Secondary,style=MaterialTheme.typography.bodySmall)
-        settings.forEachIndexed { index,item ->
-            if(index>0) HorizontalDivider(color=Line)
-            Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(enabled=item.editable&&!busy){onSetting(item)},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) { Text(item.setting.title); if(!item.editable) Text("Use full settings or reconnect",color=Muted,style=MaterialTheme.typography.labelSmall) }
-                Text(item.displayValue,color=Secondary,style=MaterialTheme.typography.bodyMedium)
-                Icon(Icons.Outlined.KeyboardArrowRight,null,tint=Muted)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { navigate(null) }) { Icon(Icons.Outlined.KeyboardArrowLeft, "Back to Device", tint = Sage) }
+        Text(section.title, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium)
+    }
+    if (section == DeviceSection.INTEGRATIONS) {
+        WeatherPanel(snapshot?.weather, watch, !ready, acceptsWeather, setAcceptsWeather, fahrenheit, setFahrenheit, sendWeather)
+    }
+    val settings = snapshot?.settings.orEmpty().filter { it.setting.group == section.title }
+    val rows = buildList<DeviceRow> {
+        settings.forEach { item ->
+            add(DeviceRow(item.setting.title, if (item.editable) null else "Not editable now", enabled = item.editable && ready, value = item.displayValue) { onSetting(item) })
+        }
+        WatchAction.entries.filter { it.group == section.title && it in watch?.actions.orEmpty() }.forEach { action ->
+            add(DeviceRow(action.title, enabled = ready) { watch?.let { openWatchAction(it.id, action) } })
+        }
+        DeviceShortcut.entries.filter { it.section == section && it in snapshot?.shortcuts.orEmpty() }.forEach { shortcut ->
+            add(DeviceRow(shortcut.title, enabled = ready) { watch?.let { openSettings(it.id, shortcut) } })
+        }
+        PhoneSettingsAction.entries.filter { it.section == section }.forEach { action ->
+            add(DeviceRow(action.title) { openPhoneSettings(action) })
+        }
+        when (section) {
+            DeviceSection.WATCH -> add(DeviceRow("All watch settings", enabled = watch != null && ready) { watch?.let { openSettings(it.id, null) } })
+            DeviceSection.HEALTH, DeviceSection.EVERYDAY, DeviceSection.INTEGRATIONS -> Unit
+            DeviceSection.NOTIFICATIONS -> {
+                add(DeviceRow("Notification access") { openNotificationAccess() })
+                add(DeviceRow("Connection notification") { openChannel() })
+            }
+            DeviceSection.DATA -> {
+                add(DeviceRow("Export health data", "CSV / JSON", enabled = watch != null && ready) { watch?.let(export) })
+                add(DeviceRow("Backup & restore", "Local backup files") { openData() })
+            }
+            DeviceSection.APP -> {
+                add(DeviceRow("Customize dashboard") { customize() })
+                add(DeviceRow("Permissions", "Android app settings") { openPermissions() })
+                add(DeviceRow("All app settings") { openAppSettings() })
+            }
+            DeviceSection.ADVANCED -> {
+                add(DeviceRow("Pair another device", enabled = !busy) { openPair() })
+                add(DeviceRow("Refresh local status", enabled = !loading && !busy) { refresh() })
+                if (watch?.canDisconnect == true) add(DeviceRow("Disconnect", enabled = ready) { disconnect() })
+                if (legacy != null) add(DeviceRow("All existing controls", "Original device and diagnostic screens") { legacy() })
+                if (watch != null) add(DeviceRow("Forget watch and delete local data", enabled = watch.canForget && ready, destructive = true) { forget(watch) })
             }
         }
     }
-    if(legacy!=null) Panel(Modifier.fillMaxWidth()){
-        Text("More watch controls",style=MaterialTheme.typography.titleMedium)
-        Text("Use the existing controls for features not yet redesigned, including pairing and authorization.",color=Secondary,style=MaterialTheme.typography.bodySmall)
-        Button(onClick=legacy,modifier=Modifier.fillMaxWidth()){Text("Open existing controls")}
-    }
-    Panel(Modifier.fillMaxWidth()) {
-        Text("Your data.",style=MaterialTheme.typography.titleMedium)
-        DataActionRow("Export health data", "CSV / JSON", enabled=watch!=null&&!busy) { watch?.let(export) }
-        HorizontalDivider(color=Line)
-        DataActionRow("Backup & restore", "Local backup files") { openData() }
-        HorizontalDivider(color=Line)
-        DataActionRow("Permissions", "Android app settings") { openPermissions() }
-        if(watch!=null) {
-            HorizontalDivider(color=Line)
-            DataActionRow("Forget watch and delete local data", enabled=watch.canForget&&!busy, destructive=true) { forget(watch) }
+    SettingsPanel {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) HorizontalDivider(color = Line)
+            DataActionRow(row.title, row.subtitle, row.enabled, row.destructive, row.value, row.action)
         }
-    }
-    groups.forEach{(title,description)->var expanded by rememberSaveable(title){mutableStateOf(false)};Panel(Modifier.fillMaxWidth()){
-        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable{expanded=!expanded},verticalAlignment=Alignment.CenterVertically){Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);Icon(if(expanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,if(expanded)"Collapse $title" else "Expand $title",tint=Secondary)}
-        if(expanded){
-            HorizontalDivider(color=Line);Text(description,color=Secondary,style=MaterialTheme.typography.bodySmall)
-            if(watch!=null) watch.actions.filter{it.group==title}.forEach{ action ->
-                TextButton(onClick={openWatchAction(watch.id,action)}){Text(action.title)}
-            }
-            if(title in listOf("Watch", "Health monitoring", "Everyday features", "Notifications", "Integrations") && watch!=null)
-                TextButton(onClick={openSettings(watch.id)}){Text("Open watch settings")}
-            if(title=="Notifications") {
-                TextButton(onClick=openChannel){Text("Connection notification settings")}
-                TextButton(onClick=openNotificationAccess){Text("Notification access")}
-            }
-            if(title=="Advanced") TextButton(onClick=openPair){Text("Pair another device")}
-            if(title=="App settings") TextButton(onClick=customize){Text("Customize dashboard")}
-            if(title in listOf("App settings", "Notifications", "Integrations")) TextButton(onClick=openAppSettings){Text("Open app settings")}
-            if(legacy!=null) TextButton(onClick=legacy){Text("All existing controls")}
+        if (section == DeviceSection.HEALTH || section == DeviceSection.EVERYDAY) {
+            if (watch == null) Text(if (loading) "Loading watch settings…" else "Select a watch to see its available settings.", color = Secondary)
+            else if (snapshot?.shortcuts.orEmpty().none { it.section == section }) Text("More options are in Watch → All watch settings.", color = Secondary, style = MaterialTheme.typography.bodySmall)
         }
-    }}
+        if (settings.isNotEmpty()) Text("Displayed values are cached; verify changes on the watch.", Modifier.padding(top = 12.dp), color = Muted, style = MaterialTheme.typography.labelSmall)
+    }
 }
-@Composable private fun DataActionRow(title:String, subtitle:String?=null, enabled:Boolean=true, destructive:Boolean=false, action:()->Unit) {
+@Composable private fun SettingsPanel(content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = SurfaceGreen, contentColor = TextGreen) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), content = content)
+    }
+}
+private data class DeviceRow(val title: String, val subtitle: String? = null, val enabled: Boolean = true,
+    val destructive: Boolean = false, val value: String? = null, val action: () -> Unit)
+@Composable private fun DataActionRow(title:String, subtitle:String?=null, enabled:Boolean=true, destructive:Boolean=false, value:String?=null, action:()->Unit) {
     val color=if(!enabled) Muted else if(destructive) MaterialTheme.colorScheme.error else TextGreen
-    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(enabled=enabled,onClick=action),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(enabled=enabled,role=Role.Button,onClick=action).padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
             Text(title,color=color)
             if(subtitle!=null) Text(subtitle,color=if(enabled) Secondary else Muted,style=MaterialTheme.typography.labelSmall)
         }
+        if (value != null) Text(value, color = if (enabled) Secondary else Muted, style = MaterialTheme.typography.bodyMedium)
         Icon(Icons.Outlined.KeyboardArrowRight,null,tint=color)
     }
 }

@@ -93,7 +93,7 @@ class GadgetbridgeRepository : StillRepository {
             // Never silently change to another watch when an explicit selection disappears.
             val selected = selectDevice(all, request.deviceId, { it.address }, { it.isInitialized })
             // Export never needs settings values or the weather cache. Leave those out of its query path.
-            val settings = if (includeDeviceExtras) selected?.let(ZeppSettingsBridge::read).orEmpty() else emptyList()
+            val settings = if (includeDeviceExtras && request.deviceOnly) selected?.let(ZeppSettingsBridge::read).orEmpty() else emptyList()
             Triple(selected, all.map(::watch), settings)
         }
         val range = dayRange(request.day, request.zone)
@@ -102,7 +102,13 @@ class GadgetbridgeRepository : StillRepository {
             backendNote = if (request.deviceId != null && watches.isNotEmpty()) "The selected watch is unavailable. Select another in Device."
             else "Pair your watch in Device. Existing Gadgetbridge setup and authentication are available there.",
             weather = if (request.deviceOnly && includeDeviceExtras) localWeather() else null)
-        if (request.deviceOnly) return Snapshot(watches, selected, Daily(request.day, range, sleepOnlyRespiration = device.deviceCoordinator.supportsSleepRespiratoryRate(device) && !device.deviceCoordinator.supportsRespiratoryRate(device)), weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
+        if (request.deviceOnly) {
+            val shortcuts = if (includeDeviceExtras) withContext(Dispatchers.Main.immediate) {
+                // Recheck identity before consulting the coordinator's current settings structure.
+                devices().firstOrNull { it.address == device.address }?.let(::supportedDeviceShortcuts).orEmpty()
+            } else emptySet()
+            return Snapshot(watches, selected, Daily(request.day, range, sleepOnlyRespiration = device.deviceCoordinator.supportsSleepRespiratoryRate(device) && !device.deviceCoordinator.supportsRespiratoryRate(device)), weather = if (includeDeviceExtras) localWeather() else null, settings = settings, shortcuts = shortcuts)
+        }
         return withContext(Dispatchers.IO) {
             GBApplication.acquireDbReadOnly().use { db ->
                 val dao = db.daoSession

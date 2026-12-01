@@ -7,6 +7,20 @@ import java.io.File
 import java.time.ZoneId
 
 fun main(args: Array<String>) {
+    val connected = Watch("fixture", "Test watch", Connection.CONNECTED, 70, canSync = true, canDisconnect = true)
+    val disconnected = connected.copy(connection = Connection.DISCONNECTED, canSync = false, canReconnect = true, canDisconnect = false)
+    check(devicePrimary(null, false) == DevicePrimary.NONE)
+    check(devicePrimary(null, true) == DevicePrimary.PAIR)
+    check(devicePrimary(connected, true) == DevicePrimary.SYNC)
+    check(devicePrimary(disconnected, true) == DevicePrimary.RECONNECT)
+    check(devicePrimary(connected.copy(canSync = false), true) == DevicePrimary.NONE)
+    check(devicePrimary(disconnected.copy(canReconnect = false, connection = Connection.CONNECTING), true) == DevicePrimary.NONE)
+    check(devicePrimary(connected, false) == DevicePrimary.NONE)
+    check(DeviceSection.entries.size == 8 && DeviceSection.entries.map { it.title }.distinct().size == 8)
+    check(WatchSetting.entries.all { s -> DeviceSection.entries.count { it.title == s.group } == 1 })
+    check(WatchAction.entries.all { s -> DeviceSection.entries.count { it.title == s.group } == 1 })
+    check(DeviceShortcut.entries.map { it.screenKey }.distinct().size == DeviceShortcut.entries.size)
+    println("PASS: device status primary actions, no premature pairing, distinct settings groups and shortcut keys")
     val now = 1_800_000_000_000L
     check(weatherFreshness(now, now) == WeatherFreshness.CURRENT)
     check(weatherFreshness(now - 6 * 3_600_000L, now) == WeatherFreshness.CURRENT)

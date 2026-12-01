@@ -40,3 +40,34 @@ fun settingOptions(setting: WatchSetting, reported: Collection<String> = emptyLi
     }
     return known.filter { setting.boolean || it.first in reported }.map { SettingOption(it.first, it.second) }
 }
+
+/** Device navigation is separate from the watch's cached configuration. */
+enum class DeviceSection(val title: String) {
+    WATCH("Watch"), HEALTH("Health monitoring"), EVERYDAY("Everyday features"),
+    NOTIFICATIONS("Notifications"), INTEGRATIONS("Integrations"), DATA("Data management"),
+    APP("App settings"), ADVANCED("Advanced")
+}
+
+enum class DeviceShortcut(val title: String, val section: DeviceSection, val screenKey: String) {
+    DISPLAY("Display and watchface settings", DeviceSection.WATCH, "pref_screen_display"),
+    HEALTH("More health settings", DeviceSection.HEALTH, "pref_screen_heartrate_monitoring"),
+    WORKOUT("Workout settings", DeviceSection.HEALTH, "pref_screen_workout"),
+    CALENDAR("Calendar settings", DeviceSection.EVERYDAY, "pref_screen_calendar"),
+    CALLS("Calls and watch notifications", DeviceSection.NOTIFICATIONS, "pref_screen_calls_and_notifications")
+}
+
+enum class PhoneSettingsAction(val title: String, val section: DeviceSection) {
+    NOTIFICATIONS("Notification forwarding", DeviceSection.NOTIFICATIONS),
+    HEALTH_CONNECT("Health Connect", DeviceSection.INTEGRATIONS),
+    SLEEP_AS_ANDROID("Sleep as Android", DeviceSection.INTEGRATIONS),
+    AUTOMATION("Automation", DeviceSection.INTEGRATIONS)
+}
+
+enum class DevicePrimary { PAIR, SYNC, RECONNECT, NONE }
+fun devicePrimary(watch: Watch?, loaded: Boolean): DevicePrimary = when {
+    !loaded -> DevicePrimary.NONE
+    watch == null -> DevicePrimary.PAIR
+    watch.canSync -> DevicePrimary.SYNC
+    watch.canReconnect -> DevicePrimary.RECONNECT
+    else -> DevicePrimary.NONE
+}

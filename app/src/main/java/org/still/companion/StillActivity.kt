@@ -17,6 +17,12 @@ import androidx.activity.enableEdgeToEdge
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import nodomain.freeyourgadget.gadgetbridge.R
+import nodomain.freeyourgadget.gadgetbridge.activities.AbstractSettingsActivityV2
+import nodomain.freeyourgadget.gadgetbridge.activities.NotificationManagementActivity
+import nodomain.freeyourgadget.gadgetbridge.activities.SleepAsAndroidPreferencesActivity
+import nodomain.freeyourgadget.gadgetbridge.activities.automations.AutomationsSettingsActivity
+import nodomain.freeyourgadget.gadgetbridge.activities.preferences.HealthConnectPreferencesActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.ControlCenterv2
 import nodomain.freeyourgadget.gadgetbridge.activities.ConfigureAlarms
 import nodomain.freeyourgadget.gadgetbridge.activities.ConfigureReminders
@@ -45,7 +51,7 @@ class StillActivity : ComponentActivity() {
             StillApp(repository, openLegacy = { startActivity(Intent(this, ControlCenterv2::class.java)) },
                 changes = changes, weatherUpdates = GBApplication.app().weatherRepository.updates,
                 openPair = { startActivity(Intent(this, DiscoveryActivityV2::class.java)) },
-                openSettings = { id -> GBApplication.app().deviceManager.getDeviceByAddress(id)?.let { DeviceSettingsActivity.start(this, it) } },
+                openSettings = ::openWatchSettings, openPhoneSettings = ::openPhoneSettings,
                 openData = { startActivity(Intent(this, DataManagementActivity::class.java)) },
                 openAppSettings = { startActivity(Intent(this, SettingsActivity::class.java)) },
                 openChannel = {
@@ -60,6 +66,35 @@ class StillActivity : ComponentActivity() {
                 openNotificationAccess = { openSystemSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
                 forgetWatch = ::forgetWatch)
         }
+    }
+    private fun openWatchSettings(id: String, shortcut: DeviceShortcut?) {
+        val device = GBApplication.app().deviceManager.getDeviceByAddress(id)
+        if (device == null) {
+            Toast.makeText(this, "The selected watch is no longer available.", Toast.LENGTH_SHORT).show()
+            changes.value++
+            return
+        }
+        if (shortcut == null) {
+            DeviceSettingsActivity.start(this, device)
+        } else if (shortcut in supportedDeviceShortcuts(device)) {
+            startActivity(Intent(this, DeviceSettingsActivity::class.java)
+                .putExtra(GBDevice.EXTRA_DEVICE, device)
+                .putExtra(DeviceSettingsActivity.MENU_ENTRY_POINT, DeviceSettingsActivity.MENU_ENTRY_POINTS.DEVICE_SETTINGS)
+                .putExtra(AbstractSettingsActivityV2.EXTRA_PREF_SCREEN, shortcut.screenKey))
+        } else {
+            Toast.makeText(this, "This section is no longer available. Opening all watch settings.", Toast.LENGTH_SHORT).show()
+            DeviceSettingsActivity.start(this, device)
+            changes.value++
+        }
+    }
+    private fun openPhoneSettings(action: PhoneSettingsAction) {
+        val target = when (action) {
+            PhoneSettingsAction.NOTIFICATIONS -> NotificationManagementActivity::class.java
+            PhoneSettingsAction.HEALTH_CONNECT -> HealthConnectPreferencesActivity::class.java
+            PhoneSettingsAction.SLEEP_AS_ANDROID -> SleepAsAndroidPreferencesActivity::class.java
+            PhoneSettingsAction.AUTOMATION -> AutomationsSettingsActivity::class.java
+        }
+        openSystemSettings(Intent(this, target))
     }
     private fun openSystemSettings(intent: Intent) {
         try { startActivity(intent) }
@@ -111,3 +146,23 @@ class StillActivity : ComponentActivity() {
         super.onStop()
     }
 }
+
+/** Show a shortcut only if the existing coordinator declares the actual preference screen.
+ * For XML devices check the exact root resource; for migrated devices check the DSL screen.
+ * Call on the main thread. The upstream full settings screen is always the fallback.
+ */
+internal fun supportedDeviceShortcuts(device: GBDevice): Set<DeviceShortcut> = try {
+    val coordinator = device.deviceCoordinator
+    val spec = coordinator.getDeviceSettings(device)
+    val roots = if (spec == null) coordinator.getDeviceSpecificSettings(device)?.rootScreens.orEmpty() else emptyList()
+    DeviceShortcut.entries.filter { shortcut ->
+        if (spec != null) spec.findScreen(shortcut.screenKey) != null
+        else when (shortcut) {
+            DeviceShortcut.DISPLAY -> R.xml.devicesettings_root_display in roots
+            DeviceShortcut.HEALTH -> R.xml.devicesettings_heartrate_sleep_alert_activity_stress_spo2 in roots
+            DeviceShortcut.WORKOUT -> R.xml.devicesettings_root_workout in roots
+            DeviceShortcut.CALENDAR -> R.xml.devicesettings_root_calendar in roots
+            DeviceShortcut.CALLS -> R.xml.devicesettings_root_calls_and_notifications in roots
+        }
+    }.toSet()
+} catch (_: RuntimeException) { emptySet() }
