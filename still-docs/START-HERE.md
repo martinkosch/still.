@@ -1,6 +1,20 @@
 # still. — development build 5.8
 
-Native Android source integration, based on the supplied Gadgetbridge source archive. This is a development snapshot, **not a compiled APK or a hardware-tested release**.
+Native Android source integration, based on the supplied Gadgetbridge source archive. A **local debug APK was built, statically verified, and smoke-tested without a watch on a Pixel 6 / Android 17 on 2026-12-01**. Watch testing and release signing remain pending; this is a development candidate.
+
+## Local build environment
+
+Use the isolated Linux Docker workflow in [README-still.md](../README-still.md#local-isolated-build-and-phone-test): `bash tools/android/run image`, `check`, `debug`, and `test`. It keeps the JDK/SDK in the image and caches, signing state, and portable host ADB under the ignored `.build-env/` directory. The app explicitly pins Build Tools 37.0.0; the SDK platform package is `platforms;android-37.0`. No IDE or emulator is required. The existing upstream `.devcontainer` is separate and is not used.
+
+The verified APK is `app/build/outputs/apk/mainline/debug/app-mainline-debug.apk`, package `org.still.companion`, version `2026.11.1-still-dev.5.8` / 274. Actual APK verification checks signature, alignment, decoded manifest, launcher, selected component/permission rules, and packaged extraction XML. Evidence is under `app/build/still-verification/`; build and test logs are under `.build-env/logs/`. A debug build is signed with the persistent development key, not a release key. Android unit tests passed: 2,870 passed, 39 existing disabled/fixture-dependent cases skipped, zero failures. This includes eight resource cases on API 24/27/35. Lint passed with the existing baseline; 1,198 warnings remain. The local summary is `app/build/still-verification/local-build.json`.
+
+For phone testing, use `bash tools/android/phone setup`, then `devices`, `install`, and `launch`. Enable and authorize USB debugging first. Choose **Browse app** to begin without a watch. The phone wrapper keeps its own ADB server on port 5038, device keys under `.build-env/device/.android/`, and retains app data during compatible updates. On the Pixel 6 / Android 17, installation, launch, Today/History/Device no-watch states, App settings/back navigation, background/resume, and a cold restart passed. The installed APK checksum matches the verified file. Exit history showed only the intentional force-stop used by the restart test. Phone captures are local under `.build-env/phone/`; watch, recorded-data, permission-denial, rotation, and large-font validation remain outstanding.
+
+The five native faces and separate Dashboards mini-program also compile with official Zeus 1.10.3 as of 2026-12-02. Use the separate [isolated watchface workflow](../README-still.md#local-isolated-watchface-build). Its offline host tests pass (30 face cases and 160 dashboard scenarios); structural archive verification and SHA-256 inventories are under `still-watchface/dist/`. No watch or simulator execution is established, and the custom weather/HRV private snapshot transport remains unfinished.
+
+The subsequent [offline bridge preparation](../still-watchface/docs/BRIDGE-PROTOCOL.md) adds an application sender/receiver, an injected phone link interface, fixed-path file replacement and persisted replay/freshness checks. Targeted Android tests and seventeen watch-side host cases pass, including three Kotlin/JavaScript packet exchanges. Dashboards was rebuilt and structurally verified. The concrete authenticated Zepp messaging adapters, real filesystem behavior, data-source acceptance and sync UI remain pending. The existing phone-tested APK predates these inactive Android source additions; no new phone installation is claimed.
+
+The increment notes below retain their original pre-build status and test history; this local verification supersedes their statements that no Android APK or watchface ZAB has been compiled.
 
 ## Baseline and architecture
 
@@ -101,7 +115,7 @@ Start with [DEV5-RELEASE.md](DEV5-RELEASE.md). Run `bash still-tests/preflight.s
 | History | Independent calendar week/month/year; selectable daily mean recorded heart rate, sum of step intervals, daily latest resting HR, HRV, SpO2, respiration, and total recorded sleep per wake date; missing days left blank; no period mean as headline |
 | Device | Existing device list and state, battery, sync/reconnect commands routed to the original service, five capability-gated native quick settings for Active 2 round/NFC, direct upstream alarms/reminders/apps/local installer navigation, discovery/settings/data management/app settings links, native disconnect/confirmed forget, and fallback navigation for other functions |
 | Weather | Opt-in generic local weather intake, bounded GZ/JSON, reactive cache card, timestamps, Celsius/Fahrenheit and supported manual resend; actual Breezy delivery untested |
-| Watchface | Supplied v0.2.8 five faces + Dashboards mini-program; Zeus build/simulator/device test pending |
+| Watchface | Five faces + Dashboards compile with Zeus 1.10.3; archives verified; simulator/device test pending |
 | Privacy | Mainline manifest removes network and helper permissions; helper binding checks permission; inherited allowBackup=false and explicit automatic extraction exclusions; silent private connection channel; direct permission shortcuts, credential-entry screenshot protection, reviewed daily exports, backup warning; no new network path |
 | Feature retention | Existing device-specific settings, notifications, alarms, installers, integrations, backups and other device support remain in upstream code and are accessible through existing controls. Quick settings dispatch to the existing Zepp configuration service; shortcut screens use existing activities. No new firmware installer or alarm protocol is introduced. |
 

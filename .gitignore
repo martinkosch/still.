@@ -83,3 +83,6 @@ __pycache__/
 
 # Kotlin LSP
 kls_database.db
+
+# Project-local Android builder cache, debug signing key, and portable ADB
+/.build-env/

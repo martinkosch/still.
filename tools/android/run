@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Build Android without installing a JDK or SDK on the host.
+set -euo pipefail
+repo_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+state_dir="$repo_dir/.build-env"
+image_name=still-android:dev5.8
+action=${1:-help}
+if (( $# )); then shift; fi
+
+case "$action" in
+    image)
+        # Only the tooling directory is sent: no app source, keys, or caches.
+        exec docker build --platform linux/amd64 --tag "$image_name" \
+            --file "$repo_dir/tools/android/Dockerfile" "$repo_dir/tools/android"
+        ;;
+    help|-h|--help)
+        cat <<'HELP'
+Usage: bash tools/android/run COMMAND [ARGS...]
+  image       Build the pinned JDK/SDK image (accepts Android SDK licenses).
+  check       Check prerequisites and the pinned Gradle wrapper.
+  debug       Build and statically verify the mainline debug APK.
+  test        Run mainline Android unit tests and lint.
+  candidate   Run existing unsigned release-candidate checks/build.
+  gradle ...  Run the project's Gradle wrapper with additional arguments.
+  shell       Open an interactive build shell.
+  exec ...    Run another command in the builder.
+
+All writable state stays in the checkout. The debug key in
+.build-env/home/.android must be kept for compatible debug updates.
+Set STILL_OFFLINE=1 to disable container networking; pass --offline to Gradle
+when using the existing dependency cache.
+HELP
+        exit 0
+        ;;
+    check) command_args=(bash -c 'bash still-tests/preflight.sh && bash gradlew --version') ;;
+    debug) command_args=(bash still-tests/build-debug.sh) ;;
+    test) command_args=(bash gradlew :app:testMainlineDebugUnitTest :app:lintMainlineDebug --stacktrace) ;;
+    candidate) command_args=(bash still-tests/build-candidate.sh) ;;
+    gradle) command_args=(bash gradlew "$@") ;;
+    shell) command_args=(bash) ;;
+    exec)
+        (( $# )) || { echo 'exec requires a command.' >&2; exit 2; }
+        command_args=("$@")
+        ;;
+    *) echo "Unknown command: $action. Use --help." >&2; exit 2 ;;
+esac
+
+docker image inspect "$image_name" >/dev/null 2>&1 || {
+    echo 'Build the image first: bash tools/android/run image' >&2
+    exit 1
+}
+mkdir -p "$state_dir/home/.gradle" "$state_dir/home/.android"
+chmod 700 "$state_dir/home" "$state_dir/home/.android"
+if [[ ! -e "$state_dir/home/.gradle/gradle.properties" ]]; then
+    cat > "$state_dir/home/.gradle/gradle.properties" <<'PROPERTIES'
+org.gradle.daemon=false
+org.gradle.workers.max=1
+org.gradle.parallel=false
+org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8
+kotlin.compiler.execution.strategy=in-process
+org.gradle.vfs.watch=false
+PROPERTIES
+fi
+
+docker_args=(run --rm --init
+    --user "$(id -u):$(id -g)"
+    --read-only --cap-drop ALL --security-opt no-new-privileges
+    --cpus 2 --memory 6g --memory-swap 6g --pids-limit 512
+    --tmpfs /tmp:rw,exec,nosuid,nodev,size=1g,mode=1777
+    --mount "type=bind,source=$repo_dir,target=/workspace"
+    --mount "type=bind,source=$state_dir/home,target=/home/builder"
+    --workdir /workspace)
+if [[ "${STILL_OFFLINE:-0}" == 1 ]]; then docker_args+=(--network none); fi
+if [[ "$action" == shell ]]; then
+    docker_args+=(-i)
+    if [[ -t 0 && -t 1 ]]; then docker_args+=(-t); fi
+fi
+exec docker "${docker_args[@]}" "$image_name" "${command_args[@]}"

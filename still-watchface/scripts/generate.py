@@ -5,7 +5,7 @@ Requires Pillow and Inter Display Light/Regular/Medium (external, not bundled).
 import os, json, math, sys
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
-from icons import pictogram
+from icons import pictogram, rasterize
 R=Path(__file__).resolve().parents[1]
 D=json.loads((R/'shared/design.json').read_text()); C=D['colors']; S=D['resolution']; TARGET=D['target']; SS=3
 FONTDIR=Path(os.environ.get('STILL_FONT_DIR','/usr/share/fonts/opentype/inter'))
@@ -127,21 +127,8 @@ class Face:
         # Zeus project includes a package manifest; no third party npm dependencies.
         (self.base/'package.json').write_text(json.dumps({'name':'still-'+name,'version':version['name'],'private':True,'scripts':{'build':'zeus build','dev':'zeus dev'}},indent=2)+'\n')
 
-def weather_icon(d):
-    # Generic weather section pictogram (not a weather-condition indicator).
-    E(d,(13,3,39,29),outline=C['accent'],width=3)
-    # Closed cloud contour sampled from cubic curves; fill masks the sun behind it.
-    pts=[(18,45)]
-    def curve(c1,c2,end):
-        start=pts[-1]
-        for i in range(1,21):
-            t=i/20; u=1-t; pts.append(tuple(u**3*start[k]+3*u*u*t*c1[k]+3*u*t*t*c2[k]+t**3*end[k] for k in (0,1)))
-    curve((5,45),(4,29),(18,27)); curve((18,10),(43,9),(48,26)); curve((67,23),(73,45),(57,45)); pts.append((18,45))
-    q=[(round(x*SS),round(y*SS)) for x,y in pts]; d.polygon(q,fill=C['background']); d.line(q,fill=C['accent'],width=3*SS,joint='curve')
-
 def weather_tile(w,h):
-    a=drawasset(74,54,weather_icon); a=a.crop(a.getbbox()); a.thumbnail((w-4,h-4),Image.Resampling.LANCZOS)
-    out=rgba(w,h);out.alpha_composite(a,((w-a.width)//2,(h-a.height)//2));return out
+    return rasterize('weather',w*SS,h*SS).resize((w,h),Image.Resampling.LANCZOS)
 
 def build():
     f=Face('essential'); f.bg(); f.date(127); f.time(174,118,69,124); f.bar(); f.time(174,118,69,124,'@A'); f.finish()

@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Portable host ADB, separate from the SDK and the build container.
+set -euo pipefail
+repo_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+state_dir="$repo_dir/.build-env"
+adb_path="$state_dir/tools/platform-tools/adb"
+action=${1:-help}
+if (( $# )); then shift; fi
+
+case "$action" in
+    setup)
+        [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || {
+            echo 'This pinned Platform Tools package requires Linux x86_64.' >&2; exit 1;
+        }
+        mkdir -p "$state_dir/tools"
+        if [[ -x "$adb_path" ]]; then exec "$adb_path" version; fi
+        download_dir=$(mktemp -d "$state_dir/tools/download.XXXXXX")
+        trap 'rm -rf "$download_dir"' EXIT
+        curl --fail --location --retry 3 \
+            https://dl.google.com/android/repository/platform-tools_r37.0.3-linux.zip \
+            --output "$download_dir/platform-tools.zip"
+        # Checksum from Google's repository2-3.xml, retrieved 2026-12-01.
+        printf '%s  %s\n' e1579b288a7ae4e9bc28dedec6a154d78b3c04ed \
+            "$download_dir/platform-tools.zip" | sha1sum --check
+        unzip -q "$download_dir/platform-tools.zip" -d "$download_dir"
+        mv "$download_dir/platform-tools" "$state_dir/tools/platform-tools"
+        "$adb_path" version
+        exit 0
+        ;;
+    help|-h|--help)
+        cat <<'HELP'
+Usage: bash tools/android/phone COMMAND [ARGS...]
+  setup       Download pinned portable Linux ADB into .build-env/.
+  devices     List connected devices (authorize USB debugging on the phone).
+  install     Install/update the single mainline debug APK, retaining app data.
+  launch      Launch still.
+  logs        Follow logs from the running still. process.
+  stop        Stop this project's ADB server.
+  adb ...     Run another ADB command.
+
+Uses its own ADB server on port 5038 and project-local device authorization
+keys. Set STILL_DEVICE_SERIAL if more than one device is connected.
+HELP
+        exit 0
+        ;;
+    devices|install|launch|logs|stop|adb) ;;
+    *) echo "Unknown command: $action. Use --help." >&2; exit 2 ;;
+esac
+
+[[ -x "$adb_path" ]] || { echo 'Run bash tools/android/phone setup first.' >&2; exit 1; }
+adb_home_dir="$state_dir/device"
+mkdir -p "$adb_home_dir/.android"
+chmod 700 "$adb_home_dir" "$adb_home_dir/.android"
+# Native ADB ignores ANDROID_USER_HOME and reads HOME/.android. Give only this
+# process its own home, without changing the caller's shell environment.
+adb_command=(env "HOME=$adb_home_dir" "ANDROID_USER_HOME=$adb_home_dir/.android"
+    "ANDROID_ADB_LOG_PATH=$adb_home_dir/adb.log" "$adb_path")
+# Do not inherit a different ADB server, device, or extra authorization keys.
+unset ADB_SERVER_SOCKET ADB_VENDOR_KEYS ANDROID_SERIAL
+adb_args=(-P 5038)
+if [[ -n "${STILL_DEVICE_SERIAL:-}" ]]; then adb_args+=(-s "$STILL_DEVICE_SERIAL"); fi
+case "$action" in
+    devices) exec "${adb_command[@]}" "${adb_args[@]}" devices -l ;;
+    install)
+        shopt -s nullglob
+        apks=("$repo_dir"/app/build/outputs/apk/mainline/debug/*.apk)
+        (( ${#apks[@]} == 1 )) || {
+            echo 'Expected exactly one debug APK. Run bash tools/android/run debug first.' >&2; exit 1;
+        }
+        exec "${adb_command[@]}" "${adb_args[@]}" install -r "${apks[0]}"
+        ;;
+    launch) exec "${adb_command[@]}" "${adb_args[@]}" shell am start -n org.still.companion/org.still.companion.StillActivity ;;
+    logs)
+        process_id=$("${adb_command[@]}" "${adb_args[@]}" shell pidof -s org.still.companion) || {
+            echo 'Could not find still. on the selected device. Launch it first.' >&2; exit 1;
+        }
+        process_id=${process_id//$'\r'/}
+        [[ "$process_id" =~ ^[0-9]+$ ]] || { echo 'Launch still. first.' >&2; exit 1; }
+        exec "${adb_command[@]}" "${adb_args[@]}" logcat --pid="$process_id"
+        ;;
+    stop) exec "${adb_command[@]}" -P 5038 kill-server ;;
+    adb) exec "${adb_command[@]}" "${adb_args[@]}" "$@" ;;
+esac

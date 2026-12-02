@@ -1,0 +1,13 @@
+{
+  "name": "still-watchface-toolchain",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "dependencies": {
+    "@zeppos/zeus-cli": "1.10.3",
+    "@types/node": "22.19.0",
+    "jszip": "3.10.2"
+  }
+}

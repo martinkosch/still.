@@ -1,6 +1,6 @@
 # Local companion snapshot bridge — interface v1
 
-**Implemented:** schema validation and private-file reading on the watch. **Not implemented:** authenticated Android → mini-program private-file delivery. This is a task for the future still. Gadgetbridge fork, not a working protocol for stock Gadgetbridge today. No remote endpoint or background BLE service is added to the widgets.
+**Implemented:** phone schema-1 preparation/encoding, a bounded chunk/acknowledgement sender, watch validation/receiver, and a temporary-file/readback/rename storage adapter. These have offline tests, including actual Kotlin packets and JavaScript replies. **Still missing:** the verified authenticated Bluetooth channel adapters that connect still. to the Active 2 mini-program, real device acceptance and synchronization UI/scheduling. No remote endpoint or background BLE service is added. See [the application transfer protocol and offline checks](BRIDGE-PROTOCOL.md).
 
 ## Payload
 
@@ -38,18 +38,18 @@ Each top-level metric object may be absent. The `weather.feelsLikeC` and `sleep`
 
 - [ ] Inspect current Gadgetbridge Zepp application messaging/transfer capabilities on the Active 2. Do not assume third-party mini-program communication works just because watchface installation or native weather sync works.
 - [ ] Choose a local authenticated transfer into the app's own data directory, via a documented Zepp file/messaging interface or a tested Gadgetbridge protocol implementation. If unavailable, consider a dedicated mini-program page transport with explicit synchronization; do not activate continuous widget Bluetooth sessions. Verify all permissions.
-- [ ] Map existing Breezy Weather data to the schema in Kotlin, using real local timestamps and units. Do not include location/address, auth tokens or unrelated personal data in the payload. Maintain native watch weather sync separately.
+- [x] Map accepted generic weather data to the schema in Kotlin, preserving field presence, timestamps and units. The allowlisted payload excludes location/address and credentials. Native watch weather sync remains separate; actual Breezy delivery/fields still need verification.
 - [ ] Map optional apparent temperature from the Breezy Weather payload, verifying the exact field and units on the installed version. Do not copy actual temperature into a missing feels-like field.
-- [ ] Read a session-matched average overnight pulse and HRV from real data where available. Do not use current resting pulse as a substitute.
+- [x] Implement session-matched overnight pulse and median HRV aggregation from existing recorded samples. Sparse/missing measurements are omitted; actual device data and session matching remain unverified.
 - [ ] Read actual nightly HRV from Gadgetbridge if model/firmware-specific data is available. Preserve meaning, unit and session timestamp. If unavailable, leave absent.
-- [ ] Validate size/schema and atomically replace the private file after a successful complete transfer (temporary file + rename if supported). Reject partial/truncated writes; no arbitrary paths or executable content. Keep independent weather and HRV timestamps even when one is refreshed.
-- [ ] Test absent/malformed/stale snapshots, day rollover, phone/watch clock skew, disconnect, interrupted transfers, replay/older snapshots, restart and app update. Respect Android's no-INTERNET policy. Weather retrieval remains Breezy Weather's separate responsibility.
+- [x] Implement bounded size/schema checks, temporary-file/readback/rename replacement, duplicate handling and persisted replay/freshness receipts. Only fixed private filenames are used. Independent observation timestamps remain unchanged. Actual native filesystem behavior still needs acceptance.
+- [x] Host-test absent/malformed/stale data, clock skew/expiry, partial transfers, cancellation, storage failures and replay/commit retries after restart. These do not replace device disconnect, firmware lifecycle, date/DST and app-update tests. No new internet permission or weather fetch is added.
 - [ ] Verify on the physical watch and adjust for actual firmware permissions and API behavior. Until this bridge is built, the native Home weather and the stock Weather app are the practical offline alternatives.
 
 
 ## Optional detail-only fields — current in 0.2.3
 
-The file name and `schema: 1` remain unchanged. As of 0.2.3, the old `pressureHistory` field is ignored; the phone should no longer collect or send local barometer or altitude readings. No weather-provider pressure is needed either. If pressure is added in a later version, use provider-reported Breezy Weather data and preserve its meaning (e.g. sea-level versus station pressure). The old payload is accepted without these fields; the additional detail pages show missing data. These fields are parsed only when a detail page opens. **The phone writer/transport is still to be implemented.** The new histories are not automatically provided by stock Gadgetbridge or Breezy Weather. Do not start new continuous measurements solely to populate a chart.
+The file name and `schema: 1` remain unchanged. As of 0.2.3, the old `pressureHistory` field is ignored by the display parser; the current sender does not produce it and the new receiver rejects unrecognized top-level fields. The phone should not collect or send local barometer or altitude readings. No weather-provider pressure is needed. The old payload without detail fields remains readable; extra pages show missing data. These fields are parsed only when a detail page opens. **The authenticated device channel still needs implementation and verification.** The new histories are not automatically provided by stock Gadgetbridge or Breezy Weather. Do not start new continuous measurements solely to populate a chart.
 
 Example extension (merge into the existing top-level object; example timestamps/values are synthetic, deliberately abbreviated):
 

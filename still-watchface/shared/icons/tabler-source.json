@@ -1,0 +1,187 @@
+{
+  "library": "Tabler Icons",
+  "style": "outline",
+  "version": "v3.55.0",
+  "commit": "61253b1946364dd4bb187b423eb43ff5b52ed8fd",
+  "repository": "https://github.com/tabler/tabler-icons",
+  "license": "MIT",
+  "license_file": "upstream/tabler-outline/LICENSE",
+  "license_sha256": "b740a1d46122672da62833e97f7e7c8a13fa85cbc7445b584b297cc00dde93db",
+  "modifications": [
+    "Set green stroke color; feels-like hand stays yellow.",
+    "Remove CSS classes and fixed display dimensions.",
+    "Remove invisible canvas-bounds paths.",
+    "Attach provenance and measured optical bounds; preserve visible paths and stroke width 2.",
+    "Translate glyphs to center their visible stroked bounds; keep the original 24x24 grid and 2-unit stroke without per-icon scaling."
+  ],
+  "icons": [
+    {
+      "file": "heart.svg",
+      "upstream_icon": "heart",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/heart.svg",
+      "upstream_sha256": "332be1c5c3a67df766c69da053a0eb29a11aa74a262f4422b82bceaaf098b1e8",
+      "adapted_sha256": "8d9b10d62903eb8a07c703a2626ddcdaf112003b826c1961d5b417dd72eed116"
+    },
+    {
+      "file": "steps.svg",
+      "upstream_icon": "shoe",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/shoe.svg",
+      "upstream_sha256": "59548a241723209fd41d0640f4fb1cded4fb81a03c1c3190ea2893e37749847b",
+      "adapted_sha256": "b89c20a40ae77d3c372a9efd19aef41820c4acb24b0a4fb8e19d37580ec532b4"
+    },
+    {
+      "file": "battery.svg",
+      "upstream_icon": "battery",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/battery.svg",
+      "upstream_sha256": "ffd63fc2622cefb95807e8b3fe939accd38b4ea5c1ac3473e27d20e492255f90",
+      "adapted_sha256": "f3ddc642260f4a5141d7a0139dba6b8d147a48dfafd21092d2cbb18bb0afdeaf"
+    },
+    {
+      "file": "wind.svg",
+      "upstream_icon": "wind",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/wind.svg",
+      "upstream_sha256": "4914d4e264b6da11bc8d3498e6dbba1485b4c8544f52a511a4935a5ba1943c9b",
+      "adapted_sha256": "9139601b1f1019b59bccda34695af79a14e3fe071c46671e096c72dd4068513c"
+    },
+    {
+      "file": "rain.svg",
+      "upstream_icon": "droplet",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/droplet.svg",
+      "upstream_sha256": "c9432a9be52d7375c760add5d405903b6b8b29e88f38abd0d192c87048df7a0f",
+      "adapted_sha256": "b69beb8d3c0374776b70fe0130b2cc3632e2513558424a8f5a13533ef77c342d"
+    },
+    {
+      "file": "umbrella.svg",
+      "upstream_icon": "umbrella",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/umbrella.svg",
+      "upstream_sha256": "860606c9f9c2ff37d94d26ee4ff248f8ff5313e08dea75014d8d038e71b7409e",
+      "adapted_sha256": "f905611a734984532c0ce7da9f64d8a8b60246ba54d16d45a17e8571a8608e0d"
+    },
+    {
+      "file": "sunrise.svg",
+      "upstream_icon": "sunrise",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/sunrise.svg",
+      "upstream_sha256": "09b3dcf48e2c01bcb9990a9f9ae2a497fb5888db81396ff138141818a4880062",
+      "adapted_sha256": "8ba28d46ea1b31083f456626584f9c95bef9e56c762e1b91389280bf3e32810b"
+    },
+    {
+      "file": "sunset.svg",
+      "upstream_icon": "sunset",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/sunset.svg",
+      "upstream_sha256": "cb1f1a38a21a0749933122ff0bdc78ad59cf5f5bd595ce58ba98920da13f625b",
+      "adapted_sha256": "7f2ec32334487f7f2cddc07489264a86386dfaced1a8cea6cbb54ade2bfa4e79"
+    },
+    {
+      "file": "moon.svg",
+      "upstream_icon": "moon",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/moon.svg",
+      "upstream_sha256": "7cabaae40eea65310da478d3cad30b23cf1d7e99adad56378f82824338079668",
+      "adapted_sha256": "23bda1cc983f6e8e05ca75956a42bd3240de032acb04c08369ed5a0e3ba50ad1"
+    },
+    {
+      "file": "bed.svg",
+      "upstream_icon": "bed",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/bed.svg",
+      "upstream_sha256": "4b7c012fe69f47adb081c97dfdfae715228ac7af4f97e80b326d8c3f39f2e1c5",
+      "adapted_sha256": "8105c4674abaa22bc83d869da458e1c88214b5601b1031ebc2659c891d01f8eb"
+    },
+    {
+      "file": "clock.svg",
+      "upstream_icon": "clock",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/clock.svg",
+      "upstream_sha256": "971b0b2d3b5b17ae240cd3aac1a09710ab680d8c41900f1a37a0e430994d7fda",
+      "adapted_sha256": "fc29fd94bd577bba0d7d214e485bbaeaedb71d02e957b08560ff015ea7db6a3e"
+    },
+    {
+      "file": "lungs.svg",
+      "upstream_icon": "lungs",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/lungs.svg",
+      "upstream_sha256": "d6068cb230c57d4fdb6dc7fa19c5e90304d0480af80622656ca4ba0c00bb23c9",
+      "adapted_sha256": "91233ed2dbe0c4960a0af0dfb6aaf7d4b861727eab22d0c5b344e6ab8b77d42a"
+    },
+    {
+      "file": "thermometer.svg",
+      "upstream_icon": "temperature",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/temperature.svg",
+      "upstream_sha256": "8be450ec2f02f6ae9a0c73bd033f628ef87c46e94cd4a303163ce15c5ea45ad7",
+      "adapted_sha256": "ff333af3bbe9279f70a942a4d91959ff1877837039e2ebd8184c762faf2912f8"
+    },
+    {
+      "file": "pulse.svg",
+      "upstream_icon": "activity-heartbeat",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/activity-heartbeat.svg",
+      "upstream_sha256": "0e2031624c1a5154bb85f9db32d527ff0968fd2292625760f79cdf1095053fad",
+      "adapted_sha256": "5ab1bdb4941df9c95c8be52cc007b0d92892746a43d6180693a48d5043cf64c4"
+    },
+    {
+      "file": "hand.svg",
+      "upstream_icon": "hand-stop",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/hand-stop.svg",
+      "upstream_sha256": "4a434c0cf83b70d5b7900b12a7531c7759e1467927a611454cb4e71b7140e377",
+      "adapted_sha256": "048cfbd4b6168ae573582fad403404b40e9e0fde3b8fb0ebe303850d2e72b1f9"
+    },
+    {
+      "file": "weather.svg",
+      "upstream_icon": "cloud",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/cloud.svg",
+      "upstream_sha256": "abbbc58eb9bdd3e5b1f41b28b1d9743274d79762d248c88d72455c47f674f8e2",
+      "adapted_sha256": "ff020a9084ffd62d3ae9b737d20c775f70249bd31b2602503ea3deccc3a76a3d"
+    },
+    {
+      "file": "weather-clear.svg",
+      "upstream_icon": "sun",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/sun.svg",
+      "upstream_sha256": "6677490605af8987d55d6e4185b1f6c241eced65b63ccfece68cadb7ce90fbb5",
+      "adapted_sha256": "fd8bf4a61d710a5e5c9c2d2a7595598f0c8de29d65c4b14df132df9af2af1f4d"
+    },
+    {
+      "file": "weather-partly-cloudy.svg",
+      "upstream_icon": "cloud",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/cloud.svg",
+      "upstream_sha256": "abbbc58eb9bdd3e5b1f41b28b1d9743274d79762d248c88d72455c47f674f8e2",
+      "adapted_sha256": "ff020a9084ffd62d3ae9b737d20c775f70249bd31b2602503ea3deccc3a76a3d"
+    },
+    {
+      "file": "weather-cloudy.svg",
+      "upstream_icon": "cloud",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/cloud.svg",
+      "upstream_sha256": "abbbc58eb9bdd3e5b1f41b28b1d9743274d79762d248c88d72455c47f674f8e2",
+      "adapted_sha256": "ff020a9084ffd62d3ae9b737d20c775f70249bd31b2602503ea3deccc3a76a3d"
+    },
+    {
+      "file": "weather-rain.svg",
+      "upstream_icon": "cloud-rain",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/cloud-rain.svg",
+      "upstream_sha256": "6714d8335d0694af000a94cfeafff75ad30492cf2e2103b395f97a2a772ba19f",
+      "adapted_sha256": "da5e487668bf7a1d9dcb90d9a8de9c5767ba8e5ec683a1abe9815c55abaa36c0"
+    },
+    {
+      "file": "weather-snow.svg",
+      "upstream_icon": "cloud-snow",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/cloud-snow.svg",
+      "upstream_sha256": "ef0197b8a2720b4a3161de3116d59dab116efd92cab6e52923323c9c8363ec02",
+      "adapted_sha256": "37aba04faeac9f05856dbfe87ce3b3ae8134d74507ad6b8eceafca37d03d8694"
+    },
+    {
+      "file": "weather-fog.svg",
+      "upstream_icon": "mist",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/mist.svg",
+      "upstream_sha256": "2749c8625d40a12bb053e77b8588e6ccae010c443f90c44e3f9a6f6aceeb07c5",
+      "adapted_sha256": "5ba41a96ed9b6b50e3c1dd4a064a6a91cec215f367fd089598d053635f8fb559"
+    },
+    {
+      "file": "weather-storm.svg",
+      "upstream_icon": "cloud-storm",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/cloud-storm.svg",
+      "upstream_sha256": "90527f1662b6685aa51075d289f0b84dbbeb1a62b29b3dd61df08fe9a2d50370",
+      "adapted_sha256": "16f32ba84189af9caaff9c746a5398b5b7965e16f5e6d9edd099ea3c5c9178c4"
+    },
+    {
+      "file": "weather-unknown.svg",
+      "upstream_icon": "cloud-off",
+      "url": "https://raw.githubusercontent.com/tabler/tabler-icons/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/cloud-off.svg",
+      "upstream_sha256": "1be5aaa7b8b0fc3b508abf84e77d3ac73ad5540c6616a75577d416cf953565bc",
+      "adapted_sha256": "1a192f24d3f330505d955ec56a626c9c4226152234af968675b5c02299f2d52a"
+    }
+  ]
+}

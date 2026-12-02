@@ -140,6 +140,26 @@ class GadgetbridgeRepository : StillRepository {
         return encodeDashboardSnapshot(weather,nights,System.currentTimeMillis()/1000,zone)
     }
 
+    /** Offline-prepared integration seam. A verified app-specific link is still required.
+     * The caller must obtain consent before setting includeSleep; no UI/background caller is installed.
+     */
+    suspend fun sendDashboardSnapshot(deviceId: String, link: DashboardTransferLink,
+        includeSleep: Boolean = false): DashboardTransferReceipt {
+        check(link.deviceId == deviceId && link.appId == DashboardWire.APP_ID) { "Wrong dashboard peer" }
+        val bytes = prepareDashboardSnapshot(deviceId, includeSleep)
+        return DashboardSnapshotSender().send(bytes, deviceId, link) {
+            withContext(Dispatchers.Main.immediate) {
+                val devices = devices()
+                check(devices.any { it.address == deviceId && it.type in setOf(DeviceType.AMAZFITACTIVE2, DeviceType.AMAZFITACTIVE2NFC) }) {
+                    "Selected watch unavailable"
+                }
+                check(notificationDeviceId(StillUiPreferences(GBApplication.app()).selection(), devices.map { it.address }) == deviceId) {
+                    "Watch selection changed"
+                }
+            }
+        }
+    }
+
     override suspend fun changeSetting(deviceId: String, setting: WatchSetting, expected: String?, value: String): RequestResult = withContext(Dispatchers.Main.immediate) {
         val device = devices().firstOrNull { it.address == deviceId } ?: return@withContext RequestResult(false, "Watch no longer available.")
         ZeppSettingsBridge.request(device, setting, expected, value)

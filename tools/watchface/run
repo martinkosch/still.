@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Isolated Zeus/Node toolchain; no Android SDK, watch, or Zepp account required.
+set -euo pipefail
+repo_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+state_dir="$repo_dir/.build-env/watchface"
+image_name=still-watchface:zeus-1.10.3
+action=${1:-help}
+if (( $# )); then shift; fi
+
+case "$action" in
+    image)
+        exec docker build --platform linux/amd64 --tag "$image_name" \
+            --file "$repo_dir/tools/watchface/Dockerfile" "$repo_dir/tools/watchface"
+        ;;
+    help|-h|--help)
+        cat <<'HELP'
+Usage: bash tools/watchface/run COMMAND [ARGS...]
+  image          Build the pinned Node/Zeus image.
+  check          Print Node and Zeus versions.
+  test           Run the native-face and dashboard host mock suites offline.
+  bridge-test    Test the snapshot receiver with generated Android/Kotlin packet fixtures.
+  build [NAME]   Compile, prune intermediates, and verify all six packages (or one named project).
+  verify [NAME]  Recheck existing packages and write SHA256SUMS and a JSON inventory.
+  exec ...       Run another command in the builder.
+  shell          Open an interactive build shell.
+
+Generated ZABs are under still-watchface/dist/. Host checks and compilation
+do not establish watch installation, sensor behavior, or battery usage.
+HELP
+        exit 0
+        ;;
+    check) command_args=(bash -c 'node --version && zeus --version') ;;
+    test) command_args=(bash -c 'node tests/mock-runtime.cjs && node --experimental-vm-modules tests/dashboards.cjs && node --experimental-vm-modules tests/bridge.cjs') ;;
+    bridge-test)
+        fixture_dir="$repo_dir/app/build/still-verification/dashboard-transfer"
+        [[ -f "$fixture_dir/full.json" ]] || {
+            echo 'Run the Android DashboardTransferTest first; see the bridge documentation.' >&2; exit 1;
+        }
+        command_args=(node --experimental-vm-modules tests/bridge.cjs /workspace/fixtures)
+        ;;
+    build) command_args=(bash -c 'node scripts/build.cjs "$1" && node /workspace/tools/watchface/verify-packages.cjs "$1"' -- "${1:-all}") ;;
+    verify) command_args=(node /workspace/tools/watchface/verify-packages.cjs "${1:-all}") ;;
+    exec)
+        (( $# )) || { echo 'exec requires a command.' >&2; exit 2; }
+        command_args=("$@")
+        ;;
+    shell) command_args=(bash) ;;
+    *) echo "Unknown command: $action. Use --help." >&2; exit 2 ;;
+esac
+
+docker image inspect "$image_name" >/dev/null 2>&1 || {
+    echo 'Build the image first: bash tools/watchface/run image' >&2; exit 1;
+}
+mkdir -p "$state_dir/home"
+chmod 700 "$state_dir/home"
+docker_args=(run --rm --init --network none
+    --user "$(id -u):$(id -g)"
+    --read-only --cap-drop ALL --security-opt no-new-privileges
+    --cpus 2 --memory 2g --memory-swap 2g --pids-limit 256
+    --tmpfs /tmp:rw,exec,nosuid,nodev,size=512m,mode=1777
+    --mount "type=bind,source=$repo_dir/still-watchface,target=/workspace/still-watchface"
+    --mount "type=bind,source=$repo_dir/tools/watchface,target=/workspace/tools/watchface,readonly"
+    --mount "type=bind,source=$state_dir/home,target=/home/builder"
+    --workdir /workspace/still-watchface)
+if [[ "$action" == bridge-test ]]; then
+    docker_args+=(--mount "type=bind,source=$fixture_dir,target=/workspace/fixtures,readonly")
+fi
+if [[ "$action" == shell ]]; then
+    docker_args+=(-i)
+    if [[ -t 0 && -t 1 ]]; then docker_args+=(-t); fi
+fi
+exec docker "${docker_args[@]}" "$image_name" "${command_args[@]}"

@@ -1,5 +1,9 @@
 # still. Dev 5.8 — integration handoff
 
+**Local follow-up (2026-12-02):** the Android debug APK is built, verified and smoke-tested without a watch; all six watchface/app projects now compile with official Zeus 1.10.3 in their separate isolated builder. Host tests and final archive checks pass. See [current build/phone status](START-HERE.md), [watchface build instructions](../still-watchface/README.md#2-build-and-install) and `still-watchface/dist/verification.json`. Watch/simulator execution and the custom snapshot transport remain pending. The original handoff below records the earlier source-only state.
+
+**Offline bridge follow-up:** the application-layer sender/receiver and safe file-replacement adapter are now implemented and host-tested. `sendDashboardSnapshot()` requires an explicitly supplied link and rechecks the selected watch; no concrete Bluetooth adapter, background sync or UI caller exists. Dashboards includes an idle receiver, with byte-for-byte Kotlin/JS fixture checks. See [protocol and remaining work](../still-watchface/docs/BRIDGE-PROTOCOL.md). Statements below that only the encoder exists describe the original handoff; authenticated on-watch delivery remains unverified.
+
 This is the next complete source candidate, based on the exact supplied Dev 5.7 archive (mainline versionCode 274, suffix `-still-dev.5.8`). It is not a compiled APK, signed release or installable ZAB. No extra screens, home widgets, sensor polling, cloud services or internet permissions are introduced. The approved six-metric activity notification and original Gadgetbridge uploader are retained.
 
 ## What changed
@@ -48,11 +52,11 @@ Find a firmware-supported, authenticated app-specific channel and verify it on t
    If build fails, fix the exact compiler/dependency error before further features. Install the verified debug APK with `adb install -r <apk>` and follow the existing pairing/provisioning instructions. Keep a working stock face and do not reset/unpair unnecessarily.
 2. Verify steps, intensity minutes, daily PAI, workout duration, resting HR and battery against the watch and original Gadgetbridge. Check the actual notification at normal and increased font size, lock-screen redaction, midnight reset, disconnect/reconnect, phone restart, and background power. Disable sleep monitoring on the watch if desired, without changing still.'s visibility; confirm Today/History/Vitals stay empty for unrecorded dates and show real sessions on recorded dates.
 3. In still., open **Device > Integrations > Weather**, enable local weather intake. In Breezy Weather enable Gadgetbridge data sharing and choose still. (`org.still.companion`) if a destination selector exists. Refresh and verify cache timestamp, actual and apparent temperature where supplied, hourly data, native watch weather, background updates, stale responses, timezone and units. If Breezy is targeting only the old package, update its sender to discover the existing generic receiver or explicitly target this package; do not impersonate original Gadgetbridge. See DEV4-WEATHER.md for the synthetic receiver smoke test and sender-side compatibility recipe. Test with watch disconnected before sending synthetic weather; restore real provider afterward.
-4. From `still-watchface/`, on the build computer install official Zeus and build all six projects:
+4. From the repository root, build all six projects in the isolated official Zeus container:
    ```bash
-   npm install -g @zeppos/zeus-cli
-   zeus --version
-   node scripts/build.cjs all
+   bash tools/watchface/run image
+   bash tools/watchface/run test
+   bash tools/watchface/run build all
    ```
    Confirm the provisional IDs are not in use. Install Home first, then Dashboards via **Device > Watch > Watchfaces and apps** or **Device > Advanced > Install local file** (original Gadgetbridge UI; enable experimental app management if required). Use the generated `.zab`, not the source folder. The other four faces are independent. Verify the four secondary widgets register, can be added/reordered, and their detail routes work; compare on-watch values and AOD. No custom uploader is needed. The supplied collection README and VALIDATION.md contain the full hardware checklist.
 5. Establish the missing private-file transfer with captured sanitized protocol evidence and explicit acceptance tests. Only then enable custom weather and optional health delivery; compare against the native watch weather and phone summaries. Do not assume normal weather sync writes the custom private file.

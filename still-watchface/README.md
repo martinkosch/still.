@@ -1,12 +1,14 @@
 # still. — watchfaces + dashboards
 
-**Version 0.2.8 · development source preview** · Amazfit Active 2 Round standard/premium · 466 × 466 · API target 4.2.
+**Version 0.2.8 · compiled development candidate** · Amazfit Active 2 Round standard/premium · 466 × 466 · API target 4.2.
 
 ![Home and four secondary widgets](previews/dashboards-collection.png)
 
 A quiet home watchface, with focused, swipeable dashboards for health and environmental data. Essential and Analog remain unchanged; Health, Everyday and Home now use the approved icon-first visual language. Everything runs locally. No network requests, phone account or telemetry in the watchface/mini-program code. The watch itself still needs its separate initial provisioning; Gadgetbridge setup for Amazfit can require a Zepp account and authentication key.
 
-**Status:** source projects, generated assets, and host-side tests. Not officially compiled or tested on a physical watch. The `.zip` is a development archive, not a watch installer. No `.zab` is included.
+**Local status (2026-12-02):** all five faces and the separate Dashboards app compile with official Zeus 1.10.3 in an isolated container. The 30 face runtime cases and 160 dashboard scenarios pass. Generated installers are under `dist/<project>/<project>.zab`; checksums and archive verification are in `dist/SHA256SUMS` and `dist/verification.json`. No simulator or physical-watch test has run. The custom weather/HRV snapshot transport remains unfinished (see §3). Generated packages are local, ignored build outputs; the source archive itself is not an installer.
+
+**Offline bridge preparation:** the phone sender, watch receiver and safe-replacement filesystem adapter are implemented, with chunk retries, commit acknowledgements and persisted replay/freshness checks. Kotlin-generated packets and expected replies pass through the real JavaScript receiver in host tests. Dashboards initializes an idle receiver; no Bluetooth listener or automatic transfer is connected. The authenticated channel adapter, real firmware filesystem behavior, sync UI and data-source acceptance remain pending. See [protocol, limits and reproducible offline checks](docs/BRIDGE-PROTOCOL.md).
 
 ## 1. Collection and navigation
 
@@ -34,7 +36,7 @@ The four glance dashboards and their primary detail pages use the same header co
 
 In v0.2.8 the shared design tokens in `shared/design.json` generate `dashboards/shared/style.js` and common clock assets. Titles use 21 px type; primary readings use 42 px type at y=105, with 44 px hero icons (52 × 45 px weather condition tile), 10 px spacing and 18 px supporting text at y=143. Pulse uses a small inline bpm unit on both pages; Sleep moves the moon next to its duration on both pages. Explicit physiology labels remain. All paired headers are produced by `header(kind)` rather than separately tuned layouts. Secondary detail pages use the same title position and style. Home and the four widgets use identical clock assets and center at y=233. Native Health, Everyday and Home place data icons immediately left of values, using reserved maximum-width bitmap slots rather than dynamic text measurement. Fixed native slots can shift the optical group center with value length; verify on-device. Generic weather glyphs on native watchfaces do not claim a current condition.
 
-- Original monochrome outline PNGs share a consistent stroke weight, normalized visible ink bounds, and a subdued green palette; the apparent-temperature hand remains yellow. No emoji/font glyph dependency or animated icons.
+- Icons use the Tabler Outline v3.55.0 SVG subset in `shared/icons/`, with its common 24 × 24 grid, 2-unit strokes and retained MIT license; the apparent-temperature hand remains yellow. The design viewer renders those vectors directly. Native `IMG` widgets use generated PNG compatibility exports from the same masters. See `shared/icons/README.md`; direct SVG support on the Active 2 has not been established. No emoji/font dependency or animated icons.
 - Native Health, Home and Everyday use fixed leading icons and left-aligned native bitmap digits with room for maximum tested values. All icons are normal-mode only.
 - Dashboard/detail rows measure each text token at runtime with the documented `getTextLayout` API, lay the icon and text out together via `prop.MORE`, and vertically center visible icon tiles. A conservative width fallback handles measurement errors. Positions adapt to different values and languages. Weather condition artwork is centered by actual ink bounds. No separate plot legend is reintroduced; the existing forecast hand remains directly beside its first valid curve height.
 - Keep precise labels and units: HRV, SpO₂, stress, resting pulse, min/avg/max, sleep stages, sample counts and time ranges. Other obvious labels become icons. Navigation, chart data, refresh cadence, permissions, and companion schema are unchanged.
@@ -56,28 +58,33 @@ Pulse time windows are restricted to **today's** native history. After midnight 
 
 ## 2. Build and install
 
-Requires a supported Node.js/npm and Zepp's official Zeus CLI. The generated assets are included; no Python or font files needed to compile. On a network-enabled development computer:
+Use the separate pinned Node 22 / Zeus 1.10.3 container. From the **Android repository root** on Linux x86_64 with Docker:
 
 ```sh
-npm install -g @zeppos/zeus-cli
-zeus --version
-node scripts/build.cjs home
-node scripts/build.cjs dashboards
+bash tools/watchface/run image
+bash tools/watchface/run check
+bash tools/watchface/run test
+bash tools/watchface/run build all
+bash tools/watchface/run verify
 ```
 
-Or `cd faces/home && zeus build` (and separately `cd dashboards && zeus build` from the collection root). `node scripts/build.cjs all` builds all six projects. The wrapper copies newly generated `.zab` files from each project's `dist/` folder to the collection's `dist/<project>/`. If the CLI prompts for a target, choose the round Active 2; retain any build logs. CLI login or a refreshed official template may be necessary. Generate a matching watchface or empty mini-program template with `zeus create` if the manifest format is rejected; compare files instead of changing the package extension.
+Only image creation downloads dependencies. Tests, compilation and verification run without network access or a Zepp login. Node/Zeus stay in this image; no Android SDK, emulator, global npm install or host home is needed. Runtime uses your UID/GID, two CPUs, 2 GiB RAM, a read-only container filesystem and temporary `/tmp`. Only this collection, read-only tooling and the ignored `.build-env/watchface/home/` are mounted. The generated assets are included; no Python or fonts are needed to compile.
+
+Use `build home` or `build dashboards` to build one project. The wrapper calls the real `zeus build`, then `zeus prune --ip` to remove compiler intermediates, and copies each installable bundle to `dist/<project>/<project>.zab`. Verification checks ZIP CRCs, nested package MD5, IDs, versions, all eight targets, permissions, API versions, route/widget bytecode and included assets/previews. It rejects a bundled demo snapshot. The final bundles retain every explicitly configured target after pruning. `verify` rechecks existing outputs and writes an inventory and SHA-256 list; single-project commands write these inside that project's output directory. This is structural verification, not execution on Zepp OS.
+
+The first local compiler run reported one nonfatal Dashboards icon warning: its 96 × 96 app icon is below the recommended 124 × 124 minimum. The existing artwork is retained; launcher appearance remains part of hardware acceptance. Compiler and test logs are under `.build-env/logs/watchface-*.log`.
 
 The five watchfaces use the existing native watchface globals and widget API. The Dashboards mini-program uses modern `@zos/*` ES module APIs, minimum API 3.0, target 4.2. All eight Active 2 Round deviceSource IDs from the existing validated target list are included. Square Active 2 and Active 3 are excluded. Numeric app IDs 19082001–19082006 are provisional and must be checked for conflicts before installation/distribution. All six app IDs are retained. Essential and Analog retain version code 4 / 0.2.1; Health, Everyday, Home and Dashboards use version code 11 / 0.2.8. For an existing v0.2.7 installation, rebuild/update those four packages; keep Essential and Analog.
 
 1. Before installing, pair with Gadgetbridge and confirm ordinary health and Breezy Weather synchronization. Keep a working stock face and do not reset/unpair unnecessarily.
-2. Record watch firmware, device source, Gadgetbridge and Zeus versions. First install the newly compiled **Home** ZAB via Gadgetbridge's file/app installer. Do not select a firmware flashing screen. Test time, date, weather, battery, pulse, AOD and rollback to a stock face.
-3. Install the separate **Dashboards** ZAB. Accept only requested health permissions. Verify that Pulse, Outside, Vitals and Sleep actually appear in the system's widget list. Add them in your preferred order.
+2. Record watch firmware, device source, Gadgetbridge and Zeus versions. First install `dist/home/home.zab` via Gadgetbridge's file/app installer. Do not select a firmware flashing screen. Test time, date, weather, battery, pulse, AOD and rollback to a stock face.
+3. Install the separate `dist/dashboards/dashboards.zab`. Accept only requested health permissions. Verify that Pulse, Outside, Vitals and Sleep actually appear in the system's widget list. Add them in your preferred order.
 4. Swipe, tap and return to the watchface. Confirm graph values against the native heart rate app, weather against Breezy Weather (including age, wind, rain probability and sunrise/sunset), and Vitals and Sleep against stock health readings. Test missing-data and stale-data behavior.
 5. If installation fails, retain exact error/logs and try official `zeus dev` simulator or official `zeus preview` developer installation if appropriate. Neither successful Gadgetbridge ZAB registration of custom secondary widgets nor runtime access to all these readings is established for this physical device yet.
 
 ## 3. The weather and HRV bridge: important distinction
 
-Zepp announced in 2023 that its mini-program weather sensor API would return undefined, while watchface weather APIs remain available. Therefore Home uses the existing native data widgets; Outside does **not** make HTTP requests or assume access to that same cache. `dashboards/shared/sensors.js` reads a small `snapshot-v1.json` in the mini-program's private data directory. `dashboards/shared/data.js` validates freshness and values. The phone-to-private-file transport is a future task for our Gadgetbridge fork (see [bridge contract](docs/COMPANION-SNAPSHOT.md)). Until then, Outside displays dashes and SYNC NEEDED for unavailable weather (including feels-like). Its detail page can open native weather. Vitals shows a dash for HRV. Sleep shows native stage estimates and duration where available; the optional session-matched overnight average pulse and HRV in its detail page remain missing until the bridge is built. No dummy values or demo snapshots ship in live app assets. Preview values are synthetic test fixtures only.
+Zepp announced in 2023 that its mini-program weather sensor API would return undefined, while watchface weather APIs remain available. Therefore Home uses the existing native data widgets; Outside does **not** make HTTP requests or assume access to that same cache. `dashboards/shared/sensors.js` reads a small `snapshot-v1.json` in the mini-program's private data directory. `dashboards/shared/data.js` validates freshness and values. The application sender/receiver and file replacement are now prepared and offline-tested, but the authenticated Bluetooth channel has not been implemented or verified (see [bridge contract](docs/COMPANION-SNAPSHOT.md)). Until that connection works, Outside displays dashes and SYNC NEEDED for unavailable weather (including feels-like). Its detail page can open native weather. Vitals shows a dash for HRV. Sleep shows native stage estimates and duration where available; the optional session-matched overnight average pulse and HRV in its detail page remain missing until delivery works. No dummy values or demo snapshots ship in live app assets. Preview values are synthetic test fixtures only.
 
 This deliberate limitation keeps the project offline rather than secretly introducing a weather web service. Breezy Weather may use external forecast providers separately; our planned Android app receives weather locally. No personal health data should be sent to a weather provider.
 
@@ -105,7 +112,7 @@ shared/design.json            # colors, device targets and stable IDs
 shared/runtime.js             # common native watchface runtime
 scripts/generate.py            # native face assets and project generator
 scripts/dashboard-assets.py    # dashboard bitmap digits and weather icons
-scripts/icons.py               # original shared monochrome bitmap generator
+scripts/icons.py               # PNG compatibility exports from shared/icons/*.svg
 dashboards/app.json            # one mini-program, 4 native Secondary Widgets
 dashboards/shared/data.js      # validated cache + minute graph helpers
 dashboards/shared/sensors.js   # local sensor and file adapters

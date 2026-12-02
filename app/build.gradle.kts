@@ -66,6 +66,7 @@ kotlin {
 
 android {
     namespace = "nodomain.freeyourgadget.gadgetbridge"
+    buildToolsVersion = "37.0.0"
 
     compileSdk {
         version = release(37) {

@@ -2,9 +2,58 @@
 
 Private forest-green Android companion based on the supplied Gadgetbridge source.
 
-**Development candidate: not an APK, not yet Android-compiled, signed or hardware-verified.**
+**Debug APK built, statically verified, and smoke-tested without a watch on a Pixel 6 / Android 17 on 2026-12-01. Watch validation and release signing remain pending.**
 
 Start with [build instructions, status, limitations and verification](still-docs/START-HERE.md). The original Gadgetbridge README, license and source remain in this project. Includes native quick settings, configurable Today cards, single-watch daily CSV/JSON exports, disconnect/forget controls and direct data-management rows, local weather intake and a matching Active 2 round watchface source project. Legacy controls remain available. Full backups can contain credentials; see the guide.
+
+## Local isolated build and phone test
+
+On Linux x86_64 with Docker, run from this checkout:
+
+```bash
+bash tools/android/run image
+bash tools/android/run check
+bash tools/android/run debug
+bash tools/android/run test
+```
+
+Building the image downloads JDK 21 and Android command-line tools 23.0, accepts the Google Android SDK license, and installs `platforms;android-37.0`, `build-tools;37.0.0`, and `platform-tools` (required by AGP even without a phone). The base image is pinned by digest and the command-line tools by SHA-256. Gradle and plugin versions come from this repository. SDK package revisions and Ubuntu packages can change when rebuilding the image; retain the built image for an unchanged toolchain. The builder runs as your UID/GID with a read-only container filesystem, a temporary `/tmp`, and only the checkout and its local build home mounted. It has no USB devices, privileged mode, Docker socket, host home, or host networking. Outbound network access is needed for dependencies. The default limit is two CPUs and 6 GiB RAM, with one Gradle worker and the project’s original 4 GiB Gradle heap to avoid running memory-heavy annotation processing and dex merging concurrently.
+
+The APK is written to `app/build/outputs/apk/mainline/debug/`; successful static verification creates a report in `app/build/still-verification/`. Verification on 2026-12-01: 2,870 Android unit tests passed, 39 existing cases skipped, and lint passed using the existing baseline (1,198 warnings remain). Eight resource-compatibility cases cover API 24, 27, and 35. Caches and signing state are ignored under `.build-env/`. Preserve `.build-env/home/.android/debug.keystore` for compatible debug updates; deleting the cache's other contents is separate from deleting that key. The debug key is a development key, not a release signing key. The existing upstream `.devcontainer` is not used by these commands. The Android image deliberately omits an emulator, NDK, Node, Zeus, and standalone Kotlin CLI; watchface and CLI-only mock suites are separate.
+
+Prepare the small portable host ADB package, then connect a phone with USB debugging enabled and accept its authorization prompt:
+
+```bash
+bash tools/android/phone setup
+bash tools/android/phone devices
+bash tools/android/phone install
+bash tools/android/phone launch
+bash tools/android/phone logs
+```
+
+ADB lives under `.build-env/tools/`, uses project-local authorization keys in `.build-env/device/`, and runs its own server on port 5038. Use `STILL_DEVICE_SERIAL=SERIAL bash tools/android/phone install` to select one of several devices, and `bash tools/android/phone stop` to stop this server. Installation uses `adb install -r`; it retains existing data and fails if an installed build has an incompatible signature. It never uninstalls or clears app data. Debug and release signing keys differ, so plan the eventual release transition before storing valuable data.
+
+For the first test, choose **Browse app** on the first-run screen. On the Pixel 6 / Android 17, installation, launch, Today/History/Device no-watch states, App settings and back navigation, background/resume, and a cold process restart passed; the installed APK checksum matches the verified build. The current record is `app/build/still-verification/local-build.json`, with local UI captures under `.build-env/phone/`. Cancelled pairing, permission denial, rotation, increased font size, recorded charts, exports, and watch-dependent actions still need separate validation. The browser mockups do not establish native Android behavior.
+
+Use `bash tools/android/run gradle TASK...` for additional Gradle tasks, or `bash tools/android/run shell` for a build shell. After debug phone testing, `bash tools/android/run candidate` runs the existing unit/lint/debug checks and builds an unsigned minified release candidate. Keep signing keys outside the build image and follow `still-docs/DEV5-RELEASE.md` for release signing and verification.
+
+## Local isolated watchface build
+
+The five Active 2 Round faces and the separate Dashboards app use a smaller Node/Zeus image, separate from Android:
+
+```bash
+bash tools/watchface/run image
+bash tools/watchface/run test
+bash tools/watchface/run build all
+```
+
+All six compile with official Zeus 1.10.3. On 2026-12-02, 30 face cases and 160 dashboard scenarios passed. The build runs offline with two CPUs and 2 GiB RAM; it mounts only the collection, read-only tooling and project-local state. Node is pinned by image digest and npm dependencies by lockfile. No global Node installation, SDK, emulator or Zepp login is required. Final bundles have compiler intermediates removed and are structurally verified against their source manifests, including all eight configured device targets.
+
+Installers are `still-watchface/dist/<project>/<project>.zab`, with `SHA256SUMS` and `verification.json` under `still-watchface/dist/`. Use `bash tools/watchface/run verify` to recheck them. See the [collection guide](still-watchface/README.md) and [watch acceptance checklist](still-watchface/VALIDATION.md). They have not run in a simulator or on a watch. The custom Outside weather/forecast and companion HRV/history still need the private snapshot transport; ordinary native watch weather is a separate path. Source-driven [face previews](still-watchface/previews/collection.png) illustrate the designs, not device execution.
+
+Offline bridge preparation now includes the phone sender, watch receiver, fixed-path safe file replacement and persisted freshness receipts. Cross-language fixtures use the real Kotlin encoder/sender and check every JavaScript reply; seventeen receiver/storage cases pass. `STILL_OFFLINE=1` disables Android container networking, and `gradle --offline` uses cached dependencies. The verified Bluetooth adapter, hardware filesystem acceptance and synchronization controls are still pending. Follow [the protocol and offline test commands](still-watchface/docs/BRIDGE-PROTOCOL.md). The phone-tested APK described above predates this source-only Android bridge addition; its inactive phone integration seam has compiled and passed targeted unit tests, without a new phone installation.
+
+## Development history
 
 Dev 5 adds authentication-entry and logging hardening, private network-helper guards, an optional manual CI workflow, build/signing/verification scripts, a source manifest inventory and a release/hardware checklist. See [release preparation](still-docs/DEV5-RELEASE.md) and [hardware verification](still-docs/DEV5-HARDWARE.md). Keystore migration remains pending.
 
@@ -32,4 +81,4 @@ Dev 5.6 replaces the existing mainline foreground-service notification with a co
 
 Dev 5.7 replaces the speculative calorie, distance and floor notification fields with daily PAI, recorded workout duration and resting heart rate, retaining steps, intensity minutes and battery. See [notification notes](still-docs/DEV5.7-NOTIFICATION.md) and [browser preview](still-docs/notification-dev5.7.html). No new service, home widget or sleep dependency. Missing values are omitted; hardware and Android build verification remain outstanding.
 
-Dev 5.8 is the offline integration handoff: the supplied v0.2.8 watchface collection replaces the old draft, the existing installer validates nested candidates, native Breezy weather freshness is enforced, and the optional custom dashboard wire-format producer is implemented and host-tested. Actual private-file transport, Android/Zeus compilation and hardware testing remain outstanding. Sleep remains available and empty when unrecorded. See [integration handoff](still-docs/DEV5.8-INTEGRATION.md).
+Dev 5.8 is the offline integration handoff: the supplied v0.2.8 watchface collection replaces the old draft, the existing installer validates nested candidates, native Breezy weather freshness is enforced, and the optional custom dashboard wire-format producer is implemented and host-tested. Android and Zeus compilation are now verified locally; actual private-file transport and watch testing remain outstanding. Sleep remains available and empty when unrecorded. See [integration handoff](still-docs/DEV5.8-INTEGRATION.md).

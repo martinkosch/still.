@@ -1,0 +1,406 @@
+<div id="still-watch-rework">
+  <style>
+    #still-watch-rework { --editor-ink:light-dark(#19271e,#e1e9e2); --editor-muted:light-dark(#526257,#a5b8ab); --editor-line:light-dark(#d5ded7,#35473b); --editor-surface:light-dark(#eef3ef,#1a281f); color:var(--editor-ink); font:400 14px/1.5 system-ui,sans-serif; }
+    #still-watch-rework * { box-sizing:border-box; }
+    #still-watch-rework .rework-controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px 24px; padding-bottom:12px; }
+    #still-watch-rework label { display:flex; align-items:center; gap:8px; }
+    #still-watch-rework select { font:inherit; color:var(--editor-ink); background:var(--editor-surface); border:1px solid var(--editor-line); border-radius:6px; padding:7px 10px; max-width:100%; }
+    #still-watch-rework input { accent-color:var(--editor-ink); }
+    #still-watch-rework .rework-example { color:var(--editor-muted); margin:0 0 16px; }
+    #still-watch-rework .rework-stage { min-height:490px; display:grid; grid-template-columns:minmax(270px,380px) minmax(190px,1fr); align-items:center; gap:28px; }
+    #still-watch-rework .rework-stage[hidden] { display:none; }
+    #still-watch-rework .watch-preview { width:100%; aspect-ratio:1; position:relative; container-type:inline-size; }
+    #still-watch-rework .watch-preview > svg { width:100%; height:auto; display:block; }
+    #still-watch-rework .watch-preview text { font-family:Arial,"Liberation Sans",sans-serif; font-weight:400; font-variant-numeric:tabular-nums; }
+    #still-watch-rework .rework-notes { align-self:center; padding-bottom:12px; }
+    #still-watch-rework h2 { font-size:24px; font-weight:500; margin:0; }
+    #still-watch-rework .rework-role { color:var(--editor-muted); margin:2px 0 16px; }
+    #still-watch-rework dl { display:grid; grid-template-columns:58px minmax(0,1fr); gap:10px 12px; margin:0; }
+    #still-watch-rework dt { color:var(--editor-muted); }
+    #still-watch-rework dd { margin:0; }
+    #still-watch-rework .rework-source { margin-top:16px; padding-top:12px; border-top:1px solid var(--editor-line); color:var(--editor-muted); font-size:12px; }
+    #still-watch-rework .rework-source strong { color:var(--editor-ink); font-weight:500; }
+    #still-watch-rework .page-control { margin:0 0 18px; }
+    #still-watch-rework .watch-action { position:absolute; border:0; background:transparent; color:#dbe6d9; font:400 3.9914cqw/1 Arial,sans-serif; padding:0; }
+    #still-watch-rework .watch-action.range { top:36%; width:21.46%; height:9.5%; }
+    #still-watch-rework .watch-action.chart { left:12%; top:62%; width:76%; height:31%; }
+    #still-watch-rework .watch-action.link { left:22%; top:83%; width:56%; height:10%; }
+    @media (max-width:580px) {
+      #still-watch-rework .rework-stage { grid-template-columns:minmax(0,1fr); gap:20px; align-content:start; min-height:840px; }
+      #still-watch-rework .watch-preview { max-width:380px; justify-self:center; }
+      #still-watch-rework .rework-notes { padding:0 4px; }
+      #still-watch-rework .rework-controls { gap:12px; }
+      #still-watch-rework label { min-height:44px; }
+    }
+  </style>
+  <div class="rework-controls">
+    <label>Readings <select id="still-rework-readings" aria-label="Example reading state"><option value="example">Layout example</option><option value="local">Local watch data only</option><option value="missing">No recorded health data</option><option value="off-wrist">Off wrist</option></select></label>
+    <label><input id="still-rework-aod" type="checkbox"> Always-on view</label>
+  </div>
+  <p class="rework-example" id="still-rework-status" aria-live="polite">Illustrative values · layout proposal · firmware checks pending</p>
+  <div class="viz-carousel viz-dotted-background" aria-label="still. watchfaces and glance pages">
+    <section class="rework-stage" data-variant="Home" aria-label="Home watchface">
+      <div class="watch-preview" data-screen="home"></div>
+      <div class="rework-notes" id="still-rework-home-options" aria-label="Home metric choices">
+        <h2>Home</h2><p class="rework-role">Watchface · daily default</p>
+        <dl><dt>Top</dt><dd>Date and icon-led weather.</dd><dt>Center</dt><dd>The original large, light clock.</dd><dt>Below</dt><dd id="still-rework-home-mapping">Last pulse and steps, with the original pictograms.</dd><dt>Edge</dt><dd>Battery icon and percentage. Step progress lives in Activity.</dd></dl>
+        <div class="rework-source"><strong>Original hierarchy.</strong> PAI has its own Activity glance; it can also replace the left metric here.</div>
+      </div>
+    </section>
+    <section class="rework-stage" data-variant="Pulse" aria-label="Pulse glance and plots" hidden>
+      <div class="watch-preview" data-screen="pulse"></div>
+      <div class="rework-notes"><h2>Pulse</h2><p class="rework-role">Glance · local heart-rate history</p>
+        <label class="page-control">View <select data-page="pulse"><option value="glance">Glance</option><option value="details">History · 1 h / 6 h / day</option></select></label>
+        <dl><dt>Header</dt><dd>Heart icon, last recorded pulse and unit.</dd><dt>Glance</dt><dd>Central clock above today’s original plot.</dd><dt>History</dt><dd>Switch ranges on the watch. Min, average, max and sample count stay visible.</dd></dl>
+        <div class="rework-source"><strong>Plot restored.</strong> Original recorded-minute fixtures, with gaps preserved. Tap the glance plot to open history.</div>
+      </div>
+    </section>
+    <section class="rework-stage" data-variant="Outside" aria-label="Outside glance and forecast" hidden>
+      <div class="watch-preview" data-screen="outside"></div>
+      <div class="rework-notes"><h2>Outside</h2><p class="rework-role">Glance · weather and daylight</p>
+        <label class="page-control">View <select data-page="outside"><option value="glance">Glance</option><option value="details">Weather details</option><option value="forecast">Hourly plots</option></select></label>
+        <dl><dt>Header</dt><dd>Weather icon, temperature, range and the yellow feels-like hand.</dd><dt>Glance</dt><dd>Central clock, wind, rain and update age.</dd><dt>Hourly</dt><dd>Air temperature, dashed feels-like temperature and rain probability.</dd></dl>
+        <div class="rework-source"><strong>Both plots restored.</strong> Weather is phone-fed, including the native cache. “Local watch data only” hides it on every face.</div>
+      </div>
+    </section>
+    <section class="rework-stage" data-variant="Vitals" aria-label="Vitals glance and trends" hidden>
+      <div class="watch-preview" data-screen="vitals"></div>
+      <div class="rework-notes"><h2>Vitals</h2><p class="rework-role">Glance · readings and night trends</p>
+        <label class="page-control">View <select data-page="vitals"><option value="glance">Glance</option><option value="details">Measurements</option><option value="trends">Night trends · HRV</option><option value="temperature">Skin temperature</option></select></label>
+        <dl><dt>Top</dt><dd>Latest SpO₂ and skin temperature, with pictograms and clear units.</dd><dt>Below</dt><dd>Resting pulse, stress and last sleep.</dd><dt>Trends</dt><dd>Original overnight HRV plot, breathing rate and skin-temperature deviation.</dd></dl>
+        <div class="rework-source"><strong>Skin temperature ≠ core temperature.</strong> The absolute °C reading is distinct from overnight Δ°C. Native access needs checking on your firmware; HRV and overnight summaries still need their data path.</div>
+      </div>
+    </section>
+    <section class="rework-stage" data-variant="Sleep" aria-label="Sleep glance and plots" hidden>
+      <div class="watch-preview" data-screen="sleep"></div>
+      <div class="rework-notes"><h2>Sleep</h2><p class="rework-role">Glance · last night and seven nights</p>
+        <label class="page-control">View <select data-page="sleep"><option value="glance">Glance</option><option value="details">Last night · stages</option><option value="week">Seven-night plots</option></select></label>
+        <dl><dt>Header</dt><dd>Moon, duration and the recorded sleep score.</dd><dt>Stages</dt><dd>Awake / REM / light / deep timeline, with the original colors.</dd><dt>Week</dt><dd>Sleep-duration bars and overnight HRV, including missing nights.</dd></dl>
+        <div class="rework-source"><strong>All three plots restored.</strong> Native sleep stages remain useful offline. Overnight HRV appears only when a valid summary exists.</div>
+      </div>
+    </section>
+    <section class="rework-stage" data-variant="Activity" aria-label="Activity glance and PAI history" hidden>
+      <div class="watch-preview" data-screen="activity"></div>
+      <div class="rework-notes"><h2>Activity</h2><p class="rework-role">New fifth glance · PAI and movement</p>
+        <label class="page-control">View <select data-page="activity"><option value="glance">Glance</option><option value="details">Daily PAI and activity</option></select></label>
+        <dl><dt>Header</dt><dd>PAI total and today’s earned PAI.</dd><dt>Glance</dt><dd>The same central clock, steps and goal progress.</dd><dt>Details</dt><dd>Daily PAI history, distance, calories, standing and fat-burning minutes.</dd></dl>
+        <div class="rework-source"><strong>Stand goal:</strong> “3 of 12 hours” means standing was detected in three separate hours today, toward the watch’s configured twelve-hour goal. It does not mean three hours spent standing. “Fat-burning” uses the API’s name until verified against the watch.</div>
+      </div>
+    </section>
+    <section class="rework-stage" data-variant="Health" aria-label="Health watchface" hidden>
+      <div class="watch-preview" data-screen="health"></div>
+      <div class="rework-notes"><h2>Health</h2><p class="rework-role">Watchface · the original layout</p>
+        <dl><dt>Top</dt><dd>Date above the centered clock.</dd><dt>Below</dt><dd>Heart and step pictograms, with aligned values.</dd><dt>Bottom</dt><dd>Cached weather and daily range.</dd></dl>
+        <div class="rework-source"><strong>Local pulse and steps.</strong> Weather needs the phone and is hidden in local-only mode. Extra physiological readings live in Vitals.</div>
+      </div>
+    </section>
+    <section class="rework-stage" data-variant="Everyday" aria-label="Everyday watchface" hidden>
+      <div class="watch-preview" data-screen="everyday"></div>
+      <div class="rework-notes"><h2>Everyday</h2><p class="rework-role">Watchface · weather first</p>
+        <dl><dt>Top</dt><dd>Weather pictogram, current temperature and daily range.</dd><dt>Center</dt><dd>Large clock.</dd><dt>Below</dt><dd>Date, battery and pulse with their original icons.</dd></dl>
+        <div class="rework-source"><strong>Original composition.</strong> Detailed daylight and forecast stay one swipe away in Outside.</div>
+      </div>
+    </section>
+    <section class="rework-stage" data-variant="Essential" aria-label="Essential watchface" hidden>
+      <div class="watch-preview" data-screen="essential"></div>
+      <div class="rework-notes"><h2>Essential</h2><p class="rework-role">Watchface · quiet digital</p>
+        <dl><dt>Above</dt><dd>Weekday and day.</dd><dt>Center</dt><dd>The original large clock.</dd><dt>Below</dt><dd>Battery icon and percentage.</dd></dl>
+        <div class="rework-source"><strong>Time and battery.</strong> Activity and health remain one swipe away.</div>
+      </div>
+    </section>
+    <section class="rework-stage" data-variant="Analog" aria-label="Analog watchface" hidden>
+      <div class="watch-preview" data-screen="analog"></div>
+      <div class="rework-notes"><h2>Analog</h2><p class="rework-role">Watchface · quiet analog</p>
+        <dl><dt>Dial</dt><dd>Light hands and minute marks; yellow seconds.</dd><dt>Below</dt><dd>Day of the month.</dd><dt>Always on</dt><dd>Hour/minute hands and hour marks.</dd></dl>
+        <div class="rework-source"><strong>Original dial.</strong> Richer data stays on the dedicated glance pages.</div>
+      </div>
+    </section>
+  </div>
+  <script type="application/json" id="still-rework-assets">__ASSETS__</script>
+  <script type="application/json" id="still-rework-scenes">__SCENES__</script>
+  <script type="application/json" id="still-rework-vectors">__VECTORS__</script>
+  <script type="application/json" id="still-rework-icon-license">__ICON_LICENSE__</script>
+  <script type="application/json" id="still-rework-icon-spacing">__ICON_SPACING__</script>
+  <script>
+    (() => {
+      const root=document.getElementById('still-watch-rework');
+      const assets=JSON.parse(root.querySelector('#still-rework-assets').textContent);
+      const scenes=JSON.parse(root.querySelector('#still-rework-scenes').textContent);
+      const vectors=JSON.parse(root.querySelector('#still-rework-vectors').textContent);
+      const spacing=JSON.parse(root.querySelector('#still-rework-icon-spacing').textContent);
+      const C={bg:'#070c09',ink:'#dbe6d9',soft:'#91b69a',dim:'#698573',line:'#34473b',yellow:'#d8b855',aod:'#b5b5b5'};
+      // One type scale, two icon roles, one number/caption gap and one circular inset.
+      const T={title:20,value:42,secondary:34,body:20,axis:18,dial:28};
+      const L={captionOffset:44,contentScale:.93,metricIcon:32,captionIcon:20};
+      // Preserve Tabler's common 24 × 24 grid and uniform 2-unit stroke.
+      const optical={};
+      const state={layoutVersion:6,readings:'example',aod:false,homeMetric:'Last pulse',pages:{pulse:'glance',outside:'glance',vitals:'glance',sleep:'glance',activity:'glance'},range:'day'};
+      const pageOptions={pulse:['glance','details'],outside:['glance','details','forecast'],vitals:['glance','details','trends','temperature'],sleep:['glance','details','week'],activity:['glance','details']};
+      function restore(v){
+        if(!v||typeof v!=='object')return;
+        if(['example','local','missing','off-wrist'].includes(v.readings))state.readings=v.readings;
+        if(typeof v.aod==='boolean')state.aod=v.aod;
+        if(['PAI','Last pulse','Activity minutes'].includes(v.homeMetric))state.homeMetric=v.homeMetric;
+        if(['1h','6h','day'].includes(v.range))state.range=v.range;
+        for(const [k,options] of Object.entries(pageOptions))if(options.includes(v.pages?.[k]))state.pages[k]=v.pages[k];
+      }
+      const saved=window.openai?.widgetState?.modelContent;
+      restore(saved?.layoutVersion===6?saved:null);
+      const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      const hex=n=>'#'+n.toString(16).padStart(6,'0');
+      const format=v=>String(v).replace(/(\d)[ \u00a0\u202f]*%/g,'$1\u00a0%');
+      const text=(x,y,v,size=T.body,color=C.soft,anchor='middle')=>`<text x="${x}" y="${y}" font-size="${size}" fill="${color}" text-anchor="${anchor}" dominant-baseline="central">${esc(format(v))}</text>`;
+      const line=(x,y,x2,y2,color=C.line,width=1)=>`<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${width}"/>`;
+      const rect=(x,y,w,h,color=C.line,r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${color}"/>`;
+      function image(key,x,y,w,h){const a=assets[key];if(!key.startsWith('face-clock/')||!a?.[2])throw Error('Raster icon forbidden: '+key);return `<image href="${a[2]}" x="${x}" y="${y}" width="${w??a[0]}" height="${h??a[1]}" aria-hidden="true"/>`;}
+      function symbolName(key){return key.replace(/^.*\//,'').replace(/-\d+\.png$|\.png$/,'');}
+      function vectorSource(key){const name=symbolName(key);return key.startsWith('weather/')&&name!=='feels-like'?'weather-'+name:name==='feels-like'?'hand':name;}
+      function pictogram(key,x,y,size,role=size){
+        const name=symbolName(key),source=vectorSource(key),s=vectors[source];
+        if(!s)throw Error('Missing SVG icon: '+source);
+        const attributes=Object.entries(s.attributes).map(([k,v])=>`${k}="${esc(v)}"`).join(' ');
+        return `<svg data-icon="${name}" data-icon-library="${s.library}" data-upstream-icon="${s.upstreamIcon}" data-vector-source="${source}.svg" data-icon-size="${role}" data-optical-scale="1" x="${x}" y="${y}" width="${size}" height="${size}" viewBox="${s.viewBox}" preserveAspectRatio="xMidYMid meet" ${attributes} aria-hidden="true">${s.body}</svg>`;
+      }
+      function quantity(value,unit,size=T.value,color=C.ink){return {value:String(value),unit,size,color};}
+      function prepare(parts){
+        const out=[];
+        for(const p of parts){
+          const previous=out.at(-1),v=String(p.value??'');
+          if(!p.icon&&/^(BPM|km\/h|°C|%)$/.test(v)&&previous&&!previous.icon&&!previous.unit&&(previous.size??T.value)>=30){previous.unit=v;continue;}
+          const match=!p.icon&&!p.unit&&(p.size??T.value)>=30&&v.match(/^([+−-]?[\d.]+|—)\s*(%|°C|°)$/);
+          out.push(match?quantity(match[1],match[2],p.size,p.color):{...p});
+        }
+        return out;
+      }
+      function row(cx,cy,parts,gap=8){
+        parts=prepare(parts);
+        const size=Math.max(...parts.filter(p=>!p.icon).map(p=>p.size??T.value))>=30?L.metricIcon:L.captionIcon;
+        const role=size===L.metricIcon?'metric':'caption';
+        const items=parts.map(p=>{
+          if(p.icon){const v=vectors[vectorSource(p.icon)],[left,,width]=v.inkBox;return {p,w:size,left:left*size/24,right:(left+width)*size/24,name:v.upstreamIcon};}
+          const number=ink(p.value,p.size??T.value),unit=p.unit?ink('\u00a0'+p.unit,T.body):null;
+          return {p,w:number.width+(unit?.width??0),left:number.left,right:Math.max(number.right,unit?number.width+unit.right:0)};
+        });
+        items.forEach((item,i)=>{
+          if(!i){item.x=0;return;}
+          const prev=items[i-1];
+          if(prev.p.icon&&!item.p.icon){
+            const target=(spacing.icons[prev.name]??spacing.defaults)[role]??spacing.defaults[role];
+            item.x=prev.x+prev.right+target-item.left;prev.gapAfter=target;
+          }else if(!prev.p.icon&&item.p.icon){
+            item.x=prev.x+prev.right+Math.max(gap,spacing.defaults.betweenPairs)-item.left;
+          }else item.x=prev.x+prev.w+gap;
+        });
+        const left=Math.min(...items.map(p=>p.x+p.left)),right=Math.max(...items.map(p=>p.x+p.right)),shift=cx-(left+right)/2;
+        const body=items.map(item=>{
+          const p=item.p,x=item.x+shift;let s;
+          if(p.icon)s=pictogram(p.icon,x,cy-size/2,size,size);
+          else if(p.unit){const n=measure(p.value,p.size??T.value);s=`<g data-quantity="${esc(p.unit)}">${text(x,cy,p.value,p.size??T.value,p.color??C.ink,'start')}${text(x+n,cy,'\u00a0'+p.unit,T.body,C.soft,'start')}</g>`;}
+          else s=text(x,cy,p.value,p.size??T.value,p.color??C.ink,'start');
+          return `<g data-row-item="${p.icon?'icon':'text'}"${p.icon?` data-gap-after="${item.gapAfter??''}"`:''}>${s}</g>`;
+        }).join('');
+        return `<g data-icon-row data-spacing-role="${role}" data-optical-center="${cx}">${body}</g>`;
+      }
+      const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+      function measure(v,size){ctx.font=`400 ${size}px Arial, sans-serif`;return ctx.measureText(format(v)).width;}
+      function ink(v,size){ctx.font=`400 ${size}px Arial, sans-serif`;const m=ctx.measureText(format(v));return {width:m.width,left:-(m.actualBoundingBoxLeft??0),right:m.actualBoundingBoxRight??m.width};}
+      const icon=(name,size=32)=>({icon:`icons/${name}-${size}.png`});
+      const val=(value,size=T.value,color=C.ink)=>({value,size,color});
+      function metric(cx,cy,parts,caption){return `<g data-metric="${esc(caption)}"><g data-value>${row(cx,cy,parts)}</g><g data-caption>${text(cx,cy+L.captionOffset,caption,T.axis)}</g></g>`;}
+      function clock(aod=false){
+        // The compound glyph ink spans x=13..271, y=13..99, independent of mode.
+        // Center its visible bounds, not its padded 275 × 112 image cells.
+        let x=233-(13+271)/2;const y=233-(13+99)/2;
+        const digits=['1','0','colon','4','2'].map((ch,i)=>{const w=[63,63,21,63,63][i],s=image(`face-clock/${aod?'aod':'normal'}/${ch}`,x,y,w,112);x+=w+[1,0,0,1,0][i];return s;}).join('');
+        return `<g data-clock data-ink-x="104" data-ink-y="190" data-ink-width="258" data-ink-height="86">${digits}</g>`;
+      }
+      const battery=(y=411)=>`<g data-battery>${row(233,y,[{icon:'face/battery'},val('84%',T.body,C.soft)])}</g>`;
+      const date=(y=55,full=true)=>text(233,y,full?'WED  02  DEC':'WED  02',T.body);
+      function base(name,content,aod=false){return `<svg viewBox="0 0 466 466" role="img" aria-label="${esc(name)} · ${state.readings} · ${aod?'always on':'active'}"><title>${esc(name)} · illustrative layout</title><circle cx="233" cy="233" r="230" fill="${aod?'#000000':C.bg}" stroke="#627568" stroke-width="3"/><g data-watch-content transform="translate(233 233) scale(${L.contentScale}) translate(-233 -233)">${content}</g></svg>`;}
+      const title=v=>text(233,55,v,T.title);
+      const empty=()=>state.readings==='missing';
+      const phone=()=>state.readings!=='local';
+      const pulse=()=>empty()||state.readings==='off-wrist'?'—':'64';
+      const reading=(v)=>empty()?'—':v;
+      function pulseSteps(y=352){return row(145,y,[{icon:'face/heart'},quantity(pulse(),'BPM')])+row(320,y,[{icon:'face/steps'},val(reading('6482'))]);}
+      function weather(y=105){return phone()?row(233,y,[{icon:'weather/partly-cloudy.png'},quantity('8','°C')],10):text(233,y,'WEATHER —',T.axis);}
+      function analog(aod){
+        let s='';
+        for(let i=0;i<60;i++){if(aod&&i%5)continue;const a=i*Math.PI/30,r1=i%5?201:190,r2=211;s+=line(233+Math.sin(a)*r1,233-Math.cos(a)*r1,233+Math.sin(a)*r2,233-Math.cos(a)*r2,aod?C.aod:i%5?C.dim:C.ink,i%5?1:3);}
+        if(!aod){for(const [x,y,t] of [[233,87,'12'],[383,233,'3'],[233,392,'6'],[83,233,'9']])s+=text(x,y,t,T.dial,C.ink);s+=rect(204,318,58,42,C.line,3)+rect(205,319,56,40,C.bg,2)+text(233,339,'02',T.dial);}
+        const hand=(angle,length,color,width)=>{const a=angle*Math.PI/180;return `<line x1="${233-Math.sin(a)*15}" y1="${233+Math.cos(a)*15}" x2="${233+Math.sin(a)*length}" y2="${233-Math.cos(a)*length}" stroke="${color}" stroke-width="${width}" stroke-linecap="round"/>`;};
+        s+=hand(321,116,aod?C.aod:C.ink,aod?5:9)+hand(252,170,aod?C.aod:C.ink,aod?3:5);
+        if(!aod)s+=hand(70,180,C.yellow,2);
+        return s+`<circle cx="233" cy="233" r="${aod?4:7}" fill="${aod?C.aod:C.yellow}"/>`;
+      }
+      function face(name){
+        if(name==='analog')return base('Analog',analog(state.aod),state.aod);
+        if(state.aod)return base(name,clock(true),true);
+        let s='';
+        if(name==='essential')s=date(145,false)+clock()+battery(348);
+        if(name==='home'){
+          let left=row(145,352,[{icon:'face/heart'},quantity(pulse(),'BPM')]);
+          if(state.homeMetric==='PAI')left=metric(145,337,[val(reading('74'))],'PAI');
+          if(state.homeMetric==='Activity minutes')left=metric(145,337,[val(reading('36'))],'FAT-BURN · min');
+          s=date()+weather()+clock()+line(93,303,373,303)+left+row(320,352,[{icon:'face/steps'},val(reading('6482'))])+battery();
+        }
+        if(name==='health')s=date(103)+clock()+line(93,303,373,303)+pulseSteps(352)+(phone()?row(233,412,[{icon:'weather/partly-cloudy.png'},quantity('8','°C',T.body,C.soft),val('4°  –  10°',T.body,C.soft)],12):text(233,412,'WEATHER —',T.axis));
+        if(name==='everyday')s=weather()+(phone()?text(233,149,'4°     –     10°',T.axis):'')+clock()+date(330)+row(145,382,[{icon:'face/battery'},val('84%')])+row(320,382,[icon('heart'),quantity(pulse(),'BPM')]);
+        return base(name,s);
+      }
+      function fontSize(n){return n>=38?T.value:n>=30?T.secondary:n>=19?T.body:T.axis;}
+      function normalize(v){return v.replace(/\bMS\b/g,'ms').replace(/\bbpm\b/gi,'BPM').replace(/\bKM\/H\b/g,'km/h').replace(/\b1H\b/g,'1 h').replace(/\b6H\b/g,'6 h').replace(/\b12H\b/g,'12 h');}
+      function scene(name,mode='widget',missing=false,options={}){
+        const records=scenes[`${name}-${missing?'missing':'normal'}-${mode}`];
+        if(!records)return '';
+        // Re-measure complete icon/text rows after applying the shared type scale.
+        const groups=[],rowRecords=new Set();
+        for(const r of records){
+          if(!['t','i'].includes(r[0])||r.at(-1)!==true)continue;
+          const cy=r[2]+(r[0]==='t'?r[4]:assets[r[3]][1])/2;
+          let g=groups.find(g=>Math.abs(g.cy-cy)<=1);
+          if(!g){g={cy,items:[]};groups.push(g);}g.items.push(r);rowRecords.add(r);
+        }
+        const moved=groups.map(g=>{
+          const sorted=g.items.sort((a,b)=>a[1]-b[1]),clusters=[];
+          for(const r of sorted){const w=r[0]==='t'?r[3]:assets[r[3]][0];let c=clusters.at(-1);if(!c||r[1]-c.end>40){c={start:r[1],end:r[1],items:[]};clusters.push(c);}c.items.push(r);c.end=r[1]+w;}
+          return clusters.map(g2=>{
+            if(options.skipHeader&&g.cy<160||options.noRecovery&&g.cy>=340&&g.cy<=401)return '';
+            if(options.weatherMetrics&&Math.abs(g.cy-(mode==='widget'?340:213))<=1)return '';
+            if(options.nightMetrics&&Math.abs(g.cy-341)<=1)return '';
+            const parts=g2.items.map(r=>r[0]==='i'?{icon:r[3]}:val(normalize(state.readings==='off-wrist'&&name==='pulse'&&r[5]===42?'—':r[7]),fontSize(r[5]),hex(r[6])));
+            const cy=Math.abs(g.cy-143)<=1?105+L.captionOffset:g.cy;
+            return row((g2.start+g2.end)/2,cy,parts);
+          }).join('');
+        }).join('');
+        return moved+records.map(r=>{
+          if(rowRecords.has(r))return '';
+          if(r[0]==='t'){
+            const [,x,y,w,h,size,color,v]=r;
+            if(!v||options.skipHeader&&y<160||options.skipActions&&v.includes('›')||options.skipRanges&&y===174||state.readings==='off-wrist'&&name==='pulse'&&y<130&&size===42)return '';
+            if(options.noRecovery&&y>=340&&y<=401)return '';
+            if(options.weatherMetrics&&v==='km/h')return '';
+            if(options.nightMetrics&&y===369)return '';
+            let cx=x+w/2,cy=y+h/2;
+            if(x===35&&w===47)cx=76.5;
+            if(name==='sleep'&&mode==='widget'&&y>=294&&y<405)cx+=18;
+            if(Math.abs(cy-143)<1)cy=105+L.captionOffset;
+            if(name==='vitals-trends'&&y===369)cy=341+L.captionOffset;
+            if(name==='pulse'&&['MIN','AVG','MAX'].includes(v))cy=406;
+            return text(cx,cy,normalize(v),fontSize(size),hex(color));
+          }
+          if(r[0]==='i'){
+            if(options.skipHeader&&r[2]<160)return '';
+            if(r[3].startsWith('clock/'))return '';
+            const a=assets[r[3]],size=L.captionIcon*(optical[symbolName(r[3])]??1);
+            return pictogram(r[3],r[1]+(a[0]-size)/2,r[2]+(a[1]-size)/2,size,L.captionIcon);
+          }
+          if(r[0]==='c'){
+            const shift=name==='sleep'&&mode==='widget'?18:0,trend=r[1]===86;
+            return `<g transform="translate(${r[1]+shift+(trend?14:0)} ${r[2]}) scale(${trend?288/302:1} 1)">${r[3].map(([x,y,x2,y2,c,w])=>line(x,y,x2,y2,hex(c),w)).join('')}</g>`;
+          }
+          return '';
+        }).join('');
+      }
+      function vitalsHeader(){return title('VITALS')+metric(146,105,[icon('lungs'),quantity(reading('98'),'%')],'LAST SpO₂')+metric(320,105,[icon('thermometer'),quantity(reading('33.4'),'°C')],'SKIN');}
+      function vitalsBody(detail){
+        const cy=detail?242:340;
+        let s=metric(146,cy,[icon('heart'),quantity(reading('52'),'BPM')],'RESTING')+metric(320,cy,[val(reading('24'))],'STRESS');
+        s+=row(233,detail?340:418,[icon('bed',26),val(reading('7h 42m'),T.body,C.soft)]);
+        if(detail)s+=row(146,177,[icon('clock',18),val(empty()?'—':'1 MIN AGO',T.axis,C.soft)])+row(320,177,[icon('clock',18),val(empty()?'—':'5 MIN AGO',T.axis,C.soft)])+line(100,371,366,371)+text(233,400,'NIGHT TRENDS ›',T.body,C.ink);
+        return s;
+      }
+      function outsideMetrics(detail){
+        const cy=detail?213:340;
+        return metric(146,cy,[icon('wind'),quantity(phone()?'12':'—','km/h')],'WIND')+
+          metric(320,cy,[icon('umbrella'),quantity(phone()?'20':'—','%')],'RAIN');
+      }
+      function nightMetrics(){
+        const valid=phone()&&!empty();
+        return metric(146,341,[icon('lungs'),quantity(valid?'14.2':'—','/min')],'BREATHING')+
+          metric(320,341,[icon('thermometer'),quantity(valid?'+0.2':'—','°C')],'SKIN Δ');
+      }
+      function chart(x,y,w,h,values,{lo,hi,labels,bars=false,unit='',color=C.soft}={}){
+        let s='';
+        for(let i=0;i<3;i++){const v=hi-i*(hi-lo)/2,yy=y+i*h/2;s+=line(x,yy,x+w,yy)+text(x-12,yy,String(Number(v.toFixed(1))),T.axis,C.soft,'end');}
+        if(unit)s+=text(x,y-20,unit,T.axis,C.soft,'start');
+        const points=values.map((v,i)=>v===null?null:[x+i*w/(values.length-1),y+h-(v-lo)/(hi-lo)*h]);
+        for(let i=0;i<points.length;i++){const p=points[i];if(!p)continue;if(bars)s+=rect(p[0]-6,p[1],12,y+h-p[1],color);else if(i>0&&points[i-1])s+=line(...points[i-1],...p,color,2);else s+=`<circle cx="${p[0]}" cy="${p[1]}" r="2" fill="${color}"/>`;}
+        labels.forEach(([at,label])=>s+=text(x+at*w,y+h+22,label,T.axis));
+        return s;
+      }
+      function activity(detail){
+        let s=title('ACTIVITY')+metric(233,105,[icon('heart'),val(reading('74'))],empty()?'PAI · NOT RECORDED':'PAI · +12 TODAY');
+        if(!detail)return s+metric(233,329,[{icon:'face/steps'},val(reading('6482'))],empty()?'NO RECORDED STEPS':'OF 10000 STEPS')+`<g data-step-progress>${rect(117,397,232,4,C.line,2)+(empty()?'':rect(117,397,150,4,C.soft,2))}</g>`+text(233,427,empty()?'STAND HOURS —':'3 OF 12 STAND HOURS',T.axis);
+        s+=text(233,185,'DAILY PAI',T.body);
+        s+=chart(104,208,258,76,empty()?Array(7).fill(null):[9,15,0,18,8,14,12],{lo:0,hi:20,labels:[[0,'26 NOV'],[1,'02 DEC']],bars:true});
+        if(empty())s+=text(233,246,'NO HISTORY',T.body);
+        s+=metric(146,353,[quantity(reading('4.8'),'km')],'DISTANCE')+metric(320,353,[quantity(reading('320'),'kcal')],'ENERGY')+text(233,430,empty()?'FAT-BURN —':'FAT-BURN · 36 min',T.axis);
+        return s;
+      }
+      function temperature(){
+        let s=title('SKIN TEMPERATURE')+metric(233,105,[icon('thermometer'),val(reading('33.4')),val('°C',T.body,C.soft)],empty()?'NOT RECORDED':'5 MIN AGO · SKIN');
+        s+=chart(100,218,272,112,empty()?Array(13).fill(null):[33.1,33.2,33.2,33.3,null,null,33.2,33.3,33.3,33.4,33.3,33.4,33.4],{lo:32,hi:34,labels:[[0,'09:40'],[1,'10:40']],unit:'°C'});
+        s+=text(233,385,empty()?'NO HISTORY':'5 min AVERAGES',T.axis)+text(233,418,'NOT CORE TEMPERATURE',T.axis);
+        return s;
+      }
+      function glance(name){
+        const page=state.pages[name],detail=page!=='glance',missing=empty(),noPhone=!phone();
+        let s='';
+        if(name==='pulse'){
+          s=scene(detail?`pulse`:name,detail?`${state.range}-detail`:'widget',missing,{skipRanges:detail});
+        }
+        if(name==='outside'){
+          s=scene(page==='forecast'?'outside-forecast':'outside',detail?'detail':'widget',noPhone,{skipActions:true,weatherMetrics:page!=='forecast'});
+          if(page!=='forecast')s+=outsideMetrics(detail);
+          if(page==='details')s+=text(233,350,'HOURLY ›',T.body,C.ink)+line(92,367,374,367)+text(233,393,'WATCH WEATHER',T.body);
+          if(noPhone&&page==='glance')s+=text(233,285,'NO RECENT WEATHER',T.axis);
+        }
+        if(name==='vitals'){
+          if(page==='trends')s=scene('vitals-trends','detail',missing||noPhone,{nightMetrics:true})+nightMetrics();
+          else if(page==='temperature')s=temperature();
+          else s=vitalsHeader()+vitalsBody(detail);
+        }
+        if(name==='sleep'){
+          s=scene(page==='week'?'sleep-week':'sleep',detail?'detail':'widget',missing||page==='week'&&noPhone,{skipActions:true});
+          // Local sleep is independent of the still-unfinished overnight bridge.
+          if(noPhone&&page==='details'){
+            s=scene('sleep','detail',missing,{skipActions:true,noRecovery:true})+text(233,357,'NIGHT PULSE —',T.axis)+text(233,389,'NIGHT HRV —',T.axis);
+          }
+          if(page==='details')s+=text(233,420,'7 NIGHTS ›',T.body,C.ink);
+        }
+        if(name==='activity')s=activity(detail);
+        if(!detail)s+=clock();
+        return base(name+' · '+page,s);
+      }
+      function actions(name){
+        const page=state.pages[name];
+        if(name==='pulse'&&page==='details')return ['1h','6h','day'].map((p,i)=>`<button class="watch-action range cursor-interaction" style="left:${17.8+i*21.46}%" data-range="${p}" aria-label="Heart rate ${p==='day'?'day':p==='1h'?'last hour':'last six hours'}" aria-pressed="${state.range===p}">${state.range===p?'[':''}${p==='day'?'DAY':p==='1h'?'1 h':'6 h'}${state.range===p?']':''}</button>`).join('');
+        if(page==='glance')return `<button class="watch-action chart cursor-interaction" data-open="${name}" data-view="details" aria-label="Open ${name} details"></button>`;
+        if(name==='outside'&&page==='details')return '<button class="watch-action link cursor-interaction" style="top:69%" data-open="outside" data-view="forecast" aria-label="Open hourly forecast plots"></button>';
+        if(name==='vitals'&&page==='details')return '<button class="watch-action link cursor-interaction" data-open="vitals" data-view="trends" aria-label="Open night trends"></button>';
+        if(name==='sleep'&&page==='details')return '<button class="watch-action link cursor-interaction" style="top:86%" data-open="sleep" data-view="week" aria-label="Open seven-night plots"></button>';
+        return '';
+      }
+      function render(){
+        root.querySelector('#still-rework-readings').value=state.readings;root.querySelector('#still-rework-aod').checked=state.aod;
+        root.querySelector('#still-rework-status').textContent=state.aod?'Illustrative always-on faces · glances retain their active layout':state.readings==='local'?'Illustrative local data · all phone-fed weather and overnight summaries unavailable':state.readings==='missing'?'Missing health data · phone-fed weather remains independent':state.readings==='off-wrist'?'Off-wrist example · last pulse hidden; recorded history retained':'Illustrative values · original plots restored · temperature access needs firmware check';
+        for(const node of root.querySelectorAll('[data-screen]')){const name=node.dataset.screen;node.innerHTML=Object.hasOwn(state.pages,name)?glance(name)+actions(name):face(name);}
+        for(const select of root.querySelectorAll('[data-page]'))select.value=state.pages[select.dataset.page];
+        root.querySelector('#still-rework-home-mapping').textContent=state.homeMetric==='Last pulse'?'Last pulse and steps, with the original pictograms.':state.homeMetric==='PAI'?'PAI total and steps; daily PAI history lives in Activity.':'Reported fat-burning minutes and steps.';
+      }
+      function save(){window.openai?.setWidgetState?.({modelContent:JSON.parse(JSON.stringify(state)),privateContent:null})?.catch?.(()=>{});}
+      root.querySelector('#still-rework-readings').addEventListener('change',e=>{state.readings=e.target.value;render();save();});
+      root.querySelector('#still-rework-aod').addEventListener('change',e=>{state.aod=e.target.checked;render();save();});
+      for(const select of root.querySelectorAll('[data-page]'))select.addEventListener('change',e=>{state.pages[e.target.dataset.page]=e.target.value;render();save();});
+      root.addEventListener('click',e=>{
+        const range=e.target.closest('[data-range]'),open=e.target.closest('[data-open]');
+        if(range){state.range=range.dataset.range;render();save();}
+        else if(open){state.pages[open.dataset.open]=open.dataset.view;render();save();}
+      });
+      window.addEventListener('openai:set_globals',e=>{restore(e.detail?.globals?.widgetState?.modelContent);render();});
+      render();
+      if(globalThis.Tweak){const tweak=new Tweak({container:root.querySelector('#still-rework-home-options'),onChange:()=>{render();save();}});tweak.addSelect(state,'homeMetric',{label:'Left metric',options:['Last pulse','PAI','Activity minutes']});}
+    })();
+  </script>
+</div>
