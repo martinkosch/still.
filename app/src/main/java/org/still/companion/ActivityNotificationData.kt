@@ -8,10 +8,10 @@ import java.text.NumberFormat
 import java.util.Locale
 
 enum class NotificationMetric(val label: String) {
-    STEPS("Watch steps"), SLEEP("Sleep duration"), PULSE("Heart rate"), STRESS("Stress"),
-    PHONE_STEPS("Phone steps"), WORKOUT("Workout time"), PAI("PAI today"), INTENSITY("Intensity minutes"),
-    RESTING("Resting heart rate"), AVERAGE_PULSE("Average heart rate"), OXYGEN("Blood oxygen"), HRV("HRV"), RESPIRATION("Respiratory rate"),
-    SLEEP_SCORE("Sleep score"), WRIST_TEMPERATURE("Wrist temperature"), VO2("VO₂ max estimate"), BATTERY("Watch battery"),
+    STEPS("Watch steps"), SLEEP("Sleep duration"), INTENSITY("Intensity minutes"), AVERAGE_PULSE("Average heart rate"),
+    WORKOUT("Workout time"), RESTING("Resting heart rate"), PHONE_STEPS("Phone steps"), PAI("PAI today"),
+    SLEEP_SCORE("Sleep score"), HRV("HRV"), STRESS("Stress"), OXYGEN("Blood oxygen"), RESPIRATION("Respiratory rate"),
+    WRIST_TEMPERATURE("Wrist temperature"), VO2("VO₂ max estimate"), PULSE("Recent pulse"), BATTERY("Watch battery"),
 }
 
 internal data class NotificationLayout private constructor(val order: List<NotificationMetric>, val hidden: Set<NotificationMetric>) {
@@ -40,10 +40,13 @@ internal data class NotificationLayout private constructor(val order: List<Notif
             val newMetrics = NotificationMetric.entries.filterNot { it in known }
             val merged = if (known.lastOrNull() == NotificationMetric.BATTERY)
                 known.dropLast(1) + newMetrics + NotificationMetric.BATTERY else known + newMetrics
-            return NotificationLayout(merged, parse(hidden).toSet())
+            val hiddenMetrics = if (order == null && hidden == null) setOf(NotificationMetric.PULSE) else parse(hidden).toSet()
+            return NotificationLayout(merged, hiddenMetrics)
         }
     }
 }
+
+private const val RECENT_PULSE_MS = 15 * STEP_MINUTE_MS
 
 /** Values are from a single watch and local calendar day. Null is not zero. */
 data class NotificationDaily(
@@ -57,7 +60,15 @@ data class NotificationDaily(
     val hrvMs: Double? = null,
     val averageBpm: Double? = null,
     val measurements: Map<NotificationMetric, Double> = emptyMap(),
-)
+    val latestBpmAt: Long? = null,
+) {
+    internal val pulseExpiresAt get() = latestBpmAt?.plus(RECENT_PULSE_MS)
+
+    internal fun freshPulse(now: Long): Int? {
+        val at = latestBpmAt ?: return null
+        return latestBpm?.takeIf { it in 1..254 && now >= at && now - at < RECENT_PULSE_MS }
+    }
+}
 
 data class NotificationWorkout(val start: Long, val end: Long)
 data class NotificationMetricValue(val metric: NotificationMetric, val value: String)
@@ -98,16 +109,27 @@ fun notificationDaily(intervals: List<ActivityRecord>, intensity: List<Point>, p
     val steps = activity[Metric.STEPS]?.value?.toLong()
     fun latest(points: List<Point>, valid: (Double) -> Boolean) =
         timelinePoints(points.filter { it.at <= now && valid(it.value) }, day).lastOrNull()?.value
-    return NotificationDaily(steps, latest(intensity) { it in 0.0..1500.0 }?.toLong(),
-        latest(pai) { it.isFinite() && it >= 0 }, notificationWorkoutMillis(workouts, day, now),
-        latest(resting) { it in 1.0..254.0 }?.toInt(), sleepMinutes,
-        pulse.lastOrNull()?.value?.toInt(), latest(hrv) { it.isFinite() && it > 0 },
-        pulse.takeIf { it.size > 1 }?.map { it.value }?.average())
+    val lastPulse = pulse.lastOrNull()
+    return NotificationDaily(
+        steps = steps,
+        intensityMinutes = latest(intensity) { it in 0.0..1500.0 }?.toLong(),
+        paiToday = latest(pai) { it.isFinite() && it >= 0 },
+        workoutMillis = notificationWorkoutMillis(workouts, day, now),
+        restingBpm = latest(resting) { it in 1.0..254.0 }?.toInt(),
+        sleepMinutes = sleepMinutes,
+        latestBpm = lastPulse?.value?.toInt(),
+        hrvMs = latest(hrv) { it.isFinite() && it > 0 },
+        averageBpm = pulse.takeIf { it.size > 1 }?.map { it.value }?.average(),
+        latestBpmAt = lastPulse?.at,
+    )
 }
 
 /** The battery percentage remains a unit, not part of the numeric typography. */
 const val BATTERY_UNIT = "\u00a0%"
-fun notificationValues(daily: NotificationDaily?, battery: Int?, locale: Locale, phoneSteps: Long? = null): List<NotificationMetricValue> {
+fun notificationValues(
+    daily: NotificationDaily?, battery: Int?, locale: Locale, phoneSteps: Long? = null,
+    now: Long = System.currentTimeMillis(),
+): List<NotificationMetricValue> {
     val integers = NumberFormat.getIntegerInstance(locale)
     val decimals = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 }
     fun longValue(metric: NotificationMetric, number: Long?): NotificationMetricValue? =
@@ -120,7 +142,7 @@ fun notificationValues(daily: NotificationDaily?, battery: Int?, locale: Locale,
             "${integers.format(minutes / 60)}h ${integers.format(minutes % 60)}m") },
         daily?.workoutMillis?.takeIf { it > 0 }?.let { NotificationMetricValue(NotificationMetric.WORKOUT, if (it < 60_000) "<1" else integers.format(it / 60_000)) },
         longValue(NotificationMetric.RESTING, daily?.restingBpm?.takeIf { it in 1..254 }?.toLong()),
-        longValue(NotificationMetric.PULSE, daily?.latestBpm?.takeIf { it in 1..254 }?.toLong()),
+        longValue(NotificationMetric.PULSE, daily?.freshPulse(now)?.toLong()),
         daily?.averageBpm?.takeIf { it in 1.0..254.0 }?.let { NotificationMetricValue(NotificationMetric.AVERAGE_PULSE, integers.format(it)) },
         daily?.hrvMs?.takeIf { it.isFinite() && it > 0 }?.let { NotificationMetricValue(NotificationMetric.HRV, integers.format(it)) },
         daily?.paiToday?.takeIf { it.isFinite() && it >= 0 }?.let { NotificationMetricValue(NotificationMetric.PAI, integers.format(it)) },
@@ -133,7 +155,7 @@ fun notificationValues(daily: NotificationDaily?, battery: Int?, locale: Locale,
         }
         NotificationMetricValue(metric, format.format(value))
     }
-    return NotificationLayout.decode().values(core + extra)
+    return (core + extra).sortedBy { it.metric.ordinal }
 }
 
 fun collapsedNotificationValues(values: List<NotificationMetricValue>): List<NotificationMetricValue> =

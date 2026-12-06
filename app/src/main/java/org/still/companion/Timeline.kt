@@ -153,7 +153,7 @@ internal fun visiblePlotBuckets(buckets: List<PlotBucket>, range: Range): List<P
     return buckets.subList(first, end)
 }
 
-internal fun selectPlotBucket(buckets: List<PlotBucket>, at: Long, snap: Boolean): PlotBucket? {
+internal fun selectPlotBucket(buckets: List<PlotBucket>, at: Long, snap: Boolean, gapMs: Long = PLOT_GAP_MS): PlotBucket? {
     val index = buckets.binarySearch {
         when {
             it.range.until <= at -> -1
@@ -166,13 +166,41 @@ internal fun selectPlotBucket(buckets: List<PlotBucket>, at: Long, snap: Boolean
     val insertion = index.inv()
     fun distance(bucket: PlotBucket) = maxOf(bucket.firstAt - at, at - bucket.lastAt, 0)
     return listOfNotNull(buckets.getOrNull(insertion - 1), buckets.getOrNull(insertion))
-        .minByOrNull(::distance)?.takeIf { distance(it) <= PLOT_GAP_MS / 2 }
+        .minByOrNull(::distance)?.takeIf { distance(it) <= gapMs / 2 }
 }
+
+/** Only extend pulse or stress lines when several recorded intervals establish a cadence. */
+internal fun plotConnectionGap(metric: Metric, buckets: List<PlotBucket>): Long {
+    val maxMinutes = when (metric) {
+        Metric.HEART -> 30
+        Metric.STRESS -> 60
+        else -> return PLOT_GAP_MS
+    }
+    val matches = IntArray(maxMinutes + 1)
+    var before = 0L
+    var previous = 0L
+    for (index in 1 until buckets.size) {
+        val gap = buckets[index].firstAt - buckets[index - 1].lastAt
+        val shortest = minOf(before, previous, gap)
+        val longest = maxOf(before, previous, gap)
+        if (shortest >= PLOT_GAP_MS && longest <= maxMinutes * STEP_MINUTE_MS && longest - shortest <= shortest / 3) {
+            val middle = before + previous + gap - shortest - longest
+            matches[((middle + STEP_MINUTE_MS / 2) / STEP_MINUTE_MS).toInt()]++
+        }
+        before = previous
+        previous = gap
+    }
+    val cadence = matches.indices.maxBy { matches[it] }
+    return if (matches[cadence] == 0) PLOT_GAP_MS else cadence * STEP_MINUTE_MS * 8 / 5
+}
+
+internal fun stepRunningTotals(buckets: List<PlotBucket>): List<Double> =
+    buckets.runningFold(0.0) { total, bucket -> total + bucket.total }
 
 internal data class PlotMark(val at: Long, val value: Double, val connected: Boolean)
 
 /** Reduce drawing work to the visible columns while keeping readings and gaps independent of zoom. */
-internal fun plotMarks(buckets: List<PlotBucket>, axis: TimelineAxis, columns: Int): List<PlotMark> {
+internal fun plotMarks(buckets: List<PlotBucket>, axis: TimelineAxis, columns: Int, gapMs: Long = PLOT_GAP_MS): List<PlotMark> {
     if (axis.calendarZone != null) return buckets.mapIndexed { index, bucket ->
         PlotMark(bucket.center, bucket.mean, buckets.getOrNull(index - 1)?.range?.until == bucket.range.from)
     }
@@ -189,7 +217,7 @@ internal fun plotMarks(buckets: List<PlotBucket>, axis: TimelineAxis, columns: I
     for (index in 1 until buckets.size) {
         val next = buckets[index]
         val nextColumn = column(next.center)
-        val gap = next.firstAt - lastAt > PLOT_GAP_MS
+        val gap = next.firstAt - lastAt > gapMs
         if (nextColumn == currentColumn) {
             total += next.total
             count += next.count

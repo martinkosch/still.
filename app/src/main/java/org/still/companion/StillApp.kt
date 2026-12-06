@@ -5,6 +5,12 @@ import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -30,6 +36,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -84,7 +91,7 @@ private val Rem = Color(0xFF9BBCAD)
 private val Light = Color(0xFF628F80)
 private val Deep = Color(0xFF436E61)
 private val scheme = darkColorScheme(primary = Sage, onPrimary = Forest, background = Forest, onBackground = TextGreen, surface = SurfaceGreen, onSurface = TextGreen, onSurfaceVariant = Secondary, outline = Line, secondary = Secondary, secondaryContainer = SurfaceGreen, onSecondaryContainer = TextGreen, surfaceVariant = SurfaceGreen)
-private val valueStyle = TextStyle(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
+private val valueStyle = TextStyle(fontSize = 33.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
 private val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
 private val clockFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 private fun time(at: Long, zone: ZoneId) = Instant.ofEpochMilli(at).atZone(zone).format(clockFormat)
@@ -96,6 +103,22 @@ private enum class ActivityPeriod(val trendPeriod: Period?) {
 }
 private data class InventoryState(val watches: List<Watch>? = null, val loading: Boolean = true, val error: Boolean = false)
 private data class LoadState(val request: Request? = null, val snapshot: Snapshot? = null, val loading: Boolean = true, val error: Boolean = false)
+private data class ActivityPage(
+    val range: Range,
+    val swipe: Int,
+    val charts: List<Trend>,
+    val day: Daily?,
+    val sleepOnlyRespiration: Boolean,
+    val watch: Watch?,
+    val inventory: InventoryState,
+    val phoneSteps: Boolean,
+    val hasData: Boolean,
+    val loading: Boolean,
+    val dataError: Boolean,
+    val stopped: Boolean,
+    val cursors: MutableMap<Metric, Long>,
+    val sleepCursors: MutableMap<Long, Long>,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,6 +150,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         var dateText by rememberSaveable { mutableStateOf<String?>(null) }
         var calendarClock by remember { mutableStateOf(ZoneId.systemDefault().let { LocalDate.now(it) to it }) }
         var periodText by rememberSaveable { mutableStateOf(ActivityPeriod.DAY.name) }
+        var dateSwipe by remember { mutableIntStateOf(0) }
         // Selection is stored in private preferences, never in saved-state bundles.
         var selection by remember { mutableStateOf(preferences.selection()) }
         val selectedId = selection.id
@@ -450,36 +474,62 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                             onRefresh = { refreshLocal(fromPull = true) },
                             modifier = Modifier.fillMaxWidth().weight(1f),
                         ) {
-                            LazyColumn(
-                                Modifier.fillMaxSize().swipePeriod { shiftDate(it) },
-                                contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 20.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                if (inventory.error || dataError) item("errors") {
-                                    ReadErrors(inventory.error, dataError, snapshot != null) { refreshLocal() }
-                                }
-                                if (historyStopped) item("stopped") { Notice("Loading stopped. Use Refresh to try again.") }
-                                if (watch == null && !showPhoneSteps) item("watch") {
-                                    when {
-                                        inventory.error -> Notice("Watch status unavailable.")
-                                        knownWatches == null || inventory.loading -> Notice("Loading watch…")
-                                        else -> Panel(Modifier.fillMaxWidth()) {
-                                            Text(if (knownWatches.isEmpty()) "No watch paired" else "Choose a watch", style = MaterialTheme.typography.titleMedium)
-                                            Button(onClick = ::openDevice, modifier = Modifier.fillMaxWidth()) { Text("Open Device settings") }
-                                        }
+                            val page = ActivityPage(activityRange, dateSwipe, activityCharts, daily.takeUnless { history },
+                                daily.sleepOnlyRespiration, watch, inventory, showPhoneSteps, snapshot != null, loading, dataError,
+                                historyStopped, cursors, sleepCursors)
+                            AnimatedContent(
+                                targetState = page,
+                                modifier = Modifier.fillMaxSize().clipToBounds().swipePeriod { delta ->
+                                    if (delta < 0 || !currentActivity) {
+                                        dateSwipe++
+                                        shiftDate(delta)
                                     }
-                                } else if (loading && snapshot == null) {
-                                    item("loading") { Notice("Reading local data…") }
-                                } else {
-                                    val dailyActivity = daily.takeUnless { history }
-                                    activityCards(
-                                        activityCharts, dailyActivity, zone, today, layout, cursors, sleepCursors,
-                                        daily.sleepOnlyRespiration, loading, guides, watch?.let { { workoutsOpen = true } },
-                                        if (dailyActivity != null && watch != null && snapshot != null &&
-                                            dailyActivity.readings[Metric.SLEEP]?.availability != Availability.UNSUPPORTED) {
-                                            { VitalsPanel(repository, watch.id, dailyActivity.day, zone, healthRevision) }
-                                        } else null,
-                                    ) { detail = it }
+                                },
+                                transitionSpec = {
+                                    if (initialState.swipe == targetState.swipe) EnterTransition.None togetherWith ExitTransition.None
+                                    else {
+                                        val direction = if (targetState.range.from > initialState.range.from)
+                                            AnimatedContentTransitionScope.SlideDirection.Left else AnimatedContentTransitionScope.SlideDirection.Right
+                                        slideIntoContainer(direction, tween(180)) togetherWith slideOutOfContainer(direction, tween(180))
+                                    }
+                                },
+                                contentKey = { it.range },
+                                label = "Activity date",
+                            ) { shown ->
+                                LazyColumn(
+                                    Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    if (shown.inventory.error || shown.dataError) item("errors") {
+                                        ReadErrors(shown.inventory.error, shown.dataError, shown.hasData) { refreshLocal() }
+                                    }
+                                    if (shown.stopped) item("stopped") { Notice("Loading stopped. Use Refresh to try again.") }
+                                    if (shown.watch == null && !shown.phoneSteps) item("watch") {
+                                        val watches = shown.inventory.watches
+                                        when {
+                                            shown.inventory.error -> Notice("Watch status unavailable.")
+                                            watches == null || shown.inventory.loading -> Notice("Loading watch…")
+                                            else -> Panel(Modifier.fillMaxWidth()) {
+                                                Text(if (watches.isEmpty()) "No watch paired" else "Choose a watch", style = MaterialTheme.typography.titleMedium)
+                                                Button(onClick = ::openDevice, modifier = Modifier.fillMaxWidth()) { Text("Open Device settings") }
+                                            }
+                                        }
+                                    } else if (shown.loading && !shown.hasData) {
+                                        item("loading") { Notice("Reading local data…") }
+                                    } else {
+                                        val night = shown.day
+                                        val shownWatch = shown.watch
+                                        activityCards(
+                                            shown.charts, night, zone, today, layout, shown.cursors, shown.sleepCursors,
+                                            shown.sleepOnlyRespiration, shown.loading, guides,
+                                            shownWatch?.let { { if (shown.range == activityRange) workoutsOpen = true } },
+                                            if (night != null && shownWatch != null && shown.hasData &&
+                                                night.readings[Metric.SLEEP]?.availability != Availability.UNSUPPORTED) {
+                                                { VitalsPanel(repository, shownWatch.id, night.day, zone, healthRevision) }
+                                            } else null,
+                                        ) { if (shown.range == activityRange) detail = it }
+                                    }
                                 }
                             }
                         }
@@ -670,10 +720,11 @@ private fun ActivityCardContent(
     chart: Trend, daily: Daily?, zone: ZoneId, today: LocalDate, loading: Boolean,
     cursors: MutableMap<Metric, Long>, sleepCursors: MutableMap<Long, Long>, guides: PlotGuides?,
     showSleepStages: Boolean, expanded: Boolean = false,
+    title: String? = null, onDetails: (() -> Unit)? = null,
 ) {
     InteractiveTimeline(
         chart, zone, cursors, calendar = daily == null, loading = loading, expanded = expanded,
-        today = today, dayReading = daily?.readings?.get(chart.metric), guides = guides,
+        today = today, dayReading = daily?.readings?.get(chart.metric), guides = guides, title = title, onDetails = onDetails,
     )
     if (showSleepStages && chart.metric == Metric.SLEEP && daily?.sleep != null) {
         HorizontalDivider(color = Line)
@@ -751,6 +802,7 @@ private fun InteractiveTimeline(
     chart: Trend, zone: ZoneId, cursors: MutableMap<Metric, Long>, calendar: Boolean = false,
     loading: Boolean = false, expanded: Boolean = false, today: LocalDate? = null,
     referenceBand: TypicalRange? = null, dayReading: Reading? = null, guides: PlotGuides? = null,
+    title: String? = null, onDetails: (() -> Unit)? = null,
 ) {
     val (metric, range, points) = chart
     val steps = metric.isSteps
@@ -773,6 +825,10 @@ private fun InteractiveTimeline(
     val viewport = remember(fullAxis, zoom) { fullAxis.crop(zoom) }
     val axis = remember(viewport, fullAxis) { TimelineAxis(viewport, fullAxis.calendarZone) }
     val visible = remember(buckets, viewport) { visiblePlotBuckets(buckets, viewport) }
+    val gapMs = remember(metric, buckets) { plotConnectionGap(metric, buckets) }
+    val cumulative = remember(daySteps, buckets) {
+        if (daySteps && buckets.isNotEmpty()) stepRunningTotals(buckets) else emptyList()
+    }
     val target = cursors[metric]?.takeIf { it in viewport }
     fun setTarget(at: Long?) {
         if (at == null) cursors.remove(metric) else cursors[metric] = at
@@ -782,7 +838,7 @@ private fun InteractiveTimeline(
         setTarget(null)
     }
 
-    val selected = if (target == null) visible.lastOrNull() else selectPlotBucket(visible, target, snap = !bars && !calendarSlots)
+    val selected = if (target == null) visible.lastOrNull() else selectPlotBucket(visible, target, snap = !bars && !calendarSlots, gapMs = gapMs)
     val at = selected?.let { if (bars) it.range.from else it.center } ?: target
     val useDayReading = dayReading != null && target == null && (daySteps || viewport == range)
     val value = if (useDayReading) dayReading?.value else selected?.let { if (bars) it.total else it.mean }
@@ -807,42 +863,41 @@ private fun InteractiveTimeline(
         }
     }
 
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Text(value?.let { formatValue(metric, it) } ?: "—", style = valueStyle, color = TextGreen)
-        if (metric != Metric.SLEEP && !steps && metric.unit.isNotBlank()) {
-            Text(metric.unit, color = Secondary, style = MaterialTheme.typography.labelMedium)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (title != null) Text(title, color = Secondary, style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(value?.let { formatValue(metric, it) } ?: "—", Modifier.alignByBaseline(), style = valueStyle, color = TextGreen)
+                if (metric != Metric.SLEEP && !steps && metric.unit.isNotBlank()) {
+                    Text(metric.unit, Modifier.alignByBaseline(), color = Secondary, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            Text(caption, color = Secondary, style = MaterialTheme.typography.bodySmall)
         }
-        Spacer(Modifier.weight(1f))
-        when {
-            viewport != range -> TextButton(onClick = ::resetZoom) { Text("Reset zoom") }
-            target != null -> TextButton(onClick = { setTarget(null) }) { Text(if (daySteps) "Day total" else "Latest") }
-            expanded && fit != range -> TextButton(onClick = { zoom = fullAxis.window(fit) }) { Text("Fit data") }
-        }
-    }
-    Text(caption, color = Secondary, style = MaterialTheme.typography.bodySmall)
-    if (daySteps && guides != null && dayReading?.value != null) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LinearProgressIndicator(
-                progress = { (dayReading.value / guides.stepGoal).coerceIn(0.0, 1.0).toFloat() },
-                modifier = Modifier.weight(1f).height(3.dp), color = Gold, trackColor = Line,
-            )
-            Text("Daily goal · ${metricValueWithUnit(metric, guides.stepGoal.toDouble())}", color = Secondary,
-                style = MaterialTheme.typography.labelSmall)
+        Column(horizontalAlignment = Alignment.End) {
+            if (onDetails != null) TextButton(onClick = onDetails) { Text("Details") }
+            when {
+                viewport != range -> TextButton(onClick = ::resetZoom) { Text("Reset zoom") }
+                target != null -> TextButton(onClick = { setTarget(null) }) { Text(if (daySteps) "Day total" else "Latest") }
+                expanded && fit != range -> TextButton(onClick = { zoom = fullAxis.window(fit) }) { Text("Fit data") }
+            }
         }
     }
     if (buckets.isEmpty()) return
     if (expanded && steps) {
-        Text(if (daySteps) "Steps per hour" else "Steps per day", color = Secondary, style = MaterialTheme.typography.labelMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            if (daySteps) Text("Running total", color = Gold, style = MaterialTheme.typography.labelSmall)
+            Text(if (daySteps) "Steps per hour" else "Steps per day", color = Secondary, style = MaterialTheme.typography.labelSmall)
+        }
     }
 
     val lastDay = Instant.ofEpochMilli(range.until - 1).atZone(zone).toLocalDate()
-    val guide = guides?.forMetric(metric, minOf(lastDay, today ?: lastDay), calendar)
-    val bandLow = guide?.low ?: referenceBand?.low
-    val bandHigh = guide?.high ?: referenceBand?.high
+    val guide = guides?.forMetric(metric, minOf(lastDay, today ?: lastDay), calendar || daySteps)
+    val bandLow = guide?.low?.takeUnless { daySteps } ?: referenceBand?.low
+    val bandHigh = guide?.high?.takeUnless { daySteps } ?: referenceBand?.high
+    val cumulativeTicks = remember(cumulative, guide) {
+        cumulative.lastOrNull()?.let { plotTicks(0.0, maxOf(it, guide?.low ?: 0.0), wholeNumbers = true) }.orEmpty()
+    }
     val ticks = remember(buckets, metric, bars, bandLow, bandHigh) {
         val low = minOf(buckets.minOf { if (bars) it.total else it.mean }, bandLow ?: Double.POSITIVE_INFINITY)
         val high = maxOf(buckets.maxOf { if (bars) it.total else it.mean }, bandHigh ?: Double.NEGATIVE_INFINITY)
@@ -857,7 +912,7 @@ private fun InteractiveTimeline(
     }
     var columns by remember { mutableIntStateOf(200) }
     val density = LocalDensity.current
-    val marks = remember(visible, axis, columns, bars) { if (bars) emptyList() else plotMarks(visible, axis, columns) }
+    val marks = remember(visible, axis, columns, bars, gapMs) { if (bars) emptyList() else plotMarks(visible, axis, columns, gapMs) }
     fun move(delta: Int): Boolean {
         val current = selected?.center ?: target ?: viewport.from
         val next = if (delta < 0) visible.lastOrNull { it.center < current } else visible.firstOrNull { it.center > current }
@@ -865,7 +920,8 @@ private fun InteractiveTimeline(
         setTarget(next.center.coerceIn(viewport.from, viewport.until - 1))
         return true
     }
-    PlotWithAxis(ticks, if (expanded) 170.dp else 112.dp, labels = { PlotTimeLabels(axis, calendar, range, zone) }) { modifier, inset ->
+    PlotWithAxis(ticks, if (expanded) 170.dp else 112.dp,
+        labels = { PlotTimeLabels(axis, calendar, range, zone) }, leadingTicks = cumulativeTicks) { modifier, inset ->
         Canvas(modifier.onSizeChanged {
             columns = (with(density) { it.width.toDp().value } / 1.5f).toInt().coerceAtLeast(1)
         }.semantics {
@@ -888,7 +944,8 @@ private fun InteractiveTimeline(
             val bottom = size.height - top
             val weight = 1.7.dp.toPx()
             fun x(at: Long) = (axis.fraction(at) * size.width).toFloat()
-            fun y(v: Double) = top + ((ticks.first() - v) / (ticks.first() - ticks.last()) * (bottom - top)).toFloat()
+            fun y(v: Double, scale: List<Double> = ticks) =
+                top + ((scale.first() - v) / (scale.first() - scale.last()) * (bottom - top)).toFloat()
             ticks.forEach { drawLine(Line, Offset(0f, y(it)), Offset(size.width, y(it)), 1.dp.toPx()) }
             clipRect(left = 0f, top = top - weight, right = size.width, bottom = bottom + weight) {
                 if (bandLow != null && bandHigh != null && bandLow < bandHigh) {
@@ -915,8 +972,20 @@ private fun InteractiveTimeline(
                     }
                     drawPath(path, ChartGreen, style = Stroke(weight))
                 }
+                if (cumulativeTicks.isNotEmpty()) {
+                    val path = Path()
+                    buckets.forEachIndexed { index, bucket ->
+                        val before = y(cumulative[index], cumulativeTicks)
+                        val after = y(cumulative[index + 1], cumulativeTicks)
+                        val last = x(bucket.range.until)
+                        if (buckets.getOrNull(index - 1)?.range?.until != bucket.range.from) path.moveTo(x(bucket.range.from), before)
+                        path.lineTo(last, before)
+                        path.lineTo(last, after)
+                    }
+                    drawPath(path, Gold, style = Stroke(weight))
+                }
                 if (guide != null && guide.low == guide.high) {
-                    val level = y(guide.low)
+                    val level = y(guide.low, cumulativeTicks.ifEmpty { ticks })
                     drawLine(Gold, Offset(0f, level), Offset(size.width, level), 1.dp.toPx(), pathEffect =
                         androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
                 }
@@ -942,13 +1011,18 @@ private fun InteractiveTimeline(
 }
 
 @Composable
-private fun PlotWithAxis(ticks: List<Double>, height: Dp, labels: @Composable () -> Unit,
+private fun PlotWithAxis(ticks: List<Double>, height: Dp, labels: @Composable () -> Unit, leadingTicks: List<Double> = emptyList(),
                          plot: @Composable (Modifier, Dp) -> Unit) {
     val style = MaterialTheme.typography.labelSmall
     val inset = with(LocalDensity.current) { style.lineHeight.toDp() / 2 }
-    val chartHeight = maxOf(height, inset * (2 * ticks.size))
+    val chartHeight = maxOf(height, inset * (2 * maxOf(ticks.size, leadingTicks.size)))
     val format = remember { java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 3 } }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (leadingTicks.isNotEmpty()) {
+            Column(Modifier.height(chartHeight), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
+                leadingTicks.forEach { Text(format.format(it), color = Gold, style = style, maxLines = 1) }
+            }
+        }
         Column(Modifier.weight(1f)) {
             plot(Modifier.fillMaxWidth().height(chartHeight), inset)
             labels()
@@ -1066,9 +1140,8 @@ private fun LazyListScope.activityCards(
         }
         for (chart in metrics) item(chart.metric.name) {
             Panel(Modifier.fillMaxWidth()) {
-                Text(metricTitle(chart.metric, sleepOnlyRespiration), color = Secondary, style = MaterialTheme.typography.titleSmall)
-                ActivityCardContent(chart, daily, zone, today, loading, cursors, sleepCursors, guides, layout.showNight)
-                TextButton(onClick = { onMetric(chart.metric) }) { Text("Details") }
+                ActivityCardContent(chart, daily, zone, today, loading, cursors, sleepCursors, guides, layout.showNight,
+                    title = metricTitle(chart.metric, sleepOnlyRespiration), onDetails = { onMetric(chart.metric) })
             }
         }
         if (workouts != null) item("workouts") { WorkoutsCard(workouts) }

@@ -57,6 +57,8 @@ object PhoneSteps {
     private val log = LoggerFactory.getLogger(PhoneSteps::class.java)
     private val revision = MutableStateFlow(0)
     val changes = revision.asStateFlow()
+    private val liveRevision = MutableStateFlow(0)
+    val liveChanges = liveRevision.asStateFlow()
 
     private var context: Context? = null
     private var manager: SensorManager? = null
@@ -64,8 +66,13 @@ object PhoneSteps {
     private val pending = mutableMapOf<LocalDate, Long>()
     private val pendingWindows = mutableMapOf<Range, Long>()
     private var flushScheduled = false
+    private var liveUpdateScheduled = false
     private var lastPruned: LocalDate? = null
     private val flushTask = Runnable { flush() }
+    private val liveUpdateTask = Runnable {
+        liveUpdateScheduled = false
+        liveRevision.value++
+    }
 
     val running: Boolean get() = manager != null
 
@@ -88,7 +95,7 @@ object PhoneSteps {
         if (running || !shouldRecord(context)) return
         val sensors = sensorManager(context) ?: return
         val sensor = sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
-        if (sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL, 30_000_000, handler)) {
+        if (sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL, 5_000_000, handler)) {
             this.context = context.applicationContext
             manager = sensors
             previous = null
@@ -99,6 +106,8 @@ object PhoneSteps {
     @JvmStatic fun stop() {
         val sensors = manager ?: return
         sensors.unregisterListener(listener)
+        handler.removeCallbacks(liveUpdateTask)
+        liveUpdateScheduled = false
         flush()
         previous = null
         context = null
@@ -183,6 +192,10 @@ object PhoneSteps {
             val delta = phoneStepDelta(earlier, observation) ?: return
             val prior = requireNotNull(earlier)
             pending[observation.day] = (total(owner, observation.day) ?: 0L) + delta
+            if (!liveUpdateScheduled) {
+                liveUpdateScheduled = true
+                handler.postDelayed(liveUpdateTask, 750L)
+            }
             phoneStepWindow(prior, observation, delta)?.let { window ->
                 pendingWindows[window] = (pendingWindows[window] ?: 0L) + delta
             }

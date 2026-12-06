@@ -28,7 +28,7 @@ def name_of(node, package):
     return name
 
 
-def issues(root, mode=None, version_code=None):
+def issues(root, mode=None, version_code=None, extraction_id=None):
     errors = []
     if root.tag != 'manifest' or root.get('package') != APP_ID:
         errors.append('Unexpected application ID')
@@ -47,10 +47,11 @@ def issues(root, mode=None, version_code=None):
     if app.get(ANDROID+'fullBackupContent') != 'false':
         errors.append('Legacy full backup not explicitly disabled')
     ref = app.get(ANDROID+'dataExtractionRules', '')
-    # apkanalyzer may use a symbolic name or a resource ID. Decode and inspect
-    # the packaged XML separately; when numeric, the verifier reports that the
-    # resource binding must still be checked in the merged-manifest report.
-    if ref != '@xml/still_data_extraction' and not ref.startswith(('@0x', '@ref/0x')):
+    if extraction_id is None:
+        numeric_ref = ref.startswith(('@0x', '@ref/0x'))
+    else:
+        numeric_ref = ref.lower() in ('@'+extraction_id.lower(), '@ref/'+extraction_id.lower())
+    if ref != '@xml/still_data_extraction' and not numeric_ref:
         errors.append('Missing or unexpected data extraction rules reference')
     if mode == 'release':
         if app.get(ANDROID+'debuggable', 'false') != 'false':
@@ -160,13 +161,14 @@ if __name__ == '__main__':
     parser.add_argument('--mode', choices=['debug','release'])
     parser.add_argument('--version-code', type=int)
     parser.add_argument('--extraction-rules', type=Path)
+    parser.add_argument('--extraction-id')
     parser.add_argument('--inventory', type=Path)
     args = parser.parse_args()
     if args.self_test:
         self_test()
     elif args.manifest:
         root = ET.parse(args.manifest).getroot()
-        errors = issues(root, args.mode, args.version_code)
+        errors = issues(root, args.mode, args.version_code, args.extraction_id)
         if args.extraction_rules:
             errors.extend(extraction_issues(ET.parse(args.extraction_rules).getroot()))
         if args.inventory:

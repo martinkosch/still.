@@ -12,26 +12,35 @@ sdk=$(find_sdk)
 analyzer=$(find_sdk_tool "$sdk" apkanalyzer)
 signer=$(find_sdk_tool "$sdk" apksigner)
 aligner=$(find_sdk_tool "$sdk" zipalign)
+resources=$(find_sdk_tool "$sdk" aapt2)
 mkdir -p "$report"
 # Check the exact file; no output marked PASS until every command succeeds.
 "$signer" verify --verbose --print-certs "$apk" > "$report/signature.txt"
 "$aligner" -c -P 16 -v 4 "$apk" > "$report/alignment.txt"
 "$analyzer" manifest print "$apk" > "$report/manifest.xml"
-"$analyzer" resources xml --file /res/xml/still_data_extraction.xml "$apk" > "$report/data-extraction.xml"
+rules_path=$("$analyzer" resources value --config default --type xml --name still_data_extraction "$apk")
+rules_id=$("$resources" dump resources --no-values "$apk" | awk '$1 == "resource" && $3 == "xml/still_data_extraction" {print $2}')
+[[ "$rules_path" =~ ^res/[a-zA-Z0-9_/-]+\.xml$ && "$rules_id" =~ ^0x[[:xdigit:]]{8}$ ]] || {
+    echo 'Could not resolve the compiled data extraction rules.' >&2; exit 1;
+}
+"$analyzer" resources xml --file "/$rules_path" "$apk" > "$report/data-extraction.xml"
 python3 "$script_dir/check-apk-manifest.py" "$report/manifest.xml" --mode "$mode" \
-    --version-code "${STILL_VERSION_CODE:-274}" --extraction-rules "$report/data-extraction.xml" \
+    --version-code "${STILL_VERSION_CODE:-274}" --extraction-id "$rules_id" --extraction-rules "$report/data-extraction.xml" \
     --inventory "$report/components.json" | tee "$report/manifest-check.txt"
 # For a release, pin the signer digest independently (not the digest copied from this candidate).
 if [[ "$mode" == release ]]; then
     [[ -n "${STILL_SIGNER_SHA256:-}" ]] || { echo 'Set STILL_SIGNER_SHA256 to the independently trusted release certificate SHA-256.' >&2; exit 1; }
-    python3 - "$report/signature.txt" "$STILL_SIGNER_SHA256" <<'PY'
+    python3 - "$report/signature.txt" "$STILL_SIGNER_SHA256" "$report/signer-sha256.txt" <<'PY'
 import re,sys
 from pathlib import Path
 expected=sys.argv[2].replace(':','').lower()
-actual=re.findall(r'^Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F:]+)\s*$',Path(sys.argv[1]).read_text(),re.M)
-actual=[x.replace(':','').lower() for x in actual]
-if not re.fullmatch(r'[0-9a-f]{64}',expected) or actual != [expected]:
+report=Path(sys.argv[1]).read_text()
+digests=re.findall(r'^(?:Signer #\d+|V\d+(?:\.\d+)? Signer(?: #\d+)?:) certificate SHA-256 digest:[ \t]*([0-9a-fA-F:]+)[ \t]*$',report,re.M)
+actual={digest.replace(':','').lower() for digest in digests}
+counts=re.findall(r'^Number of signers: (\d+)$',report,re.M)
+if not re.fullmatch(r'[0-9a-f]{64}',expected) or actual != {expected} or counts != ['1']:
     raise SystemExit('FAIL: release certificate digest mismatch or unexpected signer count')
+Path(sys.argv[3]).write_text(expected+'\n')
 print('PASS: independently pinned release certificate digest')
 PY
 fi

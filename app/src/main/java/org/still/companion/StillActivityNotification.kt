@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
@@ -105,9 +106,10 @@ object StillActivityNotification {
         private var queued = false
         private var running = false
         private var failed = false
+        private var lastRead = Long.MIN_VALUE
         private var lastRender: RenderKey? = null
         private val readTask = Runnable { queued = false; load() }
-        private val midnightTask = Runnable { refresh() }
+        private val clockTask = Runnable { refresh() }
         private val uiPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
             if (changed == null || changed == "selected_watch_id" || changed == "watch_choice_required" ||
                 changed.startsWith(StillUiPreferences.NOTIFICATION_LAYOUT_PREFIX)) refresh()
@@ -122,7 +124,8 @@ object StillActivityNotification {
         private val clockReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 // A manual clock change can make earlier accepted samples future-dated.
-                refresh(resetClock = intent.action == Intent.ACTION_TIME_CHANGED, force = intent.action == Intent.ACTION_CONFIGURATION_CHANGED)
+                refresh(resetClock = intent.action == Intent.ACTION_TIME_CHANGED, force = intent.action == Intent.ACTION_CONFIGURATION_CHANGED,
+                    screenWoke = intent.action == Intent.ACTION_SCREEN_ON)
             }
         }
         fun start() {
@@ -142,6 +145,7 @@ object StillActivityNotification {
             }, ContextCompat.RECEIVER_NOT_EXPORTED)
             clockRegistered = true
             scope.launch { PhoneSteps.changes.collect { refresh() } }
+            scope.launch { PhoneSteps.liveChanges.collect { refresh() } }
             refresh(force = true)
         }
         fun close() {
@@ -158,7 +162,10 @@ object StillActivityNotification {
         private fun currentKey(device: GBDevice?, now: Long = System.currentTimeMillis()): NotificationDayKey? =
             device?.let { notificationDayKey(it.address, now, ZoneId.systemDefault()) }
 
-        fun refresh(newData: Boolean = false, sourceId: String? = null, resetClock: Boolean = false, force: Boolean = false) {
+        fun refresh(
+            newData: Boolean = false, sourceId: String? = null, resetClock: Boolean = false, force: Boolean = false,
+            screenWoke: Boolean = false,
+        ) {
             if (closed) return
             val device = selected()
             val now = System.currentTimeMillis()
@@ -170,19 +177,21 @@ object StillActivityNotification {
                 failed = false
                 dirty = next != null
             }
-            if (newData && next != null && (sourceId == null || sourceId == next.deviceId)) dirty = true
+            if (next != null && (newData && (sourceId == null || sourceId == next.deviceId) ||
+                    screenWoke && lastRead <= SystemClock.elapsedRealtime() - 15_000L)) dirty = true
             // Old watch/day readings are cleared synchronously, before any database read.
-            render(device, force)
+            render(device, force, now)
             schedule()
-            handler.removeCallbacks(midnightTask)
+            handler.removeCallbacks(clockTask)
             val zone = ZoneId.systemDefault()
             val end = dayRange(java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), zone).until
-            handler.postDelayed(midnightTask, (end - now + 100).coerceAtLeast(100))
+            val expiry = daily?.pulseExpiresAt?.takeIf { it > now } ?: end
+            handler.postDelayed(clockTask, (minOf(end, expiry) - now + 100).coerceAtLeast(100))
         }
         private fun schedule() {
             if (!closed && dirty && !queued && !running && key != null) {
                 queued = true
-                handler.postDelayed(readTask, 1200)
+                handler.postDelayed(readTask, 250)
             }
         }
         private fun load() {
@@ -194,6 +203,7 @@ object StillActivityNotification {
             val token = generation
             dirty = false
             running = true
+            lastRead = SystemClock.elapsedRealtime()
             scope.launch {
                 try {
                     val data = withContext(Dispatchers.IO) { readNotificationDaily(device, target, now) }
@@ -213,11 +223,11 @@ object StillActivityNotification {
                 }
             }
         }
-        private fun render(device: GBDevice?, force: Boolean) {
+        private fun render(device: GBDevice?, force: Boolean, now: Long) {
             val battery = device?.takeIf { it.isInitialized }?.getBatteryLevel(0)?.takeIf { it in 0..100 }
             val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
             val phoneSteps = PhoneSteps.total(context, LocalDate.now())
-            val available = notificationValues(daily, battery, locale, phoneSteps)
+            val available = notificationValues(daily, battery, locale, phoneSteps, now)
             val values = uiPreferences.notificationLayout(device?.address).values(available)
             val hasActivity = available.any { it.metric != NotificationMetric.BATTERY }
             val message = when {

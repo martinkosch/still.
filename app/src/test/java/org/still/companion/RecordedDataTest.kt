@@ -28,6 +28,7 @@ class RecordedDataTest {
         val bins = plotBuckets(day.stepSamples, ZoneId.of("UTC"), STEP_HOUR_MS)
         assertEquals(listOf(0L, 2 * STEP_HOUR_MS), bins.map { it.range.from })
         assertEquals(listOf(0.0, 20.0), bins.map { it.total })
+        assertEquals(listOf(0.0, 0.0, 20.0), stepRunningTotals(bins))
         assertEquals(20.0, day.readings.getValue(Metric.STEPS).value!!, 0.0)
     }
 
@@ -58,6 +59,17 @@ class RecordedDataTest {
         assertTrue(visiblePlotBuckets(buckets, Range(10 * STEP_MINUTE_MS, 20 * STEP_MINUTE_MS)).isEmpty())
     }
 
+    @Test fun repeatingSlowMeasurementsUseLinesAndKeepLongGaps() {
+        val axis = TimelineAxis(Range(0, 180 * STEP_MINUTE_MS))
+        val pulse = listOf(0, 10, 20, 30, 40, 100).map { Point(it * STEP_MINUTE_MS, 70.0).asPlotBucket() }
+        val stress = listOf(0, 30, 60, 90, 150).map { Point(it * STEP_MINUTE_MS, 35.0).asPlotBucket() }
+        assertEquals(listOf(false, true, true, true, true, false),
+            plotMarks(pulse, axis, 100, plotConnectionGap(Metric.HEART, pulse)).map { it.connected })
+        assertEquals(listOf(false, true, true, true, false),
+            plotMarks(stress, axis, 100, plotConnectionGap(Metric.STRESS, stress)).map { it.connected })
+        assertEquals(PLOT_GAP_MS, plotConnectionGap(Metric.OXYGEN, stress))
+    }
+
     @Test fun layoutMigrationKeepsASingleCustomizedOrderAndVisibility() {
         val day = DashboardLayout.decode("HEART,STEPS,SLEEP", "SLEEP", showNight = false)
         val history = DashboardLayout.decode("STEPS,RESTING,HEART", "RESTING")
@@ -86,12 +98,25 @@ class RecordedDataTest {
 
     @Test fun notificationOrdersRecordedMetricsAndKeepsPhoneAndWatchStepsSeparate() {
         val layout = NotificationLayout.decode("BATTERY,PHONE_STEPS,STRESS,STEPS,SLEEP", "SLEEP")
-        val values = notificationValues(NotificationDaily(steps = 5230, sleepMinutes = 450, latestBpm = 64),
-            83, java.util.Locale.US, phoneSteps = 700)
+        val values = notificationValues(NotificationDaily(steps = 5230, sleepMinutes = 450, latestBpm = 64, latestBpmAt = 1000),
+            83, java.util.Locale.US, phoneSteps = 700, now = 2000)
         val expanded = layout.values(values)
         assertEquals(listOf(NotificationMetric.BATTERY, NotificationMetric.PHONE_STEPS, NotificationMetric.STEPS,
             NotificationMetric.PULSE), expanded.map { it.metric })
         assertEquals(listOf("700", "5,230", "64"), collapsedNotificationValues(expanded).map { it.value })
+    }
+
+    @Test fun notificationDefaultsFavorDailyMetricsAndRecentPulseExpires() {
+        val daily = NotificationDaily(steps = 3_000, sleepMinutes = 450, intensityMinutes = 23,
+            latestBpm = 72, latestBpmAt = 1000)
+        val values = notificationValues(daily, 70, java.util.Locale.US, now = 2000)
+        val default = NotificationLayout.decode().values(values)
+        assertEquals(listOf(NotificationMetric.STEPS, NotificationMetric.SLEEP, NotificationMetric.INTENSITY),
+            collapsedNotificationValues(default).map { it.metric })
+        assertTrue(NotificationLayout.decode().withVisibility(NotificationMetric.PULSE, true).values(values)
+            .any { it.metric == NotificationMetric.PULSE })
+        assertNull(daily.freshPulse(1000 + 15 * STEP_MINUTE_MS))
+        assertNull(daily.freshPulse(999))
     }
 
     @Test fun dailyStepGuideUsesDailyBarsAndSleepGuideUsesReviewedAge() {
