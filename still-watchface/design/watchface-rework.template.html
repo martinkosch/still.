@@ -23,6 +23,8 @@
     #still-watch-rework .page-control { margin:0 0 18px; }
     #still-watch-rework .watch-action { position:absolute; border:0; background:transparent; color:#dbe6d9; font:400 3.9914cqw/1 Arial,sans-serif; padding:0; }
     #still-watch-rework .watch-action.range { top:36%; width:21.46%; height:9.5%; }
+    #still-watch-rework .watch-action.range[aria-pressed="true"] { color:var(--watch-accent); }
+    #still-watch-rework .watch-action.range[aria-pressed="true"]::after { content:""; position:absolute; bottom:15%; left:35%; right:35%; height:2px; border-radius:1px; background:var(--watch-accent); }
     #still-watch-rework .watch-action.chart { left:12%; top:62%; width:76%; height:31%; }
     #still-watch-rework .watch-action.link { left:22%; top:83%; width:56%; height:10%; }
     @media (max-width:580px) {
@@ -129,6 +131,7 @@
       const vectors=JSON.parse(root.querySelector('#still-rework-vectors').textContent);
       const spacing=JSON.parse(root.querySelector('#still-rework-icon-spacing').textContent);
       const C={bg:'#070c09',ink:'#dbe6d9',soft:'#91b69a',dim:'#698573',line:'#34473b',yellow:'#d8b855',aod:'#b5b5b5'};
+      root.style.setProperty('--watch-accent',C.yellow);
       // One type scale, two icon roles, one number/caption gap and one circular inset.
       const T={title:20,value:42,secondary:34,body:20,axis:18,dial:28};
       const L={captionOffset:44,contentScale:.93,metricIcon:32,captionIcon:20};
@@ -155,11 +158,11 @@
       function image(key,x,y,w,h){const a=assets[key];if(!key.startsWith('face-clock/')||!a?.[2])throw Error('Raster icon forbidden: '+key);return `<image href="${a[2]}" x="${x}" y="${y}" width="${w??a[0]}" height="${h??a[1]}" aria-hidden="true"/>`;}
       function symbolName(key){return key.replace(/^.*\//,'').replace(/-\d+\.png$|\.png$/,'');}
       function vectorSource(key){const name=symbolName(key);return key.startsWith('weather/')&&name!=='feels-like'?'weather-'+name:name==='feels-like'?'hand':name;}
-      function pictogram(key,x,y,size,role=size){
+      function pictogram(key,x,y,size,role=size,{color=C.yellow,legend=false}={}){
         const name=symbolName(key),source=vectorSource(key),s=vectors[source];
         if(!s)throw Error('Missing SVG icon: '+source);
-        const attributes=Object.entries(s.attributes).map(([k,v])=>`${k}="${esc(v)}"`).join(' ');
-        return `<svg data-icon="${name}" data-icon-library="${s.library}" data-upstream-icon="${s.upstreamIcon}" data-vector-source="${source}.svg" data-icon-size="${role}" data-optical-scale="1" x="${x}" y="${y}" width="${size}" height="${size}" viewBox="${s.viewBox}" preserveAspectRatio="xMidYMid meet" ${attributes} aria-hidden="true">${s.body}</svg>`;
+        const attributes=Object.entries({...s.attributes,stroke:color}).map(([k,v])=>`${k}="${esc(v)}"`).join(' ');
+        return `<svg data-icon="${name}" data-color-role="${legend?'series':'accent'}" data-icon-library="${s.library}" data-upstream-icon="${s.upstreamIcon}" data-vector-source="${source}.svg" data-icon-size="${role}" data-optical-scale="1" x="${x}" y="${y}" width="${size}" height="${size}" viewBox="${s.viewBox}" preserveAspectRatio="xMidYMid meet" ${attributes} aria-hidden="true">${s.body}</svg>`;
       }
       function quantity(value,unit,size=T.value,color=C.ink){return {value:String(value),unit,size,color};}
       function prepare(parts){
@@ -194,7 +197,7 @@
         const left=Math.min(...items.map(p=>p.x+p.left)),right=Math.max(...items.map(p=>p.x+p.right)),shift=cx-(left+right)/2;
         const body=items.map(item=>{
           const p=item.p,x=item.x+shift;let s;
-          if(p.icon)s=pictogram(p.icon,x,cy-size/2,size,size);
+          if(p.icon)s=pictogram(p.icon,x,cy-size/2,size,size,{color:p.color??C.yellow,legend:p.legend??false});
           else if(p.unit){const n=measure(p.value,p.size??T.value);s=`<g data-quantity="${esc(p.unit)}">${text(x,cy,p.value,p.size??T.value,p.color??C.ink,'start')}${text(x+n,cy,'\u00a0'+p.unit,T.body,C.soft,'start')}</g>`;}
           else s=text(x,cy,p.value,p.size??T.value,p.color??C.ink,'start');
           return `<g data-row-item="${p.icon?'icon':'text'}"${p.icon?` data-gap-after="${item.gapAfter??''}"`:''}>${s}</g>`;
@@ -268,7 +271,9 @@
             if(options.skipHeader&&g.cy<160||options.noRecovery&&g.cy>=340&&g.cy<=401)return '';
             if(options.weatherMetrics&&Math.abs(g.cy-(mode==='widget'?340:213))<=1)return '';
             if(options.nightMetrics&&Math.abs(g.cy-341)<=1)return '';
-            const parts=g2.items.map(r=>r[0]==='i'?{icon:r[3]}:val(normalize(state.readings==='off-wrist'&&name==='pulse'&&r[5]===42?'—':r[7]),fontSize(r[5]),hex(r[6])));
+            // Unit-only icon rows label a plot, so their symbols match its series.
+            const legend=g2.items.some(r=>r[0]==='i')&&g2.items.filter(r=>r[0]==='t').every(r=>['%','h'].includes(r[7]));
+            const parts=g2.items.map(r=>r[0]==='i'?{icon:r[3],color:legend?C.soft:C.yellow,legend}:val(normalize(state.readings==='off-wrist'&&name==='pulse'&&r[5]===42?'—':r[7]),fontSize(r[5]),hex(r[6])));
             const cy=Math.abs(g.cy-143)<=1?105+L.captionOffset:g.cy;
             return row((g2.start+g2.end)/2,cy,parts);
           }).join('');
@@ -293,7 +298,7 @@
             if(options.skipHeader&&r[2]<160)return '';
             if(r[3].startsWith('clock/'))return '';
             const a=assets[r[3]],size=L.captionIcon*(optical[symbolName(r[3])]??1);
-            return pictogram(r[3],r[1]+(a[0]-size)/2,r[2]+(a[1]-size)/2,size,L.captionIcon);
+            return pictogram(r[3],r[1]+(a[0]-size)/2,r[2]+(a[1]-size)/2,size,L.captionIcon,{legend:name==='outside-forecast'&&symbolName(r[3])==='feels-like'});
           }
           if(r[0]==='c'){
             const shift=name==='sleep'&&mode==='widget'?18:0,trend=r[1]===86;
@@ -331,7 +336,7 @@
       }
       function activity(detail){
         let s=title('ACTIVITY')+metric(233,105,[icon('heart'),val(reading('74'))],empty()?'PAI · NOT RECORDED':'PAI · +12 TODAY');
-        if(!detail)return s+metric(233,329,[{icon:'face/steps'},val(reading('6482'))],empty()?'NO RECORDED STEPS':'OF 10000 STEPS')+`<g data-step-progress>${rect(117,397,232,4,C.line,2)+(empty()?'':rect(117,397,150,4,C.soft,2))}</g>`+text(233,427,empty()?'STAND HOURS —':'3 OF 12 STAND HOURS',T.axis);
+        if(!detail)return s+metric(233,329,[{icon:'face/steps'},val(reading('6482'))],empty()?'NO RECORDED STEPS':'OF 10000 STEPS')+`<g data-step-progress>${rect(117,397,232,4,C.line,2)+(empty()?'':rect(117,397,150,4,C.yellow,2))}</g>`+text(233,427,empty()?'STAND HOURS —':'3 OF 12 STAND HOURS',T.axis);
         s+=text(233,185,'DAILY PAI',T.body);
         s+=chart(104,208,258,76,empty()?Array(7).fill(null):[9,15,0,18,8,14,12],{lo:0,hi:20,labels:[[0,'26 NOV'],[1,'02 DEC']],bars:true});
         if(empty())s+=text(233,246,'NO HISTORY',T.body);
@@ -375,7 +380,7 @@
       }
       function actions(name){
         const page=state.pages[name];
-        if(name==='pulse'&&page==='details')return ['1h','6h','day'].map((p,i)=>`<button class="watch-action range cursor-interaction" style="left:${17.8+i*21.46}%" data-range="${p}" aria-label="Heart rate ${p==='day'?'day':p==='1h'?'last hour':'last six hours'}" aria-pressed="${state.range===p}">${state.range===p?'[':''}${p==='day'?'DAY':p==='1h'?'1 h':'6 h'}${state.range===p?']':''}</button>`).join('');
+        if(name==='pulse'&&page==='details')return ['1h','6h','day'].map((p,i)=>`<button class="watch-action range cursor-interaction" style="left:${17.8+i*21.46}%" data-range="${p}" aria-label="Heart rate ${p==='day'?'day':p==='1h'?'last hour':'last six hours'}" aria-pressed="${state.range===p}">${p==='day'?'DAY':p==='1h'?'1 h':'6 h'}</button>`).join('');
         if(page==='glance')return `<button class="watch-action chart cursor-interaction" data-open="${name}" data-view="details" aria-label="Open ${name} details"></button>`;
         if(name==='outside'&&page==='details')return '<button class="watch-action link cursor-interaction" style="top:69%" data-open="outside" data-view="forecast" aria-label="Open hourly forecast plots"></button>';
         if(name==='vitals'&&page==='details')return '<button class="watch-action link cursor-interaction" data-open="vitals" data-view="trends" aria-label="Open night trends"></button>';

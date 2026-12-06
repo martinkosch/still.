@@ -82,6 +82,7 @@ class StillActivity : ComponentActivity() {
         setContent {
             StillApp(repository, openLegacy = { startActivity(Intent(this, ControlCenterv2::class.java)) },
                 changes = changes, dataChanges = dataChanges, todayOpenRequests = todayOpenRequests, weatherUpdates = GBApplication.app().weatherRepository.updates,
+                weatherStatus = GBApplication.app().weatherRepository.genericStatus,
                 openPair = { startActivity(Intent(this, DiscoveryActivityV2::class.java)) },
                 refreshDeviceList = {
                     LocalBroadcastManager.getInstance(this).sendBroadcast(Intent(DeviceManager.ACTION_REFRESH_DEVICELIST))
@@ -101,6 +102,11 @@ class StillActivity : ComponentActivity() {
                 preferences = preferences,
                 openPermissions = { openSystemSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) },
                 openNotificationAccess = { openSystemSettings(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+                openBreezy = {
+                    val launch = packageManager.getLaunchIntentForPackage("org.breezyweather")
+                    if (launch != null) openSystemSettings(launch)
+                    else Toast.makeText(this, "Open your weather provider and refresh its forecast.", Toast.LENGTH_SHORT).show()
+                },
                 forgetWatch = ::forgetWatch)
         }
     }
@@ -198,7 +204,12 @@ class StillActivity : ComponentActivity() {
         })
         changes.value++
         dataChanges.value++
+    }
+    override fun onResume() {
+        super.onResume()
+        // Returning from system permissions can leave the activity started but paused.
         GBApplication.deviceService().requestDeviceInfo()
+        StillActivityNotification.refreshAppearance()
     }
     override fun onStop() {
         LocalBroadcastManager.getInstance(this).unregisterReceiver(receiver)

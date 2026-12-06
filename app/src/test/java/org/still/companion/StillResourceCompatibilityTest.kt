@@ -2,6 +2,7 @@
 package org.still.companion
 
 import android.app.Application
+import android.content.res.Configuration
 import android.graphics.Color
 import android.view.ContextThemeWrapper
 import android.widget.FrameLayout
@@ -55,22 +56,26 @@ class StillResourceCompatibilityTest {
     }
 
     @Test
-    fun notificationMetricInflatesWithFrameworkTint() {
-        for (theme in listOf(android.R.style.Theme_Material_NoActionBar, android.R.style.Theme_Material_Light_NoActionBar)) {
-            val context = ContextThemeWrapper(RuntimeEnvironment.getApplication(), theme)
+    fun notificationMetricInflatesWithGoldTintInLightAndDarkMode() {
+        val application = RuntimeEnvironment.getApplication()
+        val tints = listOf(
+            Configuration.UI_MODE_NIGHT_NO to Color.rgb(0x99, 0x70, 0x15),
+            Configuration.UI_MODE_NIGHT_YES to Color.rgb(0xd8, 0xb8, 0x55),
+        )
+        for ((nightMode, expectedTint) in tints) {
+            val config = Configuration(application.resources.configuration).apply {
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMode
+            }
+            val theme = if (nightMode == Configuration.UI_MODE_NIGHT_YES) android.R.style.Theme_Material_NoActionBar
+                else android.R.style.Theme_Material_Light_NoActionBar
+            val context = ContextThemeWrapper(application.createConfigurationContext(config), theme)
             val remoteViews = RemoteViews(context.packageName, R.layout.still_notification_metric)
             remoteViews.setImageViewResource(R.id.still_notif_icon, R.drawable.still_notification_steps)
             val inflated = remoteViews.apply(context, FrameLayout(context))
             val icon = inflated.findViewById<ImageView>(R.id.still_notif_icon)
             assertEquals(ImageView::class.java, icon.javaClass)
             assertNotNull(icon.drawable)
-            assertNotNull(icon.imageTintList)
-            val colors = icon.context.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
-            try {
-                assertEquals(colors.getColorStateList(0)?.defaultColor, icon.imageTintList?.defaultColor)
-            } finally {
-                colors.recycle()
-            }
+            assertEquals(expectedTint, icon.imageTintList?.defaultColor)
         }
     }
 }

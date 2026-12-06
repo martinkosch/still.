@@ -11,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 
 @Composable internal fun ReferenceMethod(text: String) {
     var expanded by remember { mutableStateOf(false) }
@@ -48,53 +47,5 @@ import java.util.Locale
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(label,Modifier.weight(1f),color=MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value,style=MaterialTheme.typography.bodyMedium)
-    }
-}
-@Composable internal fun EvidenceContext(metric:Metric,profile:ReferenceProfile,date:LocalDate?,hasReading:Boolean,openProfile:()->Unit) {
-    if(metric !in listOf(Metric.VO2,Metric.SLEEP,Metric.STEPS,Metric.INTENSITY)) return
-    val age=date?.let(profile::ageAt)
-    HorizontalDivider()
-    when(metric) {
-        Metric.VO2 -> {
-            Text("Laboratory reference",style=MaterialTheme.typography.titleMedium)
-            val ref=date?.let{friendReference(profile,it)}
-            when {
-                !hasReading || date==null -> Text("Select a recorded estimate to see the reference.",style=MaterialTheme.typography.bodySmall)
-                profile.birth==null || profile.sex==null -> { Text("Review age and reference sex to compare with the study group.",style=MaterialTheme.typography.bodySmall);TextButton(onClick=openProfile){Text("Profile")} }
-                ref==null -> Text("The available FRIEND treadmill data cover ages 20–89 only.",style=MaterialTheme.typography.bodySmall)
-                else -> {
-                    val number={v:Double -> String.format(Locale.getDefault(),"%.1f",v)}
-                    Text("${ref.sex.label} · ${ref.ageLabel} years",style=MaterialTheme.typography.bodySmall)
-                    Text("Median ${number(ref.median)} mL/kg/min",style=MaterialTheme.typography.titleLarge)
-                    Text("Middle 50%: ${number(ref.p25)}–${number(ref.p75)} mL/kg/min",style=MaterialTheme.typography.bodyMedium)
-                }
-            }
-            Text("A watch estimate and laboratory oxygen uptake are not equivalent. No clinical category or individual percentile is assigned.",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
-            ReferenceMethod(FRIEND_SOURCE)
-        }
-        Metric.SLEEP -> {
-            Text("Sleep guidance",style=MaterialTheme.typography.titleMedium)
-            val guidance=sleepGuidance(age)
-            if(guidance!=null) {
-                Text("${guidance.hours} daily",style=MaterialTheme.typography.titleLarge)
-                Text("Adults · ${guidance.ageLabel}",style=MaterialTheme.typography.bodySmall)
-            } else if(age!=null) Text("These bundled recommendations cover adults.",style=MaterialTheme.typography.bodySmall)
-            else { Text("Review your age to see age-group guidance.",style=MaterialTheme.typography.bodySmall);TextButton(onClick=openProfile){Text("Profile")} }
-            Text("Guidance for regular sleep, not a pass/fail score for one recorded day.",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
-            ReferenceMethod(SLEEP_GUIDANCE_SOURCE)
-        }
-        Metric.STEPS -> {
-            Text("Research context",style=MaterialTheme.typography.titleMedium)
-            Text("Around 7,000 steps/day",style=MaterialTheme.typography.titleLarge)
-            Text("Adult cohort research links this level with health benefits. Fewer steps may still be beneficial; it is not a mandatory target.",style=MaterialTheme.typography.bodySmall)
-            ReferenceMethod(STEPS_SOURCE)
-        }
-        Metric.INTENSITY -> {
-            Text("Activity guidance",style=MaterialTheme.typography.titleMedium)
-            Text("150–300 min moderate or 75–150 min vigorous aerobic activity per week",style=MaterialTheme.typography.bodyMedium)
-            Text("Adult WHO guidance. Watch intensity minutes are not verified to match these definitions, so no guideline progress score is calculated.",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
-            ReferenceMethod(ACTIVITY_SOURCE)
-        }
-        else -> Unit
     }
 }

@@ -720,6 +720,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
     @Override
     public synchronized int onStartCommand(Intent intent, int flags, int startId) {
+        // The Compose launcher can return from Android settings after permissions were granted.
+        // In that case this service already exists, so onCreate will not promote it again.
+        if (BuildConfig.PRIVATE_STILL) startForeground();
         if (intent == null) {
             LOG.info("no intent");
             reconnectAfterRestart();
@@ -896,7 +899,13 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         throw new DeviceNotFoundException(device);
     }
 
+    private int stillForegroundTypes = -1;
+
     private void startForeground() {
+        if (BuildConfig.PRIVATE_STILL) {
+            startStillForeground();
+            return;
+        }
         GB.createNotificationChannels(this);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -907,7 +916,48 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         } else {
             ServiceCompat.startForeground(this, GB.NOTIFICATION_ID, GB.createNotification(getString(R.string.gadgetbridge_running), this), 0);
         }
-        if (BuildConfig.PRIVATE_STILL) org.still.companion.StillActivityNotification.start(this);
+    }
+
+    private void startStillForeground() {
+        final boolean phoneSteps = org.still.companion.PhoneSteps.shouldRecord(this);
+        final boolean canUseConnectionType = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+        if (!canUseConnectionType && !phoneSteps) {
+            org.still.companion.PhoneSteps.stop();
+            if (stillForegroundTypes != -1) {
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+                org.still.companion.StillActivityNotification.stop();
+                stillForegroundTypes = -1;
+            }
+            return;
+        }
+        int types = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && canUseConnectionType ? ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE : 0;
+        if (phoneSteps && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            types |= ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH;
+        }
+        if (stillForegroundTypes != types) {
+            try {
+                GB.createNotificationChannels(this);
+                ServiceCompat.startForeground(this, GB.NOTIFICATION_ID, GB.createNotification(getString(R.string.gadgetbridge_running), this), types);
+                stillForegroundTypes = types;
+                org.still.companion.StillActivityNotification.start(this);
+            } catch (RuntimeException e) {
+                // Retry from a foreground activity. Background starts can be disallowed by Android.
+                LOG.warn("Unable to promote the still. connection service", e);
+                org.still.companion.PhoneSteps.stop();
+                return;
+            }
+        }
+        if (phoneSteps) {
+            try {
+                org.still.companion.PhoneSteps.start(this);
+            } catch (SecurityException e) {
+                LOG.warn("Phone step permission is unavailable");
+            }
+        } else {
+            org.still.companion.PhoneSteps.stop();
+        }
     }
 
     private boolean isDeviceConnected(String deviceAddress) {
@@ -1054,7 +1104,10 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
     @Override
     public void onDestroy() {
-        if (BuildConfig.PRIVATE_STILL) org.still.companion.StillActivityNotification.stop();
+        if (BuildConfig.PRIVATE_STILL) {
+            org.still.companion.PhoneSteps.stop();
+            org.still.companion.StillActivityNotification.stop();
+        }
         if (hasPrefs()) {
             getPrefs().getPreferences().unregisterOnSharedPreferenceChangeListener(this);
         }

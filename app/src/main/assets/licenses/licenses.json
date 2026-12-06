@@ -1,5 +1,12 @@
 [
   {
+    "name": "still. and Gadgetbridge",
+    "owner": "Gadgetbridge contributors and still. maintainers",
+    "type": "GNU AGPL v3",
+    "url": "https://github.com/martinkosch/still.",
+    "path": "licenses/agpl-3.0.txt"
+  },
+  {
     "name": "Aho-Corasick",
     "owner": "Robert Bor",
     "type": "Apache 2.0",

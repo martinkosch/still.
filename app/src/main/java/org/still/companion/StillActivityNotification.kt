@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig
@@ -32,9 +33,16 @@ import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.util.GB
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
 import org.slf4j.LoggerFactory
+
+internal fun notificationDevice(selection: WatchSelection): GBDevice? {
+    val devices = GBApplication.app().deviceManager.devices.toList()
+    val id = notificationDeviceId(selection, devices.map { it.address })
+    return devices.firstOrNull { it.address == id }
+}
 
 /** Owns only the existing foreground-service notification, never the connection itself. */
 object StillActivityNotification {
@@ -85,6 +93,7 @@ object StillActivityNotification {
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private val handler = Handler(Looper.getMainLooper())
         private val preferences = context.getSharedPreferences("still_ui", Context.MODE_PRIVATE)
+        private val uiPreferences = StillUiPreferences(context)
         private var closed = false
         private var localRegistered = false
         private var clockRegistered = false
@@ -99,8 +108,9 @@ object StillActivityNotification {
         private var lastRender: RenderKey? = null
         private val readTask = Runnable { queued = false; load() }
         private val midnightTask = Runnable { refresh() }
-        private val selectionListener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
-            if (changed == null || changed == "selected_watch_id" || changed == "watch_choice_required") refresh()
+        private val uiPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+            if (changed == null || changed == "selected_watch_id" || changed == "watch_choice_required" ||
+                changed.startsWith(StillUiPreferences.NOTIFICATION_LAYOUT_PREFIX)) refresh()
         }
         private val localReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -116,7 +126,7 @@ object StillActivityNotification {
             }
         }
         fun start() {
-            preferences.registerOnSharedPreferenceChangeListener(selectionListener)
+            preferences.registerOnSharedPreferenceChangeListener(uiPreferenceListener)
             prefsRegistered = true
             LocalBroadcastManager.getInstance(context).registerReceiver(localReceiver, IntentFilter().apply {
                 addAction(GBApplication.ACTION_NEW_DATA)
@@ -131,6 +141,7 @@ object StillActivityNotification {
                 addAction(Intent.ACTION_SCREEN_ON)
             }, ContextCompat.RECEIVER_NOT_EXPORTED)
             clockRegistered = true
+            scope.launch { PhoneSteps.changes.collect { refresh() } }
             refresh(force = true)
         }
         fun close() {
@@ -138,16 +149,12 @@ object StillActivityNotification {
             generation++
             handler.removeCallbacksAndMessages(null)
             scope.cancel()
-            if (prefsRegistered) preferences.unregisterOnSharedPreferenceChangeListener(selectionListener)
+            if (prefsRegistered) preferences.unregisterOnSharedPreferenceChangeListener(uiPreferenceListener)
             if (localRegistered) LocalBroadcastManager.getInstance(context).unregisterReceiver(localReceiver)
             if (clockRegistered) context.unregisterReceiver(clockReceiver)
             daily = null
         }
-        private fun selected(): GBDevice? {
-            val devices = GBApplication.app().deviceManager.devices.toList()
-            val id = notificationDeviceId(StillUiPreferences(context).selection(), devices.map { it.address })
-            return devices.firstOrNull { it.address == id }
-        }
+        private fun selected(): GBDevice? = notificationDevice(uiPreferences.selection())
         private fun currentKey(device: GBDevice?, now: Long = System.currentTimeMillis()): NotificationDayKey? =
             device?.let { notificationDayKey(it.address, now, ZoneId.systemDefault()) }
 
@@ -209,14 +216,17 @@ object StillActivityNotification {
         private fun render(device: GBDevice?, force: Boolean) {
             val battery = device?.takeIf { it.isInitialized }?.getBatteryLevel(0)?.takeIf { it in 0..100 }
             val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
-            val values = notificationValues(daily, battery, locale)
+            val phoneSteps = PhoneSteps.total(context, LocalDate.now())
+            val available = notificationValues(daily, battery, locale, phoneSteps)
+            val values = uiPreferences.notificationLayout(device?.address).values(available)
+            val hasActivity = available.any { it.metric != NotificationMetric.BATTERY }
             val message = when {
+                failed && hasActivity -> R.string.still_notification_partial_error
+                hasActivity -> R.string.still_notification_daily
                 device == null -> R.string.still_notification_no_watch
-                failed && daily?.hasActivity() == true -> R.string.still_notification_partial_error
                 failed -> R.string.still_notification_read_error
                 daily == null -> R.string.still_notification_loading
-                !daily!!.hasActivity() -> R.string.still_notification_no_data
-                else -> R.string.still_notification_daily
+                else -> R.string.still_notification_no_data
             }
             val config = context.resources.configuration
             val signature = RenderKey(values, message, config.fontScale, config.screenWidthDp, config.uiMode, locale, GBApplication.minimizeNotification())
@@ -243,24 +253,46 @@ object StillActivityNotification {
 
     private fun title(metric: NotificationMetric): Int = when (metric) {
         NotificationMetric.STEPS -> R.string.still_notification_steps
+        NotificationMetric.PHONE_STEPS -> R.string.still_notification_phone_steps
         NotificationMetric.PAI -> R.string.still_notification_pai
         NotificationMetric.BATTERY -> R.string.still_notification_battery
         NotificationMetric.WORKOUT -> R.string.still_notification_workout
         NotificationMetric.INTENSITY -> R.string.still_notification_intensity
         NotificationMetric.RESTING -> R.string.still_notification_resting
+        NotificationMetric.SLEEP -> R.string.still_notification_sleep
+        NotificationMetric.PULSE -> R.string.still_notification_pulse
+        NotificationMetric.AVERAGE_PULSE -> R.string.still_notification_average_pulse
+        NotificationMetric.HRV -> R.string.still_notification_hrv
+        NotificationMetric.STRESS -> R.string.still_notification_stress
+        NotificationMetric.OXYGEN -> R.string.still_notification_oxygen
+        NotificationMetric.RESPIRATION -> R.string.still_notification_respiration
+        NotificationMetric.SLEEP_SCORE -> R.string.still_notification_sleep_score
+        NotificationMetric.WRIST_TEMPERATURE -> R.string.still_notification_wrist_temperature
+        NotificationMetric.VO2 -> R.string.still_notification_vo2
     }
     private fun icon(metric: NotificationMetric): Int = when (metric) {
         NotificationMetric.STEPS -> R.drawable.still_notification_steps
+        NotificationMetric.PHONE_STEPS -> R.drawable.ic_smartphone
         NotificationMetric.PAI -> R.drawable.still_notification_pai
         NotificationMetric.BATTERY -> R.drawable.still_notification_battery
         NotificationMetric.WORKOUT -> R.drawable.still_notification_workout
         NotificationMetric.INTENSITY -> R.drawable.still_notification_intensity
         NotificationMetric.RESTING -> R.drawable.still_notification_resting
+        NotificationMetric.SLEEP -> R.drawable.still_notification_sleep
+        NotificationMetric.PULSE -> R.drawable.still_notification_pulse
+        NotificationMetric.AVERAGE_PULSE -> R.drawable.still_notification_resting
+        NotificationMetric.HRV -> R.drawable.still_notification_hrv
+        NotificationMetric.STRESS -> R.drawable.ic_stress
+        NotificationMetric.OXYGEN -> R.drawable.ic_spo2
+        NotificationMetric.RESPIRATION -> R.drawable.ic_air
+        NotificationMetric.SLEEP_SCORE -> R.drawable.ic_widget_sleep_score
+        NotificationMetric.WRIST_TEMPERATURE -> R.drawable.ic_temperature
+        NotificationMetric.VO2 -> R.drawable.ic_speed
     }
     private fun styledValue(metric: NotificationMetricValue): CharSequence {
         if (metric.metric != NotificationMetric.BATTERY) return metric.value
         return SpannableString(metric.value + BATTERY_UNIT).apply {
-            setSpan(RelativeSizeSpan(11f / 20f), metric.value.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(RelativeSizeSpan(11f / 18f), metric.value.length, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
     private fun description(context: Context, metric: NotificationMetricValue): String =
@@ -270,7 +302,7 @@ object StillActivityNotification {
         val root = RemoteViews(context.packageName, R.layout.still_notification_content)
         for ((index, chunk) in values.chunked(3).withIndex()) {
             val row = RemoteViews(context.packageName, R.layout.still_notification_row)
-            if (index > 0) row.setViewPadding(R.id.still_notif_row, 0, (16 * context.resources.displayMetrics.density + 0.5f).toInt(), 0, 0)
+            if (index > 0) row.setViewPadding(R.id.still_notif_row, 0, (4 * context.resources.displayMetrics.density + 0.5f).toInt(), 0, 0)
             for (metric in chunk) {
                 val cell = RemoteViews(context.packageName, R.layout.still_notification_metric)
                 cell.setImageViewResource(R.id.still_notif_icon, icon(metric.metric))
@@ -292,6 +324,7 @@ object StillActivityNotification {
             .setContentIntent(tap)
             .setShowWhen(false)
             .setOngoing(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -303,19 +336,20 @@ object StillActivityNotification {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build()
         val builder = base(context).setPublicVersion(public)
             .setContentTitle(context.getString(message))
-        val summary = values.joinToString(" · ") { description(context, it) }
-        if (summary.isNotEmpty()) builder.setContentText(summary)
+        val collapsed = collapsedNotificationValues(values)
+        val quickSummary = collapsed.joinToString(" · ") { description(context, it) }
+        val fullSummary = values.chunked(2).joinToString("\n") { row -> row.joinToString(" · ") { description(context, it) } }
+        if (quickSummary.isNotEmpty()) builder.setContentText(quickSummary)
         val config = context.resources.configuration
         // The system can allow just 48 dp for custom collapsed content. At large font sizes or
         // narrow widths use its standard template instead of clipping the approved typography.
-        val custom = allowCustom && message == R.string.still_notification_daily && values.isNotEmpty() &&
-            config.fontScale <= 1.10f && config.screenWidthDp >= 360 && values.all { it.value.length <= 6 }
+        val custom = allowCustom && collapsed.isNotEmpty() && config.fontScale <= 1.10f && config.screenWidthDp >= 360
         if (custom) {
             builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomContentView(views(context, values.take(3)))
-            if (values.size > 3) builder.setCustomBigContentView(views(context, values))
-        } else if (summary.isNotEmpty()) {
-            builder.setStyle(NotificationCompat.BigTextStyle().bigText(summary))
+                .setCustomContentView(views(context, collapsed))
+            if (values != collapsed) builder.setCustomBigContentView(views(context, values))
+        } else if (fullSummary.isNotEmpty()) {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(fullSummary))
         }
         return builder.build()
     }

@@ -38,7 +38,11 @@ data class HealthExport(val model: String, val selection: ExportSelection, val c
         require(days.all { it.range == dayRange(it.day, selection.zone) })
     }
     private data class Row(val day: Daily, val metric: Metric, val reading: Reading)
-    private val rows = days.flatMap { day -> Metric.entries.map { metric -> Row(day, metric, day.readings[metric] ?: Reading(Availability.UNVERIFIED)) } }
+    private val rows = days.flatMap { day ->
+        Metric.entries.filterNot { it == Metric.PHONE_STEPS }.map { metric ->
+            Row(day, metric, day.readings[metric] ?: Reading(Availability.UNVERIFIED))
+        }
+    }
     val rowCount get() = rows.size
     val recordedCount get() = rows.count { it.reading.availability == Availability.AVAILABLE }
     val errorCount get() = rows.count { it.reading.availability == Availability.ERROR }

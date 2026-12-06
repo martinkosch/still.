@@ -15,6 +15,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import org.still.companion.DashboardWeatherInput
 
+enum class GenericWeatherStatus { WAITING, ACCEPTED, STALE, REJECTED }
+
 /**
  * Holds the latest weather received from the weather provider app, and persists it to the cache
  * when the "cache_weather" preference is enabled.
@@ -44,6 +46,12 @@ class WeatherRepository @Inject constructor(
 
     private val _updates = MutableStateFlow(0L)
     val updates: StateFlow<Long> = _updates.asStateFlow()
+    private val _genericStatus = MutableStateFlow(GenericWeatherStatus.WAITING)
+    val genericStatus = _genericStatus.asStateFlow()
+
+    fun reportGenericWeather(status: GenericWeatherStatus) {
+        _genericStatus.value = status
+    }
 
     /** Incremented on every [setWeatherSpec], so a cache load can tell if newer weather arrived. */
     private var version = 0

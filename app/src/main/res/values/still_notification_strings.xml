@@ -7,11 +7,22 @@
     <string name="still_notification_no_data">No recorded activity today</string>
     <string name="still_notification_daily">Today’s activity</string>
     <string name="still_notification_public">Activity service running</string>
-    <string name="still_notification_steps">steps</string>
+    <string name="still_notification_steps">watch steps</string>
+    <string name="still_notification_phone_steps">phone steps</string>
     <string name="still_notification_pai">PAI today</string>
     <string name="still_notification_battery">watch battery</string>
     <string name="still_notification_workout">workout · min</string>
     <string name="still_notification_intensity">intensity · min</string>
     <string name="still_notification_resting">resting · bpm</string>
+    <string name="still_notification_sleep">sleep</string>
+    <string name="still_notification_pulse">last pulse · bpm</string>
+    <string name="still_notification_average_pulse">avg. pulse · bpm</string>
+    <string name="still_notification_hrv">HRV · ms</string>
+    <string name="still_notification_stress">stress · /100</string>
+    <string name="still_notification_oxygen">SpO₂ · %</string>
+    <string name="still_notification_respiration">breaths/min</string>
+    <string name="still_notification_sleep_score">sleep score</string>
+    <string name="still_notification_wrist_temperature">wrist · °C</string>
+    <string name="still_notification_vo2">VO₂ max estimate</string>
     <string name="still_notification_partial_error">Some activity data unavailable</string>
 </resources>

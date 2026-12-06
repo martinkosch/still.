@@ -64,6 +64,15 @@ at the 466 × 466 design size. Adjacent icon/text pairs have at least 16 px
 between them. Each complete row stays centered on its visible bounds. These
 spacing rules currently apply to the design viewer.
 
+The design viewer uses the existing yellow accent consistently for metric,
+weather and status icons, the filled step-progress track, the selected pulse
+range's text and underline, and the analog seconds hand. Readings and digital
+time remain off-white; captions and structure retain the forest greens. Plot
+keys keep their series color: green for rain and sleep duration, yellow for the
+secondary feels-like temperature line. Always-on faces remain monochrome.
+These color changes are a preview; the shared SVG masters and native exports
+retain the previously packaged colors.
+
 Native watch packages still use PNG compatibility exports generated from the
 same SVG masters. This does not establish direct SVG support on the watch;
 see `shared/icons/README.md` for the native renderer boundary.

@@ -3,6 +3,11 @@
     <uses-permission android:name="nodomain.freeyourgadget.internethelper.INTERNET" tools:node="remove" />
     <uses-permission-sdk-23 android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission-sdk-23 android:name="nodomain.freeyourgadget.internethelper.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
+    <queries>
+        <package android:name="org.breezyweather" />
+    </queries>
     <application android:dataExtractionRules="@xml/still_data_extraction" android:icon="@mipmap/still_icon" android:roundIcon="@mipmap/still_icon" android:label="@string/still_name" tools:replace="android:icon,android:roundIcon,android:label">
         <provider android:name=".contentprovider.PebbleContentProvider" android:authorities="${applicationId}.pebble.provider" tools:replace="android:authorities" />
         <activity android:name=".activities.AuthKeyActivity" android:exported="false" />
@@ -10,6 +15,7 @@
         <activity android:name=".activities.BackupRestoreProgressActivity" android:exported="false" />
         <activity android:name=".activities.DataManagementActivity" android:exported="false" />
         <activity android:name=".activities.debug.preferences.PreferenceManagerActivity" android:exported="false" />
+        <service android:name=".service.DeviceCommunicationService" android:foregroundServiceType="connectedDevice|health" tools:replace="android:foregroundServiceType" />
         <activity android:name="org.still.companion.StillActivity" android:exported="true" android:label="@string/still_name" android:theme="@style/Theme.Still" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

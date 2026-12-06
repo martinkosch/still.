@@ -5,50 +5,196 @@ import android.content.ContentResolver
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @Composable
-internal fun DashboardDialog(layout: DashboardLayout, save: (DashboardLayout) -> Unit, close: () -> Unit, sleepOnlyRespiration: Boolean = false) {
-    AlertDialog(onDismissRequest = close, title = { Text("Your dashboard.") }, text = {
-        Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Choose and reorder the optional Today cards. Heart rate and resting heart rate stay at the top. History is unchanged.", style = MaterialTheme.typography.bodySmall)
-            layout.order.forEachIndexed { index, metric ->
-                HorizontalDivider()
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(metricTitle(metric,sleepOnlyRespiration), Modifier.weight(1f))
-                    Switch(checked = metric !in layout.hidden, onCheckedChange = { save(layout.toggle(metric)) }, modifier = Modifier.semantics { contentDescription = "Show ${metric.title}" })
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { save(layout.move(metric, -1)) }, enabled = index > 0, modifier = Modifier.semantics { contentDescription = "Move ${metric.title} up" }) { Text("Move up") }
-                    TextButton(onClick = { save(layout.move(metric, 1)) }, enabled = index < layout.order.lastIndex, modifier = Modifier.semantics { contentDescription = "Move ${metric.title} down" }) { Text("Move down") }
-                }
-            }
-            HorizontalDivider()
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Main sleep timeline", Modifier.weight(1f))
-                Switch(checked = layout.showNight, onCheckedChange = { save(layout.night(it)) }, modifier = Modifier.semantics { contentDescription = "Show last night timeline" })
-            }
-            TextButton(onClick = { save(DashboardLayout.decode()) }) { Text("Restore default layout") }
-            Text("Changes are saved on this phone as you make them. Hiding a card does not disable tracking or delete readings.", style = MaterialTheme.typography.bodySmall)
+internal fun DashboardDialog(
+    layout: DashboardLayout, save: (DashboardLayout) -> Unit, close: () -> Unit, sleepOnlyRespiration: Boolean,
+    showGuides: Boolean, setShowGuides: (Boolean) -> Unit,
+    stepGoal: Int, saveStepGoal: (Int) -> Unit,
+) {
+    var editingGoal by remember { mutableStateOf(false) }
+    if (editingGoal) {
+        StepGoalDialog(stepGoal, { editingGoal = false }) { goal ->
+            saveStepGoal(goal)
+            editingGoal = false
         }
-    }, confirmButton = { TextButton(onClick = close) { Text("Done") } })
+        return
+    }
+    AlertDialog(onDismissRequest = close, title = { Text("View settings") },
+        containerColor = MaterialTheme.colorScheme.surface, text = {
+            OrderableMetrics(
+                order = layout.order,
+                title = { metricTitle(it, sleepOnlyRespiration) },
+                shown = { it !in layout.hidden },
+                move = { metric, index -> save(layout.moveTo(metric, index)) },
+                toggle = { save(layout.toggle(it)) },
+                header = {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Plot goals and ranges", Modifier.weight(1f))
+                        Switch(checked = showGuides, onCheckedChange = setShowGuides,
+                            modifier = Modifier.semantics { contentDescription = "Show plot goals and ranges" })
+                    }
+                    DataActionRow("Daily step goal", value = "${formatValue(Metric.STEPS, stepGoal.toDouble())} steps") { editingGoal = true }
+                    Text("Drag a handle to reorder the cards.", style = MaterialTheme.typography.bodySmall)
+                },
+                footer = {
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Sleep stages in Day", Modifier.weight(1f))
+                        Switch(checked = layout.showNight, onCheckedChange = { save(layout.night(it)) },
+                            modifier = Modifier.semantics { contentDescription = "Show sleep stages in Day" })
+                    }
+                    TextButton(onClick = { save(DashboardLayout.decode()) }) { Text("Restore default layout") }
+                },
+            )
+        }, confirmButton = { TextButton(onClick = close) { Text("Done") } })
+}
+
+@Composable
+private fun StepGoalDialog(goal: Int, close: () -> Unit, save: (Int) -> Unit) {
+    var draft by remember(goal) { mutableStateOf(goal.toString()) }
+    val steps = draft.toIntOrNull()?.takeIf { it > 0 }
+    AlertDialog(onDismissRequest = close, title = { Text("Daily step goal") },
+        containerColor = MaterialTheme.colorScheme.surface,
+        text = {
+            OutlinedTextField(draft, { draft = it }, label = { Text("Steps per day") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+        },
+        confirmButton = { TextButton(enabled = steps != null, onClick = { steps?.let(save) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
+}
+
+@Composable
+internal fun DailyNotificationDialog(preferences: StillUiPreferences, deviceId: String?, watchName: String?,
+                                     available: Set<NotificationMetric>, close: () -> Unit) {
+    var layout by remember(preferences, deviceId) { mutableStateOf(preferences.notificationLayout(deviceId)) }
+    fun save(next: NotificationLayout) {
+        layout = next
+        preferences.saveNotificationLayout(deviceId, next)
+    }
+    val order = layout.order.filter { it in available }
+    AlertDialog(onDismissRequest = close, title = { Text("Daily notification") },
+        containerColor = MaterialTheme.colorScheme.surface, text = {
+            if (order.isEmpty()) {
+                Text("Select a watch or enable phone step recording to choose metrics.")
+            } else OrderableMetrics(
+                order = order,
+                title = { it.label },
+                shown = { it !in layout.hidden },
+                move = { metric, index -> save(layout.move(metric, order[index])) },
+                toggle = { save(layout.withVisibility(it, it in layout.hidden)) },
+                header = {
+                    watchName?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                    Text("Drag to set the order. The first three selected metrics with readings show when collapsed. Watch battery appears when expanded.",
+                        style = MaterialTheme.typography.bodySmall)
+                },
+                footer = { TextButton(onClick = { save(NotificationLayout.decode()) }) { Text("Restore defaults") } },
+            )
+        }, confirmButton = { TextButton(onClick = close) { Text("Done") } })
+}
+
+@Composable
+internal fun <T : Any> OrderableMetrics(
+    order: List<T>, title: (T) -> String, shown: (T) -> Boolean, move: (T, Int) -> Unit, toggle: (T) -> Unit,
+    header: @Composable ColumnScope.() -> Unit, footer: @Composable ColumnScope.() -> Unit,
+) {
+    val centers = remember { mutableStateMapOf<T, Float>() }
+    val currentOrder by rememberUpdatedState(order)
+    val moveItem by rememberUpdatedState(move)
+    var dragged by remember { mutableStateOf<T?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    fun destination(item: T): T? {
+        val y = (centers[item] ?: return null) + offset
+        return currentOrder.minByOrNull { abs((centers[it] ?: Float.POSITIVE_INFINITY) - y) }
+    }
+    val target = dragged?.let(::destination)
+    Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState(), enabled = dragged == null),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        header()
+        Column {
+            order.forEachIndexed { index, item -> key(item) {
+                val moving = dragged == item
+                val label = title(item)
+                Box(Modifier.fillMaxWidth().zIndex(if (moving) 1f else 0f)
+                    .onGloballyPositioned { centers[item] = it.positionInRoot().y + it.size.height / 2f }) {
+                    Surface(
+                        modifier = Modifier.offset { IntOffset(0, if (moving) offset.roundToInt() else 0) },
+                        color = if (moving || target == item) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                        shadowElevation = if (moving) 6.dp else 0.dp,
+                    ) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                            val handleColor = MaterialTheme.colorScheme.primary
+                            Canvas(Modifier.size(48.dp).semantics {
+                                contentDescription = "Reorder $label"
+                                customActions = buildList {
+                                    if (index > 0) add(CustomAccessibilityAction("Move $label up") { move(item, index - 1); true })
+                                    if (index < order.lastIndex) add(CustomAccessibilityAction("Move $label down") { move(item, index + 1); true })
+                                }
+                            }.pointerInput(item) {
+                                detectVerticalDragGestures(
+                                    onDragStart = { dragged = item; offset = 0f },
+                                    onDragCancel = { dragged = null; offset = 0f },
+                                    onDragEnd = {
+                                        destination(item)?.let { moveItem(item, currentOrder.indexOf(it)) }
+                                        dragged = null
+                                        offset = 0f
+                                    },
+                                ) { change, amount ->
+                                    change.consume()
+                                    val start = centers[item] ?: 0f
+                                    val lo = (centers[currentOrder.first()] ?: start) - start
+                                    val hi = (centers[currentOrder.last()] ?: start) - start
+                                    offset = (offset + amount).coerceIn(minOf(lo, hi), maxOf(lo, hi))
+                                }
+                            }) {
+                                for (y in listOf(-3.dp.toPx(), 3.dp.toPx())) {
+                                    drawLine(handleColor, Offset(center.x - 7.dp.toPx(), center.y + y),
+                                        Offset(center.x + 7.dp.toPx(), center.y + y), 2.dp.toPx(), cap = StrokeCap.Round)
+                                }
+                            }
+                            Text(label, Modifier.weight(1f))
+                            Switch(checked = shown(item), onCheckedChange = { toggle(item) },
+                                modifier = Modifier.semantics { contentDescription = "Show $label" })
+                        }
+                    }
+                }
+                HorizontalDivider()
+            } }
+        }
+        footer()
+    }
 }
 
 private data class PreparedExport(val filename: String, val format: ExportFormat, val text: String, val rows: Int, val recorded: Int, val errors: Int)
@@ -147,19 +293,15 @@ private fun ExportConfigDialog(watch: Watch, zone: ZoneId, endDay: LocalDate, cl
         Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(watch.name, style = MaterialTheme.typography.titleSmall)
             Text("One watch. Up to 31 consecutive local dates. All daily metric statuses, independent of dashboard visibility. No raw samples, sleep stages or workout routes. Use the existing full backup for restoring data.", style = MaterialTheme.typography.bodySmall)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(1L, 7L, 30L).forEach { days ->
-                    FilterChip(selected = selection != null && selection.days == days && selection.last == end,
-                        onClick = { firstText = end.minusDays(days - 1).toString(); lastText = end.toString() }, label = { Text("${days}d") })
-                }
+            StillChoices("Export date range", listOf(1L, 7L, 30L), selection?.takeIf { it.last == end }?.days, { "${it}d" }) { days ->
+                firstText = end.minusDays(days - 1).toString()
+                lastText = end.toString()
             }
             OutlinedTextField(value = firstText, onValueChange = { firstText = it.take(10) }, label = { Text("First date · YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(value = lastText, onValueChange = { lastText = it.take(10) }, label = { Text("Last date · YYYY-MM-DD") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Text(selection?.let { "${it.days} local days · ${zone.id}" } ?: "Enter a valid range of 1–31 dates, no later than today.", style = MaterialTheme.typography.bodySmall,
                 color = if (selection == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ExportFormat.entries.forEach { option -> FilterChip(selected = format == option, onClick = { format = option }, label = { Text(option.label) }) }
-            }
+            StillChoices("Export format", ExportFormat.entries, format, { it.label }) { format = it }
         }
     }, confirmButton = { TextButton(enabled = selection != null, onClick = { selection?.let { prepare(it, format) } }) { Text("Review export") } }, dismissButton = { TextButton(onClick = close) { Text("Cancel") } })
 }

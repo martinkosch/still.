@@ -11,6 +11,8 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
+import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample
+import nodomain.freeyourgadget.gadgetbridge.entities.HuamiExtendedActivitySample
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes
 import nodomain.freeyourgadget.gadgetbridge.model.SleepSession
 import nodomain.freeyourgadget.gadgetbridge.model.TimeSample
@@ -25,9 +27,47 @@ import nodomain.freeyourgadget.gadgetbridge.model.TemperatureSample
 import java.util.Date
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummaryDao
+import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummarySimpleEntry
+
+internal fun watchActivityRecord(sample: ActivitySample): ActivityRecord {
+    val offWrist = sample.kind == ActivityKind.NOT_WORN
+    return ActivityRecord(sample.timestamp * 1000L,
+        sample.heartRate.takeIf { !offWrist && it in 1..254 },
+        sample.steps.takeIf { !offWrist && it >= 0 },
+        offWrist && sample is HuamiExtendedActivitySample)
+}
+
+internal fun sleepSummary(session: SleepSession): SleepSummary {
+    val segments = session.stages.mapNotNull { stage ->
+        val kind = when (stage.kind) {
+            ActivityKind.AWAKE_SLEEP -> SleepStage.AWAKE
+            ActivityKind.REM_SLEEP -> SleepStage.REM
+            ActivityKind.LIGHT_SLEEP -> SleepStage.LIGHT
+            ActivityKind.DEEP_SLEEP -> SleepStage.DEEP
+            ActivityKind.SLEEP_ANY -> SleepStage.UNCLASSIFIED
+            else -> null
+        }
+        kind?.takeIf { stage.endTime > stage.startTime }?.let { SleepSegment(stage.startTime, stage.endTime, it) }
+    }
+    return SleepSummary(session.startTime, session.endTime, segments)
+}
+
+private fun summaryNumber(data: ActivitySummaryData?, key: String, unit: String): Double? {
+    val stored = data ?: return null
+    return runCatching {
+        val entry = stored.get(key) as? ActivitySummarySimpleEntry ?: return@runCatching null
+        stored.getNumber(key, Double.NaN).toDouble().takeIf { entry.unit == unit && it.isFinite() && it >= 0 }
+    }.getOrNull()
+}
+
+internal fun workoutVo2(row: BaseActivitySummary): Double? {
+    val data = runCatching { ActivitySummaryData.fromJson(row.summaryData) }.getOrNull()
+    return summaryNumber(data, ActivitySummaryEntries.MAXIMUM_OXYGEN_UPTAKE, ActivitySummaryEntries.UNIT_ML_KG_MIN)
+        ?.takeIf(WorkoutExtra.VO2::valid)
+}
 
 /** A thin facade over the existing Gadgetbridge database and device service. */
 class GadgetbridgeRepository : StillRepository {
@@ -298,7 +338,9 @@ class GadgetbridgeRepository : StillRepository {
             return Snapshot(watches, selected, Daily(request.day, range, sleepOnlyRespiration = device.deviceCoordinator.supportsSleepRespiratoryRate(device) && !device.deviceCoordinator.supportsRespiratoryRate(device)), weather = if (includeDeviceExtras) localWeather() else null, settings = settings, shortcuts = shortcuts)
         }
         return withContext(Dispatchers.IO) {
+            coroutineContext.ensureActive()
             GBApplication.acquireDbReadOnly().use { db ->
+                coroutineContext.ensureActive()
                 val dao = db.daoSession
                 val c = device.deviceCoordinator
                 val calendarSpan = if (request.activityHistory) periodRange(request.day, request.period, request.zone) else range
@@ -309,18 +351,23 @@ class GadgetbridgeRepository : StillRepository {
                 val observedDay = rangeThrough(range, now)
                 val readings = mutableMapOf<Metric, Reading>()
                 var heart = emptyList<Point>()
+                var stepSamples = emptyList<Point>()
                 val activityHistory = mutableListOf<Trend>()
                 val activitySupported = c.supportsActivityTracking(device)
-                try {
+                val sampleInterval = when (request.period) {
+                    Period.WEEK -> STEP_MINUTE_MS
+                    Period.MONTH -> 5 * STEP_MINUTE_MS
+                    Period.YEAR -> STEP_HOUR_MS
+                }
+                if (!request.activityHistory) try {
                     if (activitySupported) {
                         val provider = c.getSampleProvider(device, dao)
                         val records = provider?.getAllActivitySamples((observedDay.from / 1000).toInt(), ((observedDay.until - 1) / 1000).toInt()).orEmpty()
-                            .map { sample -> ActivityRecord(sample.timestamp * 1000L,
-                                sample.heartRate.takeIf { sample.kind != ActivityKind.NOT_WORN && it in 1..254 },
-                                sample.steps.takeIf { sample.kind != ActivityKind.NOT_WORN && it >= 0 }) }
-                        val (r, h) = readingsForActivity(records.filter { it.at <= now }, observedDay)
+                            .map(::watchActivityRecord)
+                        val (r, h, steps) = activityDay(records, observedDay, withStepSamples = includeDeviceExtras)
                         readings.putAll(r)
                         if (!c.supportsStepCounter(device)) readings[Metric.STEPS] = Reading(Availability.UNSUPPORTED)
+                        else stepSamples = steps
                         if (!c.supportsHeartRateMeasurement(device)) readings[Metric.HEART] = Reading(Availability.UNSUPPORTED)
                         heart = if (c.supportsHeartRateMeasurement(device)) h else emptyList()
                     } else {
@@ -337,22 +384,30 @@ class GadgetbridgeRepository : StillRepository {
                     val metrics = listOf(Metric.HEART, Metric.STEPS)
                     val supported = mapOf(Metric.HEART to (activitySupported && c.supportsHeartRateMeasurement(device)), Metric.STEPS to (activitySupported && c.supportsStepCounter(device)))
                     val histories = metrics.associateWith { mutableListOf<Point>() }
+                    val heartPlot = mutableListOf<PlotBucket>()
                     var historyError = false
                     try {
                         if (supported.values.any { it }) {
                             val provider = c.getSampleProvider(device, dao) ?: error("No activity provider")
-                            var date = periodStart(request.day, request.period)
-                            val until = minOf(shiftPeriod(request.day, request.period, 1), today.plusDays(1))
+                            val periodEnd = minOf(shiftPeriod(request.day, request.period, 1), today.plusDays(1))
+                            val first = provider.getFirstActivitySample((span.from / 1000).toInt() - 1)
+                            var date = first?.let { Instant.ofEpochSecond(it.timestamp.toLong()).atZone(request.zone).toLocalDate() }
+                                ?.coerceAtLeast(periodStart(request.day, request.period)) ?: periodEnd
+                            val last = provider.getLatestActivitySample(((span.until - 1) / 1000).toInt())
+                            val until = last?.let { Instant.ofEpochSecond(it.timestamp.toLong()).atZone(request.zone).toLocalDate().plusDays(1) }
+                                ?.coerceAtMost(periodEnd) ?: date
                             while (date < until) {
                                 coroutineContext.ensureActive()
                                 val end = minOf(date.plusDays(7), until)
                                 val chunk = rangeThrough(Range(dayRange(date, request.zone).from, dayRange(end, request.zone).from), now)
-                                val records = provider.getAllActivitySamples((chunk.from / 1000).toInt(), ((chunk.until - 1) / 1000).toInt()).map { sample ->
-                                    ActivityRecord(sample.timestamp * 1000L,
-                                        sample.heartRate.takeIf { sample.kind != ActivityKind.NOT_WORN && it in 1..254 },
-                                        sample.steps.takeIf { sample.kind != ActivityKind.NOT_WORN && it >= 0 })
-                                }
-                                activityTrends(records.filter { it.at <= now }, chunk, request.zone).forEach { (metric, points) -> histories.getValue(metric).addAll(points) }
+                                val records = provider.getAllActivitySamples((chunk.from / 1000).toInt(), ((chunk.until - 1) / 1000).toInt())
+                                    .map(::watchActivityRecord)
+                                coroutineContext.ensureActive()
+                                activityTrends(records.filter { it.at <= now }, chunk, request.zone) { samples ->
+                                    if (supported[Metric.HEART] == true) {
+                                        heartPlot.addAll(plotBuckets(samples, request.zone, sampleInterval, sampled = true))
+                                    }
+                                }.forEach { (metric, points) -> histories.getValue(metric).addAll(points) }
                                 date = end
                             }
                         }
@@ -361,28 +416,16 @@ class GadgetbridgeRepository : StillRepository {
                     metrics.forEach { metric ->
                         val points = if (historyError || supported[metric] != true) emptyList() else histories.getValue(metric).toList()
                         val status = when { supported[metric] != true -> Availability.UNSUPPORTED; historyError -> Availability.ERROR; points.isEmpty() -> Availability.MISSING; else -> Availability.AVAILABLE }
+                        val plot = if (metric == Metric.HEART && status == Availability.AVAILABLE) heartPlot else emptyList()
                         activityHistory += Trend(metric, calendarSpan, points, status,
-                            if (metric == Metric.HEART) "Mean of valid recorded heart-rate samples per local day" else "Sum of recorded step intervals per local day")
+                            if (metric == Metric.HEART) "Recorded heart rate" else "Sum of recorded step intervals per local day", plot)
                     }
                 }
                 // Provider capabilities are upstream declarations, not hardware-test results.
                 val sleepOnlyRespiration = c.supportsSleepRespiratoryRate(device) && !c.supportsRespiratoryRate(device)
-                val sources = listOf(
-                    metricSeries(Metric.RESTING, c.supportsHeartRateRestingMeasurement(device), span,
-                        "Watch resting-heart-rate samples", { c.getHeartRateRestingSampleProvider(device, dao) }) { it.heartRate.toDouble().takeIf { v -> v in 1.0..254.0 } },
-                    metricSeries(Metric.HRV, c.supportsHrvMeasurement(device), span,
-                        "Watch HRV samples (latest per day)", { c.getHrvValueSampleProvider(device, dao) }) { it.value.toDouble().takeIf { v -> v > 0 } },
-                    metricSeries(Metric.OXYGEN, c.supportsSpo2(device), span,
-                        "Watch SpO₂ samples", { c.getSpo2SampleProvider(device, dao) }) { it.spo2.toDouble().takeIf { v -> v in 1.0..100.0 } },
-                    metricSeries(Metric.STRESS, c.supportsStressMeasurement(device), span,
-                        "Watch stress samples (latest per day)", { c.getStressSampleProvider(device, dao) }) { stressValue(it.stress) },
-                    metricSeries(Metric.RESPIRATION, c.supportsRespiratoryRate(device) || c.supportsSleepRespiratoryRate(device), span,
-                        if (sleepOnlyRespiration) "Watch sleeping respiratory-rate samples" else "Watch respiratory-rate samples", { c.getRespiratoryRateSampleProvider(device, dao) }) { it.respiratoryRate.toDouble().takeIf { v -> v.isFinite() && v > 0 } },
-                    metricSeries(Metric.WRIST_TEMPERATURE, c.supportsTemperatureMeasurement(device), span,
-                        "Watch wrist skin temperature in °C (latest per day)", { c.getTemperatureSampleProvider(device, dao) }, historyZone = request.zone.takeIf { request.activityHistory }) {
-                        if (it.temperatureType == TemperatureSample.TYPE_SKIN && it.temperatureLocation == TemperatureSample.LOCATION_WRIST)
-                            validWristTemperature(it.temperature.toDouble()) else null
-                    },
+                coroutineContext.ensureActive()
+                val sources = listOf(Metric.RESTING, Metric.HRV, Metric.OXYGEN, Metric.STRESS, Metric.RESPIRATION, Metric.WRIST_TEMPERATURE)
+                    .map { metric -> sensorSeries(device, dao, metric, span, request.zone.takeIf { request.activityHistory }, sampleInterval) } + listOf(
                     metricSeries(Metric.SLEEP_SCORE, c.supportsSleepScore(device), span,
                         "Watch sleep score estimate (latest per day)", { c.getSleepScoreProvider(device, dao) }) { validSleepScore(it.sleepScore) },
                     metricSeries(Metric.PAI, c.supportsPai(device), span,
@@ -401,6 +444,7 @@ class GadgetbridgeRepository : StillRepository {
                 var sleep: SleepSummary? = null
                 var additionalSleep = emptyList<SleepSummary>()
                 try {
+                    coroutineContext.ensureActive()
                     if (c.supportsSleepMeasurement(device)) {
                         // Look one day either side to detect overlapping revisions consistently in Today and History.
                         val lookFrom = (span.from / 1000 - 86_401).coerceAtLeast(Int.MIN_VALUE.toLong() + 86_401).toInt()
@@ -426,17 +470,11 @@ class GadgetbridgeRepository : StillRepository {
                     readings[Metric.SLEEP] = Reading(Availability.ERROR)
                     trends += Trend(Metric.SLEEP, calendarSpan, availability = Availability.ERROR)
                 }
-                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep, sources.associate { it.metric to it.values.filter { point -> point.at in range } }, additionalSleep, sleepOnlyRespiration), trends, weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
+                val dailySeries = sources.associate { it.metric to it.values.filter { point -> point.at in range } } +
+                    (Metric.STEPS to stepSamples)
+                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep, dailySeries, additionalSleep, sleepOnlyRespiration), trends, weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
             }
         }
-    }
-
-    private fun summaryNumber(data: ActivitySummaryData?, key: String, unit: String): Double? {
-        val stored = data ?: return null
-        return runCatching {
-            val entry = stored.get(key) as? ActivitySummarySimpleEntry ?: return@runCatching null
-            stored.getNumber(key, Double.NaN).toDouble().takeIf { entry.unit == unit && it.isFinite() && it >= 0 }
-        }.getOrNull()
     }
 
     private fun vo2Series(device: GBDevice, dao: nodomain.freeyourgadget.gadgetbridge.entities.DaoSession, span: Range): Series {
@@ -449,9 +487,7 @@ class GadgetbridgeRepository : StillRepository {
                 .orderAsc(BaseActivitySummaryDao.Properties.EndTime).list()
             val points = timelinePoints(rows.mapNotNull { row ->
                 val at = row.endTime?.time ?: return@mapNotNull null
-                val data = runCatching { ActivitySummaryData.fromJson(row.summaryData) }.getOrNull()
-                summaryNumber(data,ActivitySummaryEntries.MAXIMUM_OXYGEN_UPTAKE,ActivitySummaryEntries.UNIT_ML_KG_MIN)
-                    ?.takeIf(WorkoutExtra.VO2::valid)?.let { Point(at,it) }
+                workoutVo2(row)?.let { Point(at,it) }
             },span)
             Series(Metric.VO2,points,if(points.isEmpty()) Availability.MISSING else Availability.AVAILABLE,source)
         } catch (_: Exception) { Series(Metric.VO2,emptyList(),Availability.ERROR,source) }
@@ -503,18 +539,50 @@ class GadgetbridgeRepository : StillRepository {
         }
     }
 
-    private data class Series(val metric: Metric, val values: List<Point>, val status: Availability, val source: String)
+    private data class Series(val metric: Metric, val values: List<Point>, val status: Availability, val source: String,
+                              val plot: List<PlotBucket> = emptyList())
+
+    private suspend fun sensorSeries(device: GBDevice, dao: DaoSession, metric: Metric, span: Range,
+                                     zone: ZoneId? = null, interval: Long = STEP_HOUR_MS): Series {
+        val c = device.deviceCoordinator
+        suspend fun <T : TimeSample> read(supported: Boolean, source: String, provider: () -> TimeSampleProvider<out T>?,
+                                         value: (T) -> Double?) = metricSeries(metric, supported, span, source, provider, zone, interval, value)
+        return when (metric) {
+            Metric.RESTING -> read(c.supportsHeartRateRestingMeasurement(device), "Watch resting-heart-rate samples",
+                { c.getHeartRateRestingSampleProvider(device, dao) }) { it.heartRate.toDouble().takeIf { v -> v in 1.0..254.0 } }
+            Metric.HRV -> read(c.supportsHrvMeasurement(device), "Watch HRV samples",
+                { c.getHrvValueSampleProvider(device, dao) }) { it.value.toDouble().takeIf { v -> v > 0 } }
+            Metric.OXYGEN -> read(c.supportsSpo2(device), "Watch SpO₂ samples",
+                { c.getSpo2SampleProvider(device, dao) }) { it.spo2.toDouble().takeIf { v -> v in 1.0..100.0 } }
+            Metric.STRESS -> read(c.supportsStressMeasurement(device), "Watch stress samples",
+                { c.getStressSampleProvider(device, dao) }) { stressValue(it.stress) }
+            Metric.RESPIRATION -> {
+                val sleepOnly = c.supportsSleepRespiratoryRate(device) && !c.supportsRespiratoryRate(device)
+                read(c.supportsRespiratoryRate(device) || sleepOnly,
+                    if (sleepOnly) "Watch sleeping respiratory-rate samples" else "Watch respiratory-rate samples",
+                    { c.getRespiratoryRateSampleProvider(device, dao) }) { it.respiratoryRate.toDouble().takeIf { v -> v > 0 } }
+            }
+            Metric.WRIST_TEMPERATURE -> read(c.supportsTemperatureMeasurement(device), "Watch wrist skin temperature",
+                { c.getTemperatureSampleProvider(device, dao) }) {
+                if (it.temperatureType == TemperatureSample.TYPE_SKIN && it.temperatureLocation == TemperatureSample.LOCATION_WRIST)
+                    validWristTemperature(it.temperature.toDouble()) else null
+            }
+            else -> error("Metric has no sensor provider: $metric")
+        }
+    }
 
     private suspend fun <T : TimeSample> metricSeries(metric: Metric, supported: Boolean, range: Range,
-        source: String, provider: () -> TimeSampleProvider<out T>?, historyZone: ZoneId? = null, value: (T) -> Double?): Series {
+        source: String, provider: () -> TimeSampleProvider<out T>?, historyZone: ZoneId? = null,
+        interval: Long = STEP_HOUR_MS, value: (T) -> Double?): Series {
+        coroutineContext.ensureActive()
         if (!supported) return Series(metric, emptyList(), Availability.UNSUPPORTED, source)
         return try {
             val p = provider() ?: return Series(metric, emptyList(), Availability.UNVERIFIED, source)
             fun read(part: Range) = timelinePoints(p.getAllSamples(part.from, part.until - 1).mapNotNull { sample ->
                 value(sample)?.takeIf { it.isFinite() && sample.timestamp in part }?.let { Point(sample.timestamp, it) }
             }, part)
-            // Minute-level temperature can be dense. Calendar trends need just the latest valid
-            // value per day; bound query size and do not retain a year's worth of intraday samples.
+            // Keep daily summaries and bounded plot statistics from the same chunked reads.
+            val buckets = mutableListOf<PlotBucket>()
             val points = if(historyZone == null) read(range) else {
                 val result = mutableListOf<Point>()
                 var start = range.from
@@ -523,12 +591,13 @@ class GadgetbridgeRepository : StillRepository {
                     val day = Instant.ofEpochMilli(start).atZone(historyZone).toLocalDate()
                     val end = minOf(range.until, dayRange(day.plusDays(7),historyZone).from)
                     val part = read(Range(start,end))
+                    if (metric.averagePlot) buckets.addAll(plotBuckets(part, historyZone, interval, sampled = true))
                     result.addAll(part.groupBy { Instant.ofEpochMilli(it.at).atZone(historyZone).toLocalDate() }.values.map { it.last() })
                     start=end
                 }
                 result
             }
-            Series(metric, points, if (points.isEmpty()) Availability.MISSING else Availability.AVAILABLE, source)
+            Series(metric, points, if (points.isEmpty()) Availability.MISSING else Availability.AVAILABLE, source, buckets)
         } catch (e: CancellationException) { throw e }
           catch (_: Exception) { Series(metric, emptyList(), Availability.ERROR, source) }
     }
@@ -542,22 +611,8 @@ class GadgetbridgeRepository : StillRepository {
     private fun dailyTrend(series: Series, range: Range, request: Request): Trend {
         val points = series.values.groupBy { Instant.ofEpochMilli(it.at).atZone(request.zone).toLocalDate() }
             .entries.sortedBy { it.key }.map { (date, samples) -> Point(dayRange(date, request.zone).from, samples.last().value) }
-        return Trend(series.metric, range, points, series.status, "Latest valid sample per local day · ${series.source}")
-    }
-
-    private fun sleepSummary(session: SleepSession): SleepSummary {
-        val segments = session.stages.mapNotNull { stage ->
-            val kind = when(stage.kind) {
-                ActivityKind.AWAKE_SLEEP -> SleepStage.AWAKE
-                ActivityKind.REM_SLEEP -> SleepStage.REM
-                ActivityKind.LIGHT_SLEEP -> SleepStage.LIGHT
-                ActivityKind.DEEP_SLEEP -> SleepStage.DEEP
-                ActivityKind.SLEEP_ANY -> SleepStage.UNCLASSIFIED
-                else -> null // Do not assign an unknown stage to a known stage.
-            }
-            kind?.takeIf { stage.endTime > stage.startTime }?.let { SleepSegment(stage.startTime, stage.endTime, it) }
-        }
-        return SleepSummary(session.startTime, session.endTime, segments)
+        val source = if (series.metric.averagePlot) series.source else "Latest valid sample per local day · ${series.source}"
+        return Trend(series.metric, range, points, series.status, source, series.plot)
     }
 
     override suspend fun sync(deviceId: String): RequestResult = withContext(Dispatchers.Main.immediate) {

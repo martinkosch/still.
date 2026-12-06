@@ -52,8 +52,7 @@ class GenericWeatherReceiverStillTest : TestBase() {
         sendJson("""{"currentTemp":288} {}""")
         sendJson("""{"timestamp":${now-1},"location":"Synthetic","currentTemp":289}""")
         sendJson("""{"timestamp":${now-21601},"location":"Another location","currentTemp":288}""")
-        sendJson("""{"timestamp":$now,"location":"Synthetic","currentTemp":288,"forecasts":[{"minTemp":290,"maxTemp":280}]}""")
-        sendJson("""{"timestamp":$now,"location":"Synthetic","currentTemp":288,"forecasts":[{"maxTemp":290}]}""")
+        sendJson("""{"timestamp":$now,"location":"Synthetic","currentTemp":288,"forecasts":[{"minTemp":-50,"maxTemp":280}]}""")
         sendJson("""{"timestamp":$now,"location":"Synthetic","currentTemp":288,"hourly":[{"timestamp":0,"temp":288}]}""")
         sendJson("""{"timestamp":$now,"location":"Synthetic","currentTemp":288,"hourly":[{"timestamp":${now+3600},"temp":288,"humidity":101}]}""")
         sendGzip("""[{"timestamp":$now,"location":"New valid location","currentTemp":288},{"timestamp":${now-1},"location":"Second","currentTemp":291}]""")
@@ -68,6 +67,24 @@ class GenericWeatherReceiverStillTest : TestBase() {
         sendJson("""{"location":"Legacy receipt time","currentTemp":288}""")
         val timestamp = app.weatherRepository.getWeatherSpec()!!.timestamp.toLong()
         assertTrue(timestamp in now..(System.currentTimeMillis() / 1000L))
+        consent(false)
+    }
+
+    @Test fun breezyDayNightExtremaAndIncompleteForecastRowsKeepCurrentWeather() {
+        assumeTrue(app.packageName.startsWith("org.still.companion"))
+        consent(true)
+        val now = System.currentTimeMillis() / 1000L
+        sendGzip("""[{"timestamp":$now,"location":"Breezy fixture","currentTemp":281,
+            "todayMinTemp":284,"todayMaxTemp":282,"currentHumidity":null,
+            "forecasts":[{"minTemp":284,"maxTemp":280},{"maxTemp":278},{"minTemp":271,"maxTemp":279}],
+            "hourly":[{"timestamp":${now+3600},"temp":null},{"timestamp":${now+7200},"temp":282}]}]""")
+        val spec = checkNotNull(app.weatherRepository.getWeatherSpec())
+        assertEquals(281, spec.currentTemp)
+        assertEquals(282, spec.todayMinTemp)
+        assertEquals(284, spec.todayMaxTemp)
+        assertEquals(280, spec.forecasts.single().minTemp)
+        assertEquals(284, spec.forecasts.single().maxTemp)
+        assertEquals((now + 7200).toInt(), spec.hourly.single().timestamp)
         consent(false)
     }
     @Test fun dashboardWeatherUsesOnlyAcceptedPrimaryFields() {

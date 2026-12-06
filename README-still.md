@@ -1,6 +1,6 @@
 # still. — Dev 5.8
 
-Private forest-green Android companion based on the supplied Gadgetbridge source.
+Android companion based on Gadgetbridge. [License and upstream attribution](README.md#licenses-and-source)
 
 **Debug APK built, statically verified, and smoke-tested without a watch on a Pixel 6 / Android 17 on 2026-12-01. Watch validation and release signing remain pending.**
 
@@ -36,6 +36,29 @@ ADB lives under `.build-env/tools/`, uses project-local authorization keys in `.
 For the first test, choose **Browse app** on the first-run screen. On the Pixel 6 / Android 17, installation, launch, Today/History/Device no-watch states, App settings and back navigation, background/resume, and a cold process restart passed; the installed APK checksum matches the verified build. The current record is `app/build/still-verification/local-build.json`, with local UI captures under `.build-env/phone/`. Cancelled pairing, permission denial, rotation, increased font size, recorded charts, exports, and watch-dependent actions still need separate validation. The browser mockups do not establish native Android behavior.
 
 Use `bash tools/android/run gradle TASK...` for additional Gradle tasks, or `bash tools/android/run shell` for a build shell. After debug phone testing, `bash tools/android/run candidate` runs the existing unit/lint/debug checks and builds an unsigned minified release candidate. Keep signing keys outside the build image and follow `still-docs/DEV5-RELEASE.md` for release signing and verification.
+
+## Android releases on GitHub
+
+Push a version tag such as `still-v5.8.0` to a commit that includes the [Android release workflow](.github/workflows/still-release.yml). The workflow uses the same isolated Android builder as the local setup. After the unit tests and lint pass, it builds the minified mainline APK, signs it with the configured release key, and verifies the signer, alignment and manifest. It attaches the signed APK, matching source archive and SHA-256 checksums to a GitHub release draft for review.
+
+Configure these values in the repository under **Settings → Secrets and variables → Actions**. Use the existing release key for upgrades. Keep an offline backup of the keystore and retain the same package ID and signing certificate across releases.
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `STILL_SIGN_KEYSTORE_B64` | Base64 encoding of the release keystore |
+| Secret | `STILL_SIGN_STORE_PASS` | Keystore password |
+| Secret | `STILL_SIGN_KEY_PASS` | Signing key password |
+| Variable | `STILL_SIGN_ALIAS` | Signing key alias in the keystore |
+| Variable | `STILL_SIGNER_SHA256` | SHA-256 fingerprint of the trusted signing certificate from `keytool -list -v` |
+| Variable | `STILL_VERSION_CODE` | Expected Android version code. The verifier defaults to 274 for Dev 5.8. |
+
+Bump the Android version name and code for each new release and update `STILL_VERSION_CODE` to match. Android permits an in-place update when the installed package and signing certificate match. [Android version settings](app/build.gradle.kts) · [Android signing guide](https://developer.android.com/studio/publish/app-signing)
+
+Keep the matching source archive available wherever you distribute the APK. Update the source pins when updating Mapsforge or rebuilding the bundled Fossil code. [Source packaging script](still-tests/package-release-source.sh) · [GNU source distribution FAQ](https://www.gnu.org/licenses/gpl-faq.html#AnonFTPAndSendSources)
+
+Each release supplies a `SHA256SUMS` file for its signed APK and source archive. Download all three files together and run `sha256sum --check SHA256SUMS`. To verify the signer, run `apksigner verify --print-certs` followed by the APK filename and compare the certificate SHA-256 to your trusted fingerprint. The workflow records its pinned fingerprint in the release notes. [Releases](https://github.com/martinkosch/still./releases)
+
+The mainline app reads and stores watch data on the phone and uses Bluetooth to communicate with the watch. Phone step recording and notification access depend on your settings and Android permissions. Health exports are plaintext, and full Gadgetbridge backups may also contain device credentials.
 
 ## Local isolated watchface build
 

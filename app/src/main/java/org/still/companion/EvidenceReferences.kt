@@ -40,15 +40,29 @@ fun friendReference(profile: ReferenceProfile, date: LocalDate): FriendReference
     val (lo,median,hi)=(if(sex==ReferenceSex.MALE) friendMen else friendWomen)[(decade-20)/10]
     return FriendReference(decade,sex,lo,median,hi)
 }
-data class SleepGuidance(val ageLabel: String, val hours: String)
+data class SleepGuidance(val ageLabel: String, val minimumHours: Int, val maximumHours: Int? = null) {
+    val hours: String get() = maximumHours?.let { "$minimumHours–$it hours" } ?: "$minimumHours or more hours"
+}
 /** CDC May 2024 age-group recommendations. Only adult groups are used in this app. */
 fun sleepGuidance(age: Int?): SleepGuidance? = when(age) {
-    in 18..60 -> SleepGuidance("18–60 years","7 or more hours")
-    in 61..64 -> SleepGuidance("61–64 years","7–9 hours")
-    in 65..120 -> SleepGuidance("65 years and older","7–8 hours")
+    in 18..60 -> SleepGuidance("18–60 years", 7)
+    in 61..64 -> SleepGuidance("61–64 years", 7, 9)
+    in 65..120 -> SleepGuidance("65 years and older", 7, 8)
     else -> null
 }
-const val FRIEND_SOURCE = "Kaminsky et al., Mayo Clinic Proceedings (2022). DOI: 10.1016/j.mayocp.2021.08.020. Treadmill cardiopulmonary tests, RER ≥ 1.10; values from co-author Peterman’s FRIENDanalysis table (2022)."
-const val SLEEP_GUIDANCE_SOURCE = "CDC, About Sleep (May 2024); adult sleep guidance draws on AASM/SRS (2015) and National Sleep Foundation (2015). cdc.gov/sleep/about/"
-const val STEPS_SOURCE = "Ding et al., Lancet Public Health (2025). DOI: 10.1016/S2468-2667(25)00164-1. Observational dose–response review, not an individualized target or proof of causation."
-const val ACTIVITY_SOURCE = "WHO guidelines on physical activity and sedentary behaviour (2020). ISBN 9789240015128. who.int/publications/i/item/9789240015128"
+
+internal data class PlotGuide(val label: String, val low: Double, val high: Double = low)
+
+internal data class PlotGuides(val profile: ReferenceProfile, val stepGoal: Int) {
+    fun forMetric(metric: Metric, date: LocalDate, calendar: Boolean): PlotGuide? = when {
+        metric.isSteps && calendar -> PlotGuide("Daily step goal", stepGoal.toDouble())
+        metric == Metric.SLEEP && calendar -> sleepGuidance(profile.ageAt(date))?.let { sleep ->
+            PlotGuide("CDC sleep guidance · ${sleep.hours}", sleep.minimumHours * 60.0,
+                (sleep.maximumHours ?: sleep.minimumHours) * 60.0)
+        }
+        metric == Metric.VO2 -> friendReference(profile, date)?.let { ref ->
+            PlotGuide("FRIEND lab reference · middle 50%", ref.p25, ref.p75)
+        }
+        else -> null
+    }
+}

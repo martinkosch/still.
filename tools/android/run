@@ -21,6 +21,7 @@ Usage: bash tools/android/run COMMAND [ARGS...]
   debug       Build and statically verify the mainline debug APK.
   test        Run mainline Android unit tests and lint.
   candidate   Run existing unsigned release-candidate checks/build.
+  sign-ci     Sign and verify an APK using the CI signing environment.
   gradle ...  Run the project's Gradle wrapper with additional arguments.
   shell       Open an interactive build shell.
   exec ...    Run another command in the builder.
@@ -36,6 +37,7 @@ HELP
     debug) command_args=(bash still-tests/build-debug.sh) ;;
     test) command_args=(bash gradlew :app:testMainlineDebugUnitTest :app:lintMainlineDebug --stacktrace) ;;
     candidate) command_args=(bash still-tests/build-candidate.sh) ;;
+    sign-ci) command_args=(bash still-tests/sign-candidate.sh --ci "$@") ;;
     gradle) command_args=(bash gradlew "$@") ;;
     shell) command_args=(bash) ;;
     exec)
@@ -70,7 +72,11 @@ docker_args=(run --rm --init
     --mount "type=bind,source=$repo_dir,target=/workspace"
     --mount "type=bind,source=$state_dir/home,target=/home/builder"
     --workdir /workspace)
-if [[ "${STILL_OFFLINE:-0}" == 1 ]]; then docker_args+=(--network none); fi
+if [[ "${STILL_OFFLINE:-0}" == 1 || "$action" == sign-ci ]]; then docker_args+=(--network none); fi
+if [[ "$action" == sign-ci ]]; then
+    docker_args+=(--env STILL_SIGN_STORE_PASS --env STILL_SIGN_KEY_PASS
+        --env STILL_SIGNER_SHA256 --env STILL_VERSION_CODE)
+fi
 if [[ "$action" == shell ]]; then
     docker_args+=(-i)
     if [[ -t 0 && -t 1 ]]; then docker_args+=(-t); fi

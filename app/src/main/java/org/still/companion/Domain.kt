@@ -6,10 +6,13 @@ import kotlin.math.roundToInt
 
 enum class Metric(val title: String, val unit: String) {
     HEART("Heart rate", "bpm"), RESTING("Resting heart rate", "bpm"), HRV("HRV", "ms"),
-    STEPS("Steps", "steps"), SLEEP("Total sleep", "min"), OXYGEN("Blood oxygen", "%"),
+    STEPS("Watch steps", "steps"), SLEEP("Total sleep", "min"), OXYGEN("Blood oxygen", "%"),
     RESPIRATION("Respiration", "/min"), TEMPERATURE("Skin temperature deviation", "°C"), STRESS("Stress", "/100"),
     WRIST_TEMPERATURE("Wrist temperature", "°C"), SLEEP_SCORE("Sleep score", "/100"),
-    PAI("PAI", ""), INTENSITY("Moderate + high intensity", "min"), VO2("VO₂ max estimate", "ml/kg/min")
+    PAI("PAI", ""), INTENSITY("Moderate + high intensity", "min"), VO2("VO₂ max estimate", "ml/kg/min"),
+    PHONE_STEPS("Phone steps", "steps");
+
+    val isSteps get() = this == STEPS || this == PHONE_STEPS
 }
 fun metricTitle(metric: Metric, sleepOnlyRespiration: Boolean = false): String =
     if (metric == Metric.RESPIRATION && sleepOnlyRespiration) "Sleeping respiratory rate" else metric.title
@@ -28,12 +31,13 @@ data class Watch(val id: String, val name: String, val connection: Connection, v
 data class Range(val from: Long, val until: Long) { init { require(from < until) }; operator fun contains(at: Long) = at >= from && at < until }
 /** The visual range stays a full calendar day; provider reads stop at the current clock. */
 fun rangeThrough(range: Range, now: Long): Range = Range(range.from, minOf(range.until, (now + 1).coerceAtLeast(range.from + 1)))
-data class ActivityRecord(val at: Long, val bpm: Int?, val steps: Int?)
+data class ActivityRecord(val at: Long, val bpm: Int?, val steps: Int?, val offWrist: Boolean = false)
 enum class SleepStage(val label: String) { AWAKE("Awake"), REM("REM"), LIGHT("Light"), DEEP("Deep"), UNCLASSIFIED("Asleep · stage unspecified") }
 data class SleepSegment(val from: Long, val until: Long, val stage: SleepStage) { init { require(from < until) } }
 data class SleepSummary(val from: Long, val until: Long, val segments: List<SleepSegment>)
 data class Daily(val day: LocalDate, val range: Range, val readings: Map<Metric, Reading> = emptyMap(), val heart: List<Point> = emptyList(), val sleep: SleepSummary? = null, val series: Map<Metric,List<Point>> = emptyMap(), val additionalSleep: List<SleepSummary> = emptyList(), val sleepOnlyRespiration: Boolean = false)
-data class Trend(val metric: Metric, val range: Range, val readings: List<Point> = emptyList(), val availability: Availability = Availability.UNVERIFIED, val source: String? = null)
+data class Trend(val metric: Metric, val range: Range, val readings: List<Point> = emptyList(), val availability: Availability = Availability.UNVERIFIED,
+                 val source: String? = null, val plot: List<PlotBucket> = emptyList())
 data class LocalWeather(val location: String?, val condition: String?, val celsius: Double?, val at: Long,
     val lowCelsius: Double? = null, val highCelsius: Double? = null, val locationCount: Int = 1)
 enum class WeatherFreshness { CURRENT, STALE, FUTURE, UNKNOWN }
@@ -81,9 +85,21 @@ fun historyDate(day: LocalDate, period: Period, today: LocalDate): LocalDate? =
     periodStart(day, period).takeUnless { it >= periodStart(today, period) }
 
 fun isValidBpm(value: Int?) = value != null && value in 1..254
-fun readingsForActivity(records: List<ActivityRecord>, range: Range): Pair<Map<Metric,Reading>,List<Point>> {
+fun readingsForActivity(records: List<ActivityRecord>, range: Range): Pair<Map<Metric,Reading>,List<Point>> =
+    activityDay(records, range).let { it.readings to it.heart }
+
+internal data class ActivityDay(val readings: Map<Metric, Reading>, val heart: List<Point>, val stepSamples: List<Point>)
+
+private fun validActivityIntervals(records: List<ActivityRecord>, range: Range): List<ActivityRecord> =
+    records.filter { it.at in range }.groupBy { it.at }.values
+        .mapNotNull { group -> group.first().takeIf { first -> group.all { it == first } } }.sortedBy { it.at }
+
+internal const val STEP_MINUTE_MS = 60_000L
+internal const val STEP_HOUR_MS = 60 * STEP_MINUTE_MS
+
+internal fun activityDay(records: List<ActivityRecord>, range: Range, withStepSamples: Boolean = false): ActivityDay {
     // Provider samples are per-period counts, not daily cumulative counts. Duplicate timestamps are rejected.
-    val inRange = records.filter { it.at in range }.groupBy { it.at }.values.filter { group -> group.distinct().size == 1 }.map { it.first() }.sortedBy { it.at }
+    val inRange = validActivityIntervals(records, range).filterNot { it.offWrist }
     val heart = inRange.filter { isValidBpm(it.bpm) }.map { Point(it.at,it.bpm!!.toDouble()) }
     val latest = heart.lastOrNull()
     val steps = inRange.filter { it.steps != null && it.steps >= 0 }
@@ -91,8 +107,10 @@ fun readingsForActivity(records: List<ActivityRecord>, range: Range): Pair<Map<M
         Metric.HEART to (latest?.let { Reading(Availability.AVAILABLE,it.value,it.at,"Watch activity samples") } ?: Reading(Availability.MISSING)),
         Metric.STEPS to (if (steps.isEmpty()) Reading(Availability.MISSING) else Reading(Availability.AVAILABLE,steps.sumOf { it.steps!!.toLong() }.toDouble(),steps.last().at,"Sum of recorded step intervals"))
     )
-    return readings to heart
+    val stepSamples = if (withStepSamples) steps.map { Point(it.at, it.steps!!.toDouble()) } else emptyList()
+    return ActivityDay(readings, heart, stepSamples)
 }
+
 /** Do not connect samples across missing intervals. Keep original extremes and endpoints in each bin. */
 fun chartSegments(points: List<Point>, range: Range, maxGapMs: Long, maxBuckets: Int = 160): List<List<Point>> {
     require(maxGapMs > 0 && maxBuckets > 0)
@@ -116,13 +134,16 @@ fun formatValue(metric: Metric, value: Double): String = when(metric) {
 }
 
 /** Chunked provider reads can use this same local-calendar aggregation, including 23/25-hour days. */
-fun activityTrends(records: List<ActivityRecord>, span: Range, zone: ZoneId): Map<Metric,List<Point>> {
+fun activityTrends(records: List<ActivityRecord>, span: Range, zone: ZoneId, plotHeart: ((List<Point>) -> Unit)? = null): Map<Metric,List<Point>> {
     val grouped = records.filter { it.at in span }.groupBy { Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate() }
     val heart = mutableListOf<Point>(); val steps = mutableListOf<Point>()
     for ((date, dayRecords) in grouped.toSortedMap()) {
         val range = dayRange(date, zone)
         val (readings, samples) = readingsForActivity(dayRecords, range)
-        if (samples.isNotEmpty()) heart.add(Point(range.from, samples.map { it.value }.average()))
+        if (samples.isNotEmpty()) {
+            heart.add(Point(range.from, samples.map { it.value }.average()))
+            plotHeart?.invoke(samples)
+        }
         readings[Metric.STEPS]?.value?.let { steps.add(Point(range.from, it)) }
     }
     return mapOf(Metric.HEART to heart, Metric.STEPS to steps)

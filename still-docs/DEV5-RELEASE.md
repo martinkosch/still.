@@ -1,5 +1,7 @@
 # still. Dev 5 — release preparation, not a release
 
+For current GitHub release builds, see [Android releases on GitHub](../README-still.md#android-releases-on-github). This guide records the local signing procedure and the original Dev 5 checks.
+
 **Local build update (2026-12-01):** the Dev 5.8 mainline debug APK builds and passes actual APK static verification, unit tests, and lint with the existing baseline using the isolated Docker workflow in [the current guide](START-HERE.md#local-build-environment). Basic no-watch smoke checks passed on a Pixel 6 / Android 17. Watch validation and release signing remain pending. The original Dev 5 preparation record below retains its historical versions and pre-build status.
 
 **State:** source candidate only. No Android APK or Zepp ZAB has been compiled, signed, installed or verified on hardware. Dev 5 is based on the exact supplied Dev 4 ZIP (see archive SHA-256 in `dev5-baseline.txt`). Mainline package `org.still.companion`, versionName `2026.11.1-still-dev.5`, versionCode `261`. Upstream source, licensing, namespace and other device implementations are retained. The Bangle.js variant is not the private release target.

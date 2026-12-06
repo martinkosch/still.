@@ -1,8 +1,18 @@
-Gadgetbridge is hosted on [codeberg.org](https://codeberg.org/Freeyourgadget/Gadgetbridge/).
+# still.
 
+still. is an independently maintained Android companion and watchface project based on Gadgetbridge. Fork changes through 2026-12-06 include the Android interface, notifications, watch data views and local weather integration. [Build and release instructions](README-still.md)
 
-Gadgetbridge
-============
+## Licenses and source
+
+The Android source is distributed under the GNU Affero General Public License, version 3 or later, with the original Gadgetbridge copyright and license notices preserved. Third-party files retain their own notices. The app includes the AGPL text and library notices in the Gadgetbridge **About → Licenses** screen. [AGPL](LICENSE) · [Contributors](CONTRIBUTORS.rst) · [Artwork licenses](LICENSE.artwork)
+
+Each signed Android release has a matching source archive with the fork's code, build scripts, and exact upstream sources used for the bundled Fossil watch code. The fork started from Gadgetbridge commit `e5507037086e5dd7388a47f731f8ed80f03a1823`. Its Git tree pins the Fossil app sources at `0734e0edd59242e2e5a7a5eaf265fef8c01d930d` and the JerryScript build tool at `e8bc7a2b93a6edfa463458c8bb69fac2a36feb9e`. [GitHub releases](https://github.com/martinkosch/still./releases) · [Upstream Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) · [Fossil app sources](https://codeberg.org/Freeyourgadget/fossil-hr-gbapps/commit/0734e0edd59242e2e5a7a5eaf265fef8c01d930d) · [JerryScript source](https://github.com/jerryscript-project/jerryscript/tree/e8bc7a2b93a6edfa463458c8bb69fac2a36feb9e)
+
+The archive also includes the LGPL Mapsforge source at the version used by the app. Find the remaining dependency versions and their source projects in the Gradle catalog and the license inventory. [Mapsforge 0.30.0](https://github.com/mapsforge/mapsforge/tree/0.30.0) · [Gradle catalog](gradle/libs.versions.toml) · [License inventory](app/src/main/assets/licenses/licenses.json)
+
+The watchface icon derivatives retain the Tabler Icons MIT notice, including in the watchface packages. [Icon provenance and license](still-watchface/shared/icons/README.md)
+
+## Gadgetbridge upstream documentation
 
 Gadgetbridge is an Android application which will allow you to use your
 Bluetooth gadgets (mostly wearables like smart watches, but many more) without the vendor's closed source application

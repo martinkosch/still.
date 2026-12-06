@@ -11,19 +11,19 @@
         <ImageView android:id="@+id/still_notif_icon"
             android:layout_width="18dp" android:layout_height="18dp"
             android:layout_marginEnd="6dp" android:scaleType="fitCenter"
-            android:tint="?android:attr/textColorPrimary" tools:ignore="UseAppTint"
+            android:tint="@color/still_notification_gold" tools:ignore="UseAppTint"
             android:importantForAccessibility="no" />
         <TextView android:id="@+id/still_notif_value"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Title"
-            android:fontFamily="sans-serif" android:textStyle="normal" android:textSize="20sp"
+            android:fontFamily="sans-serif" android:textStyle="normal" android:textSize="18sp"
             android:fontFeatureSettings="tnum" android:includeFontPadding="false"
             android:singleLine="true" android:importantForAccessibility="no" />
     </LinearLayout>
     <TextView android:id="@+id/still_notif_unit"
         android:layout_width="wrap_content" android:layout_height="wrap_content"
-        android:layout_marginTop="4dp" android:gravity="center"
+        android:layout_marginTop="2dp" android:gravity="center"
         android:textAppearance="@style/TextAppearance.Compat.Notification"
         android:fontFamily="sans-serif" android:textStyle="normal" android:textSize="11sp"
-        android:includeFontPadding="false" android:singleLine="true" android:importantForAccessibility="no" />
+        android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" android:importantForAccessibility="no" />
 </LinearLayout>

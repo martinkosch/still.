@@ -1,6 +1,8 @@
 # Optional manually dispatched build for a user-controlled GitHub fork.
 # No publishing, signing keys, health data or automatic execution.
+
 name: still. Android candidate
+
 on:
   workflow_dispatch:
     inputs:
@@ -8,30 +10,49 @@ on:
         description: Also run upstream unit tests, lint, and build unsigned release
         type: boolean
         default: false
+
 permissions:
   contents: read
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
+
     env:
       STILL_REPORT_DIR: app/build/still-verification/ci-debug
       SDK_BUILD_TOOLS_VERSION: 37.0.0
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
           submodules: recursive
-      - uses: actions/setup-java@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165 # v5.0.0
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install pinned Android SDK packages
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@651bceb6f9ca583f16b8d75b62c36ded2ae6fc9c # v4.0.0
+        with:
+          packages: 'platform-tools platforms;android-37.0 build-tools;37.0.0'
+
+      - name: Verify Android SDK
         run: |
           set -euo pipefail
-          sdkmanager --install 'platforms;android-37' 'build-tools;37.0.0' 'platform-tools'
+          sdkmanager --version
+          sdkmanager --list_installed
+
+      - name: Make Gradle executable
+        run: chmod +x gradlew
+
       - name: Source and verification tool checks
         run: |
+          set -euo pipefail
           python3 still-tests/source-audit.py
           python3 still-tests/check-apk-manifest.py --self-test
           python3 still-tests/test-release-tools.py
@@ -39,20 +60,24 @@ jobs:
           bash still-tests/run-config-checks.sh
           node still-watchface/tests/mock-runtime.cjs
           node --experimental-vm-modules still-watchface/tests/dashboards.cjs
+
           if command -v kotlinc >/dev/null; then
             bash still-tests/run-dashboard-checks.sh
           else
             echo "Kotlin CLI unavailable; host wire tests not run on this runner. See handoff guide."
           fi
+
       - name: Build and verify debug APK
         if: ${{ !inputs.candidate }}
         run: bash still-tests/build-debug.sh
+
       - name: Build full unsigned candidate
         if: ${{ inputs.candidate }}
         run: bash still-tests/build-candidate.sh
+
       - name: Upload statically verified debug APK and evidence
         if: ${{ success() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: still-dev5.8-debug-and-static-evidence
           path: |
@@ -60,9 +85,10 @@ jobs:
             app/build/still-verification/ci-debug/
           if-no-files-found: error
           retention-days: 7
+
       - name: Upload unsigned release candidate
         if: ${{ success() && inputs.candidate }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: still-dev5.8-UNSIGNED-release-not-installable
           path: app/build/outputs/apk/mainline/release/*-unsigned.apk

@@ -6,8 +6,12 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.log10
+import kotlin.math.pow
 import kotlin.math.roundToLong
+import kotlin.math.roundToInt
 
 /** A calendar axis allocates equal-width slots to local dates, even across DST. */
 class TimelineAxis(val range: Range, val calendarZone: ZoneId? = null) {
@@ -24,12 +28,51 @@ class TimelineAxis(val range: Range, val calendarZone: ZoneId? = null) {
         return if (calendarZone != null) dayRange(dayAt(floor(f * days).toInt().coerceIn(0, days - 1)), calendarZone).from
         else (range.from + ((range.until - range.from) * f).roundToLong()).coerceIn(range.from, range.until - 1)
     }
+
+    internal fun window(view: Range): PlotWindow {
+        if (calendarZone != null) {
+            val start = index(view.from).toDouble() / days
+            return PlotWindow(start, index(view.until).toDouble() / days - start)
+        }
+        return PlotWindow(fraction(view.from), fraction(view.until) - fraction(view.from))
+    }
+
+    internal fun crop(window: PlotWindow): Range {
+        if (calendarZone != null) {
+            val count = (window.width * days).roundToInt().coerceIn(1, days)
+            val first = (window.start * days).roundToInt().coerceIn(0, days - count)
+            return Range(dayRange(dayAt(first), calendarZone).from, dayRange(dayAt(first + count - 1), calendarZone).until)
+        }
+        val duration = range.until - range.from
+        val from = range.from + (duration * window.start).roundToLong().coerceIn(0, duration - 1)
+        val until = maxOf(from + 1, range.from + (duration * (window.start + window.width)).roundToLong())
+        return Range(from, minOf(until, range.until))
+    }
 }
 data class TimelineSelection(val at: Long, val point: Point?)
+
+/** Use fractional positions during gestures so sub-day pinch movement is not rounded away. */
+internal data class PlotWindow(val start: Double = 0.0, val width: Double = 1.0) {
+    fun transform(focus: Double, pan: Double, scale: Double, minimum: Double): PlotWindow {
+        val nextWidth = (width / scale).coerceIn(minimum, 1.0)
+        val anchor = focus.coerceIn(0.0, 1.0)
+        val nextStart = start + anchor * width - (anchor + pan) * nextWidth
+        return PlotWindow(nextStart.coerceIn(0.0, 1.0 - nextWidth), nextWidth)
+    }
+}
 
 /** Selection uses the original samples, never chart-decimated points or interpolation. */
 fun timelinePoints(points: List<Point>, range: Range): List<Point> = points.filter { it.at in range && it.value.isFinite() }
     .groupBy { it.at }.values.mapNotNull { group -> group.first().takeIf { group.all { p -> p.value == it.value } } }.sortedBy { it.at }
+
+/** Trim empty edges while retaining holes inside the recording and whole calendar slots. */
+internal fun recordedPlotRange(buckets: List<PlotBucket>, full: Range, wholeBins: Boolean): Range {
+    val first = buckets.firstOrNull() ?: return full
+    val last = buckets.last()
+    if (wholeBins) return Range(maxOf(full.from, first.range.from), minOf(full.until, last.range.until))
+    val padding = ((last.lastAt - first.firstAt) / 20).coerceAtLeast(PLOT_GAP_MS)
+    return Range(maxOf(full.from, first.firstAt - padding), minOf(full.until, last.lastAt + padding + 1))
+}
 
 fun selectTimelinePoint(points: List<Point>, axis: TimelineAxis, target: Long, maxGapMs: Long): TimelineSelection {
     require(maxGapMs > 0)
@@ -57,6 +100,124 @@ fun calendarSegments(points: List<Point>, axis: TimelineAxis): List<List<Point>>
         else last.add(point)
     }
     return result
+}
+
+internal const val PLOT_DAY_MS = 24 * STEP_HOUR_MS
+internal const val PLOT_GAP_MS = 5 * STEP_MINUTE_MS
+
+internal val Metric.averagePlot: Boolean
+    get() = when (this) {
+        Metric.HEART, Metric.HRV, Metric.OXYGEN, Metric.RESPIRATION, Metric.STRESS, Metric.WRIST_TEMPERATURE -> true
+        else -> false
+    }
+
+data class PlotBucket(val range: Range, val firstAt: Long, val lastAt: Long, val count: Int, val total: Double) {
+    internal val mean get() = total / count
+    internal val center get() = firstAt + (lastAt - firstAt) / 2
+    internal fun combine(other: PlotBucket) = PlotBucket(Range(range.from, other.range.until), firstAt,
+        other.lastAt, count + other.count, total + other.total)
+}
+
+internal fun Point.asPlotBucket() = PlotBucket(Range(at, at + 1), at, at, 1, value)
+
+private fun plotBucketRange(day: Range, at: Long, interval: Long): Range {
+    if (interval == PLOT_DAY_MS) return day
+    val start = day.from + ((at - day.from) / interval) * interval
+    return Range(start, minOf(day.until, start + interval))
+}
+
+/** Leave empty intervals absent. For sampled lines, preserve gaps even inside a single time bin. */
+internal fun plotBuckets(points: List<Point>, zone: ZoneId, interval: Long, sampled: Boolean = false): List<PlotBucket> {
+    val result = mutableListOf<PlotBucket>()
+    var day: Range? = null
+    var previousSlot: Range? = null
+    for (point in points) {
+        val currentDay = day?.takeIf { point.at in it }
+            ?: dayRange(Instant.ofEpochMilli(point.at).atZone(zone).toLocalDate(), zone).also { day = it }
+        val slot = plotBucketRange(currentDay, point.at, interval)
+        val next = if (sampled) point.asPlotBucket() else PlotBucket(slot, point.at, point.at, 1, point.value)
+        val previous = result.lastOrNull()
+        if (previous != null && previousSlot == slot && (!sampled || point.at - previous.lastAt <= PLOT_GAP_MS)) {
+            result[result.lastIndex] = previous.combine(next)
+        } else {
+            result.add(next)
+        }
+        previousSlot = slot
+    }
+    return result
+}
+
+internal fun visiblePlotBuckets(buckets: List<PlotBucket>, range: Range): List<PlotBucket> {
+    val first = buckets.binarySearch { if (it.range.until <= range.from) -1 else 1 }.inv()
+    val end = buckets.binarySearch(fromIndex = first) { if (it.range.from < range.until) -1 else 1 }.inv()
+    return buckets.subList(first, end)
+}
+
+internal fun selectPlotBucket(buckets: List<PlotBucket>, at: Long, snap: Boolean): PlotBucket? {
+    val index = buckets.binarySearch {
+        when {
+            it.range.until <= at -> -1
+            it.range.from > at -> 1
+            else -> 0
+        }
+    }
+    if (index >= 0) return buckets[index]
+    if (!snap) return null
+    val insertion = index.inv()
+    fun distance(bucket: PlotBucket) = maxOf(bucket.firstAt - at, at - bucket.lastAt, 0)
+    return listOfNotNull(buckets.getOrNull(insertion - 1), buckets.getOrNull(insertion))
+        .minByOrNull(::distance)?.takeIf { distance(it) <= PLOT_GAP_MS / 2 }
+}
+
+internal data class PlotMark(val at: Long, val value: Double, val connected: Boolean)
+
+/** Reduce drawing work to the visible columns while keeping readings and gaps independent of zoom. */
+internal fun plotMarks(buckets: List<PlotBucket>, axis: TimelineAxis, columns: Int): List<PlotMark> {
+    if (axis.calendarZone != null) return buckets.mapIndexed { index, bucket ->
+        PlotMark(bucket.center, bucket.mean, buckets.getOrNull(index - 1)?.range?.until == bucket.range.from)
+    }
+    val first = buckets.firstOrNull() ?: return emptyList()
+    val marks = mutableListOf<PlotMark>()
+    fun column(at: Long) = (axis.fraction(at) * columns).toInt().coerceIn(0, columns - 1)
+    var firstAt = first.firstAt
+    var lastAt = first.lastAt
+    var total = first.total
+    var count = first.count
+    var currentColumn = column(first.center)
+    var connected = false
+    var containsGap = false
+    for (index in 1 until buckets.size) {
+        val next = buckets[index]
+        val nextColumn = column(next.center)
+        val gap = next.firstAt - lastAt > PLOT_GAP_MS
+        if (nextColumn == currentColumn) {
+            total += next.total
+            count += next.count
+            containsGap = containsGap || gap
+        } else {
+            marks.add(PlotMark(firstAt + (lastAt - firstAt) / 2, total / count, connected && !containsGap))
+            connected = !gap && !containsGap
+            containsGap = false
+            currentColumn = nextColumn
+            firstAt = next.firstAt
+            total = next.total
+            count = next.count
+        }
+        lastAt = next.lastAt
+    }
+    marks.add(PlotMark(firstAt + (lastAt - firstAt) / 2, total / count, connected && !containsGap))
+    return marks
+}
+
+/** Nice numbers keep the axis readable while including recorded extremes and guides. */
+internal fun plotTicks(low: Double, high: Double, wholeNumbers: Boolean = false): List<Double> {
+    val ideal = ((high - low) / 4).coerceAtLeast(if (wholeNumbers) 1.0 else 0.001)
+    val magnitude = 10.0.pow(floor(log10(ideal)))
+    val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0).map { it * magnitude }
+        .first { it >= ideal && (!wholeNumbers || it % 1.0 == 0.0) }
+    val first = floor(low / step).toLong()
+    val last = ceil(high / step).toLong().coerceAtLeast(first + 1)
+    return (last downTo first).map { it * step }
 }
 
 /** Do not label conflicting or unrecorded stage intervals as a known stage. */
