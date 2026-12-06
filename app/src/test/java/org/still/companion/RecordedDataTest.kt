@@ -32,6 +32,42 @@ class RecordedDataTest {
         assertEquals(20.0, day.readings.getValue(Metric.STEPS).value!!, 0.0)
     }
 
+    @Test fun stepHistoryRetainsRecordedDetailAndCombinesWholeIntervals() {
+        val zone = ZoneId.of("Europe/Berlin")
+        val day = dayRange(LocalDate.of(2026, 3, 29), zone)
+        val start = day.from + 8 * STEP_HOUR_MS
+        val records = listOf(ActivityRecord(start, null, 2), ActivityRecord(start + 10 * STEP_MINUTE_MS, null, 0),
+            ActivityRecord(start + 40 * STEP_MINUTE_MS, null, 5), ActivityRecord(start + 2 * STEP_HOUR_MS, null, 3))
+        val recorded = mutableListOf<PlotBucket>()
+        val totals = activityTrends(records, day, zone, plotSteps = {
+            recorded.addAll(plotBuckets(it, zone, STEP_MINUTE_MS))
+        }).getValue(Metric.STEPS)
+        val fine = stepPlotBuckets(recorded, zone, stepResolution(recorded))
+        val coarse = stepPlotBuckets(recorded, zone, STEP_HOUR_MS)
+        assertEquals(10 * STEP_MINUTE_MS, stepResolution(recorded))
+        assertEquals(listOf(2.0, 0.0, 5.0, 3.0), fine.map { it.total })
+        assertEquals(listOf(7.0, 3.0), coarse.map { it.total })
+        assertEquals(listOf(start, start + 2 * STEP_HOUR_MS), coarse.map { it.range.from })
+        assertEquals(totals.single().value, stepRunningTotals(fine).last(), 0.0)
+    }
+
+    @Test fun stepZoomKeepsPhoneBatchesWholeAndFallsBackToSavedDailyCounts() {
+        val zone = ZoneId.of("UTC")
+        val day = dayRange(LocalDate.of(2026, 12, 1), zone)
+        val daily = plotBuckets(listOf(Point(day.from, 14.0)), zone, PLOT_DAY_MS).single()
+        val end = day.from + 12 * STEP_MINUTE_MS
+        val batch = PlotBucket(Range(day.from + 9 * STEP_MINUTE_MS, end), day.from + 9 * STEP_MINUTE_MS, end - 1, 1, 10.0)
+        val next = PlotBucket(Range(end + STEP_HOUR_MS, end + STEP_HOUR_MS + STEP_MINUTE_MS),
+            end + STEP_HOUR_MS, end + STEP_HOUR_MS, 1, 4.0)
+        val timed = phoneStepDay(daily, listOf(batch, next), zone, 10 * STEP_MINUTE_MS)
+        assertEquals(Range(day.from, day.from + 20 * STEP_MINUTE_MS), timed.first().range)
+        assertEquals(listOf(10.0, 4.0), timed.map { it.total })
+        assertTrue(stepResolution(listOf(batch)) >= batch.range.until - batch.range.from)
+        val legacy = phoneStepDay(daily, listOf(batch), zone, STEP_MINUTE_MS)
+        assertEquals(listOf(daily), legacy)
+        assertEquals(PLOT_DAY_MS, stepResolution(legacy))
+    }
+
     @Test fun finerPlotsKeepOriginalSamplesAndCoarseMeansUseObservationCounts() {
         val zone = ZoneId.of("Europe/Berlin")
         val day = dayRange(LocalDate.of(2026, 10, 25), zone)

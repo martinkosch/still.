@@ -114,8 +114,8 @@ internal val Metric.averagePlot: Boolean
 data class PlotBucket(val range: Range, val firstAt: Long, val lastAt: Long, val count: Int, val total: Double) {
     internal val mean get() = total / count
     internal val center get() = firstAt + (lastAt - firstAt) / 2
-    internal fun combine(other: PlotBucket) = PlotBucket(Range(range.from, other.range.until), firstAt,
-        other.lastAt, count + other.count, total + other.total)
+    internal fun combine(other: PlotBucket) = PlotBucket(Range(range.from, maxOf(range.until, other.range.until)),
+        minOf(firstAt, other.firstAt), maxOf(lastAt, other.lastAt), count + other.count, total + other.total)
 }
 
 internal fun Point.asPlotBucket() = PlotBucket(Range(at, at + 1), at, at, 1, value)
@@ -146,6 +146,65 @@ internal fun plotBuckets(points: List<Point>, zone: ZoneId, interval: Long, samp
     }
     return result
 }
+
+internal fun stepStorageInterval(period: Period?): Long = when (period) {
+    Period.MONTH -> 5 * STEP_MINUTE_MS
+    Period.YEAR -> 15 * STEP_MINUTE_MS
+    else -> STEP_MINUTE_MS
+}
+
+private val stepIntervals = listOf(1, 2, 5, 10, 15, 30, 60, 120, 240, 360, 720, 1440).map { it * STEP_MINUTE_MS }
+
+internal fun stepPlotInterval(minimum: Long): Long = stepIntervals.firstOrNull { it >= minimum } ?: PLOT_DAY_MS
+
+/** Leave room for the recorded interval and the spacing between successive observations. */
+internal fun stepResolution(buckets: List<PlotBucket>): Long = when (buckets.size) {
+    0 -> PLOT_DAY_MS
+    1 -> stepPlotInterval(buckets[0].range.until - buckets[0].range.from)
+    else -> {
+        var shortest = PLOT_DAY_MS
+        for (index in 1 until buckets.size) {
+            val before = buckets[index - 1]
+            val after = buckets[index]
+            shortest = minOf(shortest, maxOf(before.range.until - before.range.from, after.range.until - after.range.from,
+                after.firstAt - before.lastAt))
+        }
+        stepPlotInterval(shortest)
+    }
+}
+
+internal fun localDaysCovering(range: Range, zone: ZoneId): Range {
+    val first = Instant.ofEpochMilli(range.from).atZone(zone).toLocalDate()
+    val last = Instant.ofEpochMilli(range.until - 1).atZone(zone).toLocalDate()
+    return Range(dayRange(first, zone).from, dayRange(last, zone).until)
+}
+
+/** Sum whole recorded windows. A batch that crosses a bin boundary joins the bins it overlaps. */
+internal fun stepPlotBuckets(windows: List<PlotBucket>, zone: ZoneId, interval: Long): List<PlotBucket> {
+    val result = mutableListOf<PlotBucket>()
+    var day: Range? = null
+    for (window in windows) {
+        val currentDay = day?.takeIf { window.range.from in it }
+            ?: localDaysCovering(window.range, zone).also { day = it }
+        val first = plotBucketRange(currentDay, window.range.from, interval)
+        val last = plotBucketRange(currentDay, window.range.until - 1, interval)
+        val bucket = window.copy(range = Range(first.from, last.until))
+        val previous = result.lastOrNull()
+        if (previous != null && previous.range.until > bucket.range.from) {
+            result[result.lastIndex] = previous.combine(bucket)
+        } else {
+            result.add(bucket)
+        }
+    }
+    return result
+}
+
+/** Prefer a day's recorded windows when they account for the full saved count. */
+internal fun phoneStepDay(daily: PlotBucket, windows: List<PlotBucket>, zone: ZoneId, interval: Long): List<PlotBucket> =
+    if (windows.isNotEmpty() && windows.all { it.range.from >= daily.range.from && it.range.until <= daily.range.until } &&
+        windows.sumOf { it.total } == daily.total) {
+        stepPlotBuckets(windows.sortedBy { it.range.from }, zone, interval)
+    } else listOf(daily)
 
 internal fun visiblePlotBuckets(buckets: List<PlotBucket>, range: Range): List<PlotBucket> {
     val first = buckets.binarySearch { if (it.range.until <= range.from) -1 else 1 }.inv()

@@ -290,43 +290,38 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         val watchTrends = snapshot?.trends.orEmpty()
         val showPhoneSteps = phoneEnabled || hasPhoneSteps
         val phoneRange = if (history) historyRange else watchDaily.range
-        val phoneSeries = key(phoneRange, history, zone) {
-            produceState<List<Point>?>(null, phoneStepRevision, today, historyStopped, req.deviceOnly, showPhoneSteps) {
+        val phoneChart = key(phoneRange, activityPeriod, zone) {
+            produceState<Trend?>(null, phoneStepRevision, today, historyStopped, req.deviceOnly, showPhoneSteps) {
                 if (!showPhoneSteps || req.deviceOnly || historyStopped) return@produceState
                 value = try {
-                    if (history) PhoneSteps.dailySeries(context, phoneRange, zone, today)
-                    else PhoneSteps.recordedBatches(context, phoneRange, System.currentTimeMillis())
+                    PhoneSteps.chart(context, phoneRange, zone, today, activityPeriod.trendPeriod)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: RuntimeException) {
-                    emptyList()
+                    Trend(Metric.PHONE_STEPS, phoneRange, availability = Availability.ERROR)
                 }
             }
         }.value
         val phoneTotal = remember(context, day, phoneStepRevision, history, showPhoneSteps) {
             if (!history && showPhoneSteps) PhoneSteps.total(context, day) else null
         }
-        val daily = remember(watchDaily, phoneTotal, phoneSeries, history, showPhoneSteps) {
+        val daily = remember(watchDaily, phoneTotal, history, showPhoneSteps) {
             if (history) watchDaily else {
                 val phone = when {
                     !showPhoneSteps -> Reading(Availability.UNSUPPORTED)
                     phoneTotal != null -> Reading(Availability.AVAILABLE, phoneTotal.toDouble(), source = PHONE_STEP_SOURCE)
                     else -> Reading(Availability.MISSING)
                 }
-                watchDaily.copy(readings = watchDaily.readings + (Metric.PHONE_STEPS to phone),
-                    series = watchDaily.series + (Metric.PHONE_STEPS to phoneSeries.orEmpty().takeIf { showPhoneSteps && phoneTotal != null }.orEmpty()))
+                watchDaily.copy(readings = watchDaily.readings + (Metric.PHONE_STEPS to phone))
             }
         }
-        val trends = remember(watchTrends, phoneSeries, history, historyRange, showPhoneSteps) {
-            if (!history || !showPhoneSteps) watchTrends else {
-                val points = phoneSeries.orEmpty()
-                watchTrends + Trend(Metric.PHONE_STEPS, historyRange, points,
-                    if (phoneSeries == null) Availability.UNVERIFIED else if (points.isEmpty()) Availability.MISSING else Availability.AVAILABLE,
-                    PHONE_STEP_SOURCE)
-            }
-        }
-        val activityCharts = remember(history, trends, daily) {
-            if (history) trends else daily.readings.map { (metric, reading) ->
+        val activityCharts = remember(history, historyRange, watchTrends, daily, phoneChart, showPhoneSteps) {
+            if (history) {
+                if (showPhoneSteps) watchTrends + (phoneChart ?: Trend(Metric.PHONE_STEPS, historyRange)) else watchTrends
+            } else daily.readings.map { (metric, reading) ->
+                if (metric == Metric.PHONE_STEPS && reading.availability == Availability.AVAILABLE && phoneChart != null) {
+                    return@map phoneChart
+                }
                 val points = if (metric == Metric.HEART) daily.heart else daily.series[metric].orEmpty()
                 Trend(metric, daily.range, points, reading.availability, reading.source)
             }
@@ -714,7 +709,6 @@ private fun readingCaption(metric:Metric,r:Reading?,zone:ZoneId,loading:Boolean)
         else -> "Recorded ${selectedTime(at,zone)}"
     }
 }
-private const val PHONE_STEP_SOURCE = "Phone step counter"
 @Composable
 private fun ActivityCardContent(
     chart: Trend, daily: Daily?, zone: ZoneId, today: LocalDate, loading: Boolean,
@@ -807,27 +801,49 @@ private fun InteractiveTimeline(
     val (metric, range, points) = chart
     val steps = metric.isSteps
     val daySteps = steps && !calendar
-    val calendarSlots = calendar && chart.plot.isEmpty()
+    val calendarSlots = !steps && calendar && chart.plot.isEmpty()
     val bars = steps || calendar && (metric == Metric.SLEEP || metric == Metric.INTENSITY)
-    val buckets = remember(points, chart.plot, range, zone, calendarSlots, daySteps) {
+    val base = remember(points, chart.plot, range, zone, calendarSlots, steps, calendar) {
         if (chart.plot.isNotEmpty()) chart.plot else {
             val samples = timelinePoints(points, range)
             when {
-                calendarSlots -> plotBuckets(samples, zone, PLOT_DAY_MS)
-                daySteps -> plotBuckets(samples, zone, STEP_HOUR_MS)
+                calendarSlots || steps && calendar -> plotBuckets(samples, zone, PLOT_DAY_MS)
+                steps -> plotBuckets(samples, zone, STEP_MINUTE_MS)
                 else -> samples.map(Point::asPlotBucket)
             }
         }
     }
-    val fit = remember(buckets, range, bars, calendarSlots) { recordedPlotRange(buckets, range, bars || calendarSlots) }
+    val fit = remember(base, range, bars, calendarSlots) { recordedPlotRange(base, range, bars || calendarSlots) }
     val fullAxis = remember(range, calendarSlots, zone) { TimelineAxis(range, zone.takeIf { calendarSlots }) }
     var zoom by remember(fullAxis) { mutableStateOf(PlotWindow()) }
     val viewport = remember(fullAxis, zoom) { fullAxis.crop(zoom) }
     val axis = remember(viewport, fullAxis) { TimelineAxis(viewport, fullAxis.calendarZone) }
+    var columns by remember { mutableIntStateOf(200) }
+    val duration = viewport.until - viewport.from
+    val stepInterval = remember(base, viewport, columns, steps, calendar) {
+        when {
+            !steps -> null
+            calendar && duration > 3 * PLOT_DAY_MS -> PLOT_DAY_MS
+            daySteps && base.singleOrNull()?.range == range -> PLOT_DAY_MS
+            else -> {
+                val minimum = stepResolution(visiblePlotBuckets(base, viewport))
+                    .coerceAtMost(if (daySteps) STEP_HOUR_MS else PLOT_DAY_MS)
+                stepPlotInterval(maxOf(minimum, duration / (columns / 6).coerceAtLeast(1)))
+            }
+        }
+    }
+    val stepDays = if (steps && calendar && stepInterval != PLOT_DAY_MS) localDaysCovering(viewport, zone) else range
+    val buckets = remember(base, points, zone, stepInterval, stepDays, calendar) {
+        when {
+            stepInterval == null -> base
+            calendar && stepInterval == PLOT_DAY_MS -> plotBuckets(points, zone, PLOT_DAY_MS)
+            else -> stepPlotBuckets(visiblePlotBuckets(base, stepDays), zone, stepInterval)
+        }
+    }
     val visible = remember(buckets, viewport) { visiblePlotBuckets(buckets, viewport) }
     val gapMs = remember(metric, buckets) { plotConnectionGap(metric, buckets) }
-    val cumulative = remember(daySteps, buckets) {
-        if (daySteps && buckets.isNotEmpty()) stepRunningTotals(buckets) else emptyList()
+    val cumulative = remember(daySteps, buckets, stepInterval) {
+        if (daySteps && stepInterval != PLOT_DAY_MS && buckets.isNotEmpty()) stepRunningTotals(buckets) else emptyList()
     }
     val target = cursors[metric]?.takeIf { it in viewport }
     fun setTarget(at: Long?) {
@@ -853,9 +869,13 @@ private fun InteractiveTimeline(
             else -> "No readings in view"
         }
         calendar && today != null && date != null && date > today -> "$dateLabel · Future date"
-        selected == null -> (if (calendarSlots) dateLabel else selectedTime(at, zone)) + " · No reading"
-        calendarSlots -> dateLabel + if (date == today) " · Today" else ""
-        daySteps -> "${selectedTime(selected.range.from, zone)} – ${selectedTime(selected.range.until, zone)}"
+        selected == null -> (if (calendarSlots || calendar && stepInterval == PLOT_DAY_MS) dateLabel else selectedTime(at, zone)) + " · No reading"
+        calendarSlots || calendar && stepInterval == PLOT_DAY_MS -> dateLabel + if (date == today) " · Today" else ""
+        steps && stepInterval == PLOT_DAY_MS -> "Day total"
+        steps -> {
+            val times = "${selectedTime(selected.range.from, zone)} – ${selectedTime(selected.range.until, zone)}"
+            if (calendar) "$dateLabel · $times" else times
+        }
         else -> {
             val timeLabel = selectedTime(at, zone)
             val label = if (calendar) "$dateLabel · $timeLabel" else timeLabel
@@ -883,24 +903,34 @@ private fun InteractiveTimeline(
             }
         }
     }
-    if (buckets.isEmpty()) return
-    if (expanded && steps) {
+    if (base.isEmpty()) return
+    if (expanded && stepInterval != null) {
+        val label = when {
+            stepInterval == PLOT_DAY_MS -> "Steps per day"
+            visible.any { it.range.until - it.range.from > stepInterval } -> "Steps per recorded interval"
+            stepInterval == STEP_MINUTE_MS -> "Steps per minute"
+            stepInterval == STEP_HOUR_MS -> "Steps per hour"
+            stepInterval % STEP_HOUR_MS == 0L -> "Steps per ${stepInterval / STEP_HOUR_MS} h"
+            else -> "Steps per ${stepInterval / STEP_MINUTE_MS} min"
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            if (daySteps) Text("Running total", color = Gold, style = MaterialTheme.typography.labelSmall)
-            Text(if (daySteps) "Steps per hour" else "Steps per day", color = Secondary, style = MaterialTheme.typography.labelSmall)
+            if (cumulative.isNotEmpty()) Text("Running total", color = Gold, style = MaterialTheme.typography.labelSmall)
+            Text(label, color = Secondary, style = MaterialTheme.typography.labelSmall)
         }
     }
 
     val lastDay = Instant.ofEpochMilli(range.until - 1).atZone(zone).toLocalDate()
-    val guide = guides?.forMetric(metric, minOf(lastDay, today ?: lastDay), calendar || daySteps)
-    val bandLow = guide?.low?.takeUnless { daySteps } ?: referenceBand?.low
-    val bandHigh = guide?.high?.takeUnless { daySteps } ?: referenceBand?.high
+    val showDailyGuide = if (steps) daySteps || stepInterval == PLOT_DAY_MS else calendar
+    val guide = guides?.forMetric(metric, minOf(lastDay, today ?: lastDay), showDailyGuide)
+    val bandLow = guide?.low?.takeIf { cumulative.isEmpty() } ?: referenceBand?.low
+    val bandHigh = guide?.high?.takeIf { cumulative.isEmpty() } ?: referenceBand?.high
     val cumulativeTicks = remember(cumulative, guide) {
         cumulative.lastOrNull()?.let { plotTicks(0.0, maxOf(it, guide?.low ?: 0.0), wholeNumbers = true) }.orEmpty()
     }
-    val ticks = remember(buckets, metric, bars, bandLow, bandHigh) {
-        val low = minOf(buckets.minOf { if (bars) it.total else it.mean }, bandLow ?: Double.POSITIVE_INFINITY)
-        val high = maxOf(buckets.maxOf { if (bars) it.total else it.mean }, bandHigh ?: Double.NEGATIVE_INFINITY)
+    val scaleBuckets = if (steps) visible.ifEmpty { buckets } else buckets
+    val ticks = remember(scaleBuckets, metric, bars, bandLow, bandHigh) {
+        val low = minOf(scaleBuckets.minOfOrNull { if (bars) it.total else it.mean } ?: 0.0, bandLow ?: Double.POSITIVE_INFINITY)
+        val high = maxOf(scaleBuckets.maxOfOrNull { if (bars) it.total else it.mean } ?: 0.0, bandHigh ?: Double.NEGATIVE_INFINITY)
         val minimumPadding = when (metric) {
             Metric.HRV, Metric.RESPIRATION, Metric.WRIST_TEMPERATURE, Metric.VO2 -> .1
             else -> 1.0
@@ -910,7 +940,6 @@ private fun InteractiveTimeline(
         plotTicks(if (bars || boundedScore) 0.0 else low - pad, if (boundedScore) 100.0 else high + pad,
             wholeNumbers = bars || boundedScore || metric == Metric.HEART || metric == Metric.OXYGEN)
     }
-    var columns by remember { mutableIntStateOf(200) }
     val density = LocalDensity.current
     val marks = remember(visible, axis, columns, bars, gapMs) { if (bars) emptyList() else plotMarks(visible, axis, columns, gapMs) }
     fun move(delta: Int): Boolean {
@@ -935,10 +964,14 @@ private fun InteractiveTimeline(
                 CustomAccessibilityAction("Reset zoom") { resetZoom(); true },
             )
         }.scrub(axis, dragToSelect = expanded, onPinch = { focus, pan, scale ->
-            val shortest = if (daySteps) STEP_HOUR_MS else PLOT_GAP_MS
+            val fullDuration = range.until - range.from
             val minimum = if (calendarSlots) 1.0 / fullAxis.days else
-                (shortest.toDouble() / (range.until - range.from)).coerceAtMost(1.0)
-            zoom = zoom.transform(focus, pan, scale, minimum)
+                ((if (steps) STEP_MINUTE_MS else PLOT_GAP_MS).toDouble() / fullDuration).coerceAtMost(1.0)
+            val next = zoom.transform(focus, pan, scale, minimum)
+            zoom = if (steps && scale > 1 && next.width * fullDuration < PLOT_DAY_MS) {
+                val resolution = stepResolution(visiblePlotBuckets(base, fullAxis.crop(next)))
+                zoom.transform(focus, pan, scale, (resolution.toDouble() / fullDuration).coerceAtMost(zoom.width))
+            } else next
         }, onTarget = ::setTarget)) {
             val top = inset.toPx()
             val bottom = size.height - top
@@ -979,7 +1012,6 @@ private fun InteractiveTimeline(
                         val after = y(cumulative[index + 1], cumulativeTicks)
                         val last = x(bucket.range.until)
                         if (buckets.getOrNull(index - 1)?.range?.until != bucket.range.from) path.moveTo(x(bucket.range.from), before)
-                        path.lineTo(last, before)
                         path.lineTo(last, after)
                     }
                     drawPath(path, Gold, style = Stroke(weight))
@@ -1452,9 +1484,8 @@ private fun MetricDetail(
                         Metric.STRESS -> "A 1–100 estimate from changes in the time between heartbeats. Higher scores indicate more strain. Compare readings taken while still."
                         Metric.PAI -> "PAI summarizes recent activity using heart rate. This plot shows the rolling total recorded by the watch."
                         Metric.STEPS -> null
-                        Metric.PHONE_STEPS -> if (history) null
-                            else if (samples.isEmpty() && chart.availability == Availability.AVAILABLE) "This date has a phone total without time-stamped records."
-                            else "Phone batches are grouped by their last recorded minute."
+                        Metric.PHONE_STEPS -> if (!history && chart.plot.singleOrNull()?.range == range)
+                            "Only the daily total is available for this date." else null
                         else -> chart.source
                     }
                     description?.let { Text(it, color = Secondary, style = MaterialTheme.typography.bodySmall) }

@@ -27,8 +27,11 @@ import org.slf4j.LoggerFactory
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.coroutines.coroutineContext
 
 internal data class PhoneStepObservation(val day: LocalDate, val counter: Long, val elapsedNanos: Long, val at: Long = 0)
+
+internal const val PHONE_STEP_SOURCE = "Phone step counter"
 
 internal fun phoneStepDelta(previous: PhoneStepObservation?, current: PhoneStepObservation): Long? {
     if (previous == null || current.day != previous.day || current.elapsedNanos <= previous.elapsedNanos) return null
@@ -121,35 +124,57 @@ object PhoneSteps {
         value is Long && value >= 0 && runCatching { LocalDate.parse(key) }.isSuccess
     }
 
-    // Keep using saved daily totals: some predate the timestamped step journal.
-    internal suspend fun dailySeries(context: Context, range: Range, zone: ZoneId, today: LocalDate): List<Point> = withContext(Dispatchers.IO) {
-        prefs(context).all.mapNotNull { (key, value) ->
+    internal suspend fun chart(context: Context, range: Range, zone: ZoneId, today: LocalDate, period: Period?): Trend = withContext(Dispatchers.IO) {
+        // Some daily totals predate the timestamped step journal.
+        val points = prefs(context).all.mapNotNull { (key, value) ->
             if (value !is Long || value < 0) return@mapNotNull null
             val date = runCatching { LocalDate.parse(key) }.getOrNull() ?: return@mapNotNull null
             val at = dayRange(date, zone).from
             if (date <= today && at in range) Point(at, value.toDouble()) else null
         }.sortedBy { it.at }
+        val days = plotBuckets(points, zone, PLOT_DAY_MS)
+        val plot = try {
+            recordedPlot(context, days, zone, stepStorageInterval(period))
+        } catch (_: RuntimeException) {
+            coroutineContext.ensureActive()
+            log.warn("Could not read the phone step journal")
+            days
+        }
+        val availability = if (points.isEmpty()) Availability.MISSING else Availability.AVAILABLE
+        Trend(Metric.PHONE_STEPS, range, points, availability, PHONE_STEP_SOURCE, plot)
     }
 
-    internal suspend fun recordedBatches(context: Context, range: Range, now: Long): List<Point> = withContext(Dispatchers.IO) {
-        if (!context.getDatabasePath(PhoneStepJournal.NAME).exists()) return@withContext emptyList()
-        val last = minOf(range.until, (Math.floorDiv(now, STEP_MINUTE_MS) + 1) * STEP_MINUTE_MS)
-        if (range.from >= last) return@withContext emptyList()
-        val batches = mutableListOf<Point>()
-        val job = coroutineContext
+    private suspend fun recordedPlot(context: Context, days: List<PlotBucket>, zone: ZoneId, interval: Long): List<PlotBucket> {
+        if (days.isEmpty() || !context.getDatabasePath(PhoneStepJournal.NAME).exists()) return days
+        val from = days.first().range.from
+        val nextMinute = (Math.floorDiv(System.currentTimeMillis(), STEP_MINUTE_MS) + 1) * STEP_MINUTE_MS
+        val until = minOf(days.last().range.until, nextMinute)
+        val plot = mutableListOf<PlotBucket>()
         PhoneStepJournal(context.applicationContext).use { journal ->
             journal.readableDatabase.rawQuery(
-                "SELECT end_ms, SUM(steps) FROM step_windows WHERE end_ms > ? AND end_ms <= ? GROUP BY end_ms ORDER BY end_ms",
-                arrayOf(range.from.toString(), last.toString()),
+                "SELECT start_ms, end_ms, SUM(steps) FROM step_windows WHERE end_ms > ? AND end_ms <= ? " +
+                    "GROUP BY end_ms, start_ms ORDER BY end_ms, start_ms",
+                arrayOf(from.toString(), until.toString()),
             ).use { cursor ->
-                while (cursor.moveToNext()) {
-                    job.ensureActive()
-                    // Attribute a batched delta to its last observed minute.
-                    batches.add(Point(cursor.getLong(0) - 1, cursor.getLong(1).toDouble()))
+                var hasRow = cursor.moveToNext()
+                for (day in days) {
+                    coroutineContext.ensureActive()
+                    val windows = mutableListOf<PlotBucket>()
+                    while (hasRow && cursor.getLong(1) <= day.range.until) {
+                        coroutineContext.ensureActive()
+                        val start = cursor.getLong(0)
+                        val end = cursor.getLong(1)
+                        val steps = cursor.getLong(2)
+                        if (end > day.range.from && end > start && steps > 0) {
+                            windows.add(PlotBucket(Range(start, end), start, end - 1, 1, steps.toDouble()))
+                        }
+                        hasRow = cursor.moveToNext()
+                    }
+                    plot.addAll(phoneStepDay(day, windows, zone, interval))
                 }
             }
         }
-        batches
+        return plot
     }
 
     fun clear(context: Context) {

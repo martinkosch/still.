@@ -39,6 +39,8 @@ Use `bash tools/android/run gradle TASK...` for additional Gradle tasks, or `bas
 
 ## Android releases on GitHub
 
+Run **still. Android release** manually from the Actions tab to build and download an unsigned minified APK from the selected branch. The workflow runs unit tests and lint before uploading the `still-unsigned-release` artifact.
+
 Push a version tag such as `still-v5.8.0` to a commit that includes the [Android release workflow](.github/workflows/still-release.yml). The workflow uses the same isolated Android builder as the local setup. After the unit tests and lint pass, it builds the minified mainline APK, signs it with the configured release key, and verifies the signer, alignment and manifest. It attaches the signed APK, matching source archive and SHA-256 checksums to a GitHub release draft for review.
 
 Configure these values in the repository under **Settings → Secrets and variables → Actions**. Use the existing release key for upgrades. Keep an offline backup of the keystore and retain the same package ID and signing certificate across releases.

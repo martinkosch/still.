@@ -385,6 +385,8 @@ class GadgetbridgeRepository : StillRepository {
                     val supported = mapOf(Metric.HEART to (activitySupported && c.supportsHeartRateMeasurement(device)), Metric.STEPS to (activitySupported && c.supportsStepCounter(device)))
                     val histories = metrics.associateWith { mutableListOf<Point>() }
                     val heartPlot = mutableListOf<PlotBucket>()
+                    val stepPlot = mutableListOf<PlotBucket>()
+                    val stepInterval = stepStorageInterval(request.period)
                     var historyError = false
                     try {
                         if (supported.values.any { it }) {
@@ -403,11 +405,13 @@ class GadgetbridgeRepository : StillRepository {
                                 val records = provider.getAllActivitySamples((chunk.from / 1000).toInt(), ((chunk.until - 1) / 1000).toInt())
                                     .map(::watchActivityRecord)
                                 coroutineContext.ensureActive()
-                                activityTrends(records.filter { it.at <= now }, chunk, request.zone) { samples ->
+                                activityTrends(records, chunk, request.zone, plotHeart = { samples ->
                                     if (supported[Metric.HEART] == true) {
                                         heartPlot.addAll(plotBuckets(samples, request.zone, sampleInterval, sampled = true))
                                     }
-                                }.forEach { (metric, points) -> histories.getValue(metric).addAll(points) }
+                                }, plotSteps = if (supported[Metric.STEPS] == true) { samples ->
+                                    stepPlot.addAll(plotBuckets(samples, request.zone, stepInterval))
+                                } else null).forEach { (metric, points) -> histories.getValue(metric).addAll(points) }
                                 date = end
                             }
                         }
@@ -416,7 +420,11 @@ class GadgetbridgeRepository : StillRepository {
                     metrics.forEach { metric ->
                         val points = if (historyError || supported[metric] != true) emptyList() else histories.getValue(metric).toList()
                         val status = when { supported[metric] != true -> Availability.UNSUPPORTED; historyError -> Availability.ERROR; points.isEmpty() -> Availability.MISSING; else -> Availability.AVAILABLE }
-                        val plot = if (metric == Metric.HEART && status == Availability.AVAILABLE) heartPlot else emptyList()
+                        val plot = when {
+                            status != Availability.AVAILABLE -> emptyList()
+                            metric == Metric.HEART -> heartPlot
+                            else -> stepPlot
+                        }
                         activityHistory += Trend(metric, calendarSpan, points, status,
                             if (metric == Metric.HEART) "Recorded heart rate" else "Sum of recorded step intervals per local day", plot)
                     }

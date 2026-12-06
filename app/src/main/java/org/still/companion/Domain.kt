@@ -134,17 +134,21 @@ fun formatValue(metric: Metric, value: Double): String = when(metric) {
 }
 
 /** Chunked provider reads can use this same local-calendar aggregation, including 23/25-hour days. */
-fun activityTrends(records: List<ActivityRecord>, span: Range, zone: ZoneId, plotHeart: ((List<Point>) -> Unit)? = null): Map<Metric,List<Point>> {
+fun activityTrends(
+    records: List<ActivityRecord>, span: Range, zone: ZoneId,
+    plotHeart: ((List<Point>) -> Unit)? = null, plotSteps: ((List<Point>) -> Unit)? = null,
+): Map<Metric,List<Point>> {
     val grouped = records.filter { it.at in span }.groupBy { Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate() }
     val heart = mutableListOf<Point>(); val steps = mutableListOf<Point>()
     for ((date, dayRecords) in grouped.toSortedMap()) {
         val range = dayRange(date, zone)
-        val (readings, samples) = readingsForActivity(dayRecords, range)
+        val (readings, samples, stepSamples) = activityDay(dayRecords, range, withStepSamples = plotSteps != null)
         if (samples.isNotEmpty()) {
             heart.add(Point(range.from, samples.map { it.value }.average()))
             plotHeart?.invoke(samples)
         }
         readings[Metric.STEPS]?.value?.let { steps.add(Point(range.from, it)) }
+        if (stepSamples.isNotEmpty()) plotSteps?.invoke(stepSamples)
     }
     return mapOf(Metric.HEART to heart, Metric.STEPS to steps)
 }
