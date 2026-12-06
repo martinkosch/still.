@@ -206,10 +206,28 @@ internal fun phoneStepDay(daily: PlotBucket, windows: List<PlotBucket>, zone: Zo
         stepPlotBuckets(windows.sortedBy { it.range.from }, zone, interval)
     } else listOf(daily)
 
-internal fun visiblePlotBuckets(buckets: List<PlotBucket>, range: Range): List<PlotBucket> {
+internal fun visiblePlotBuckets(buckets: List<PlotBucket>, range: Range, includeNeighbors: Boolean = false): List<PlotBucket> {
     val first = buckets.binarySearch { if (it.range.until <= range.from) -1 else 1 }.inv()
     val end = buckets.binarySearch(fromIndex = first) { if (it.range.from < range.until) -1 else 1 }.inv()
-    return buckets.subList(first, end)
+    return if (includeNeighbors) buckets.subList(maxOf(0, first - 1), minOf(buckets.size, end + 1))
+        else buckets.subList(first, end)
+}
+
+internal const val MIN_LINE_WINDOW_MS = 1_000L
+
+/** A zoomed line needs room for real adjacent readings or the span of a stored average. */
+internal fun linePlotResolution(buckets: List<PlotBucket>): Long {
+    val first = buckets.firstOrNull() ?: return PLOT_GAP_MS
+    if (buckets.size == 1) return maxOf(PLOT_GAP_MS, first.range.until - first.range.from)
+    var closest = Long.MAX_VALUE
+    var before = first
+    for (index in 1 until buckets.size) {
+        val after = buckets[index]
+        closest = minOf(closest, maxOf(before.range.until - before.range.from, after.range.until - after.range.from,
+            after.center - before.center))
+        before = after
+    }
+    return maxOf(MIN_LINE_WINDOW_MS, closest)
 }
 
 internal fun selectPlotBucket(buckets: List<PlotBucket>, at: Long, snap: Boolean, gapMs: Long = PLOT_GAP_MS): PlotBucket? {
@@ -265,26 +283,23 @@ internal fun plotMarks(buckets: List<PlotBucket>, axis: TimelineAxis, columns: I
     }
     val first = buckets.firstOrNull() ?: return emptyList()
     val marks = mutableListOf<PlotMark>()
-    fun column(at: Long) = (axis.fraction(at) * columns).toInt().coerceIn(0, columns - 1)
+    fun column(at: Long) = floor(axis.fraction(at) * columns).toInt().coerceIn(-1, columns)
     var firstAt = first.firstAt
     var lastAt = first.lastAt
     var total = first.total
     var count = first.count
     var currentColumn = column(first.center)
     var connected = false
-    var containsGap = false
     for (index in 1 until buckets.size) {
         val next = buckets[index]
         val nextColumn = column(next.center)
         val gap = next.firstAt - lastAt > gapMs
-        if (nextColumn == currentColumn) {
+        if (nextColumn == currentColumn && nextColumn in 0 until columns && !gap) {
             total += next.total
             count += next.count
-            containsGap = containsGap || gap
         } else {
-            marks.add(PlotMark(firstAt + (lastAt - firstAt) / 2, total / count, connected && !containsGap))
-            connected = !gap && !containsGap
-            containsGap = false
+            marks.add(PlotMark(firstAt + (lastAt - firstAt) / 2, total / count, connected))
+            connected = !gap
             currentColumn = nextColumn
             firstAt = next.firstAt
             total = next.total
@@ -292,7 +307,7 @@ internal fun plotMarks(buckets: List<PlotBucket>, axis: TimelineAxis, columns: I
         }
         lastAt = next.lastAt
     }
-    marks.add(PlotMark(firstAt + (lastAt - firstAt) / 2, total / count, connected && !containsGap))
+    marks.add(PlotMark(firstAt + (lastAt - firstAt) / 2, total / count, connected))
     return marks
 }
 

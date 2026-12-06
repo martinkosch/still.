@@ -95,6 +95,42 @@ class RecordedDataTest {
         assertTrue(visiblePlotBuckets(buckets, Range(10 * STEP_MINUTE_MS, 20 * STEP_MINUTE_MS)).isEmpty())
     }
 
+    @Test fun zoomedLineKeepsBothEdgeReadingsAndLeavesLongGapsBlank() {
+        val crop = Range(4 * STEP_MINUTE_MS, 6 * STEP_MINUTE_MS)
+        val axis = TimelineAxis(crop)
+        val samples = listOf(Point(0, 60.0), Point(10 * STEP_MINUTE_MS, 90.0)).map(Point::asPlotBucket)
+        assertTrue(visiblePlotBuckets(samples, crop).isEmpty())
+        val drawing = visiblePlotBuckets(samples, crop, includeNeighbors = true)
+        val regular = plotMarks(drawing, axis, columns = 1, gapMs = 16 * STEP_MINUTE_MS)
+        assertEquals(listOf(60.0, 90.0), regular.map { it.value })
+        assertEquals(listOf(false, true), regular.map { it.connected })
+        assertEquals(listOf(false, false), plotMarks(drawing, axis, columns = 1).map { it.connected })
+        assertEquals(10 * STEP_MINUTE_MS, linePlotResolution(drawing))
+        val workout = listOf(Point(0, 80.0), Point(5_000, 83.0)).map(Point::asPlotBucket)
+        assertEquals(5_000L, linePlotResolution(workout))
+    }
+
+    @Test fun gapsInTheSameScreenColumnKeepBothRecordedRuns() {
+        val axis = TimelineAxis(Range(0, STEP_HOUR_MS))
+        val samples = listOf(Point(0, 70.0), Point(2 * STEP_MINUTE_MS, 72.0), Point(32 * STEP_MINUTE_MS, 90.0))
+            .map(Point::asPlotBucket)
+        val marks = plotMarks(samples, axis, columns = 1)
+        assertEquals(listOf(71.0, 90.0), marks.map { it.value })
+        assertEquals(listOf(false, false), marks.map { it.connected })
+    }
+
+    @Test fun zoomedWorkoutClipsDrawnSegmentsWithoutCrossingPauses() {
+        val field = WorkoutField.HEART
+        val before = WorkoutFrame(1_000, 0, mapOf(field to 80.0))
+        val after = WorkoutFrame(6_000, 0, mapOf(field to 90.0))
+        val crop = Range(2_000, 4_000)
+        assertEquals(listOf(listOf(Point(before.at, 80.0), Point(after.at, 90.0))),
+            workoutChartInView(listOf(before, after), field, crop))
+        val pause = WorkoutFrame(3_000, 0, emptyMap())
+        assertEquals(listOf(listOf(Point(before.at, 80.0)), listOf(Point(after.at, 90.0))),
+            workoutChartInView(listOf(before, pause, after), field, crop))
+    }
+
     @Test fun repeatingSlowMeasurementsUseLinesAndKeepLongGaps() {
         val axis = TimelineAxis(Range(0, 180 * STEP_MINUTE_MS))
         val pulse = listOf(0, 10, 20, 30, 40, 100).map { Point(it * STEP_MINUTE_MS, 70.0).asPlotBucket() }

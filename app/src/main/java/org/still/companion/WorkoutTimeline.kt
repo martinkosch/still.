@@ -108,6 +108,19 @@ fun workoutChartSegments(frames: List<WorkoutFrame>, field: WorkoutField, range:
         .sortedBy { it.second.at }.groupBy { it.first }.values.map { group -> group.map { it.second } }
 }
 
+internal fun workoutChartInView(frames: List<WorkoutFrame>, field: WorkoutField, range: Range): List<List<Point>> {
+    if (frames.isEmpty()) return emptyList()
+    fun insertion(at: Long): Int {
+        val index = frames.binarySearchBy(at) { it.at }
+        return if (index >= 0) index else index.inv()
+    }
+    val first = maxOf(0, insertion(range.from) - 1)
+    val end = minOf(frames.size, insertion(range.until) + 1)
+    val adjacent = frames.subList(first, end)
+    val drawRange = Range(minOf(range.from, adjacent.first().at), maxOf(range.until, adjacent.last().at + 1))
+    return workoutChartSegments(adjacent, field, drawRange)
+}
+
 fun adjacentWorkoutFrame(frames: List<WorkoutFrame>, at: Long, delta: Int): WorkoutFrame? {
     require(delta == -1 || delta == 1)
     val index = frames.binarySearchBy(at) { it.at }

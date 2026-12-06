@@ -785,10 +785,12 @@ private fun metricValueWithUnit(metric:Metric,value:Double):String = formatValue
     } }
 }
 
-private fun selectedTime(at:Long,zone:ZoneId):String {
-    val dateTime=Instant.ofEpochMilli(at).atZone(zone)
-    return if(zone.rules.getValidOffsets(dateTime.toLocalDateTime()).size>1)
-        dateTime.format(DateTimeFormatter.ofPattern("HH:mm xxx")) else time(at,zone)
+private fun selectedTime(at: Long, zone: ZoneId, seconds: Boolean = false): String {
+    val dateTime = Instant.ofEpochMilli(at).atZone(zone)
+    val repeated = zone.rules.getValidOffsets(dateTime.toLocalDateTime()).size > 1
+    if (!seconds && !repeated) return time(at, zone)
+    val clock = if (seconds) "HH:mm:ss" else "HH:mm"
+    return dateTime.format(DateTimeFormatter.ofPattern(if (repeated) "$clock xxx" else clock))
 }
 private fun sleepTime(at:Long,zone:ZoneId) = Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM HH:mm")) + if(zone.rules.getValidOffsets(Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()).size>1) " ${Instant.ofEpochMilli(at).atZone(zone).offset}" else ""
 @Composable
@@ -877,7 +879,7 @@ private fun InteractiveTimeline(
             if (calendar) "$dateLabel · $times" else times
         }
         else -> {
-            val timeLabel = selectedTime(at, zone)
+            val timeLabel = selectedTime(at, zone, seconds = duration <= STEP_HOUR_MS && at % STEP_MINUTE_MS != 0L)
             val label = if (calendar) "$dateLabel · $timeLabel" else timeLabel
             label + if (selected.count > 1) " · Avg." else ""
         }
@@ -941,7 +943,10 @@ private fun InteractiveTimeline(
             wholeNumbers = bars || boundedScore || metric == Metric.HEART || metric == Metric.OXYGEN)
     }
     val density = LocalDensity.current
-    val marks = remember(visible, axis, columns, bars, gapMs) { if (bars) emptyList() else plotMarks(visible, axis, columns, gapMs) }
+    val marks = remember(buckets, axis, columns, bars, gapMs) {
+        if (bars) emptyList()
+        else plotMarks(visiblePlotBuckets(buckets, viewport, includeNeighbors = true), axis, columns, gapMs)
+    }
     fun move(delta: Int): Boolean {
         val current = selected?.center ?: target ?: viewport.from
         val next = if (delta < 0) visible.lastOrNull { it.center < current } else visible.firstOrNull { it.center > current }
@@ -950,7 +955,7 @@ private fun InteractiveTimeline(
         return true
     }
     PlotWithAxis(ticks, if (expanded) 170.dp else 112.dp,
-        labels = { PlotTimeLabels(axis, calendar, range, zone) }, leadingTicks = cumulativeTicks) { modifier, inset ->
+        labels = { PlotTimeLabels(axis, calendar, range, zone, showSeconds = !bars) }, leadingTicks = cumulativeTicks) { modifier, inset ->
         Canvas(modifier.onSizeChanged {
             columns = (with(density) { it.width.toDp().value } / 1.5f).toInt().coerceAtLeast(1)
         }.semantics {
@@ -966,10 +971,11 @@ private fun InteractiveTimeline(
         }.scrub(axis, dragToSelect = expanded, onPinch = { focus, pan, scale ->
             val fullDuration = range.until - range.from
             val minimum = if (calendarSlots) 1.0 / fullAxis.days else
-                ((if (steps) STEP_MINUTE_MS else PLOT_GAP_MS).toDouble() / fullDuration).coerceAtMost(1.0)
+                ((if (steps) STEP_MINUTE_MS else MIN_LINE_WINDOW_MS).toDouble() / fullDuration).coerceAtMost(1.0)
             val next = zoom.transform(focus, pan, scale, minimum)
-            zoom = if (steps && scale > 1 && next.width * fullDuration < PLOT_DAY_MS) {
-                val resolution = stepResolution(visiblePlotBuckets(base, fullAxis.crop(next)))
+            zoom = if (!calendarSlots && scale > 1 && next.width * fullDuration < PLOT_DAY_MS) {
+                val local = visiblePlotBuckets(base, fullAxis.crop(next), includeNeighbors = !steps)
+                val resolution = if (steps) stepResolution(local) else linePlotResolution(local)
                 zoom.transform(focus, pan, scale, (resolution.toDouble() / fullDuration).coerceAtMost(zoom.width))
             } else next
         }, onTarget = ::setTarget)) {
@@ -1000,7 +1006,9 @@ private fun InteractiveTimeline(
                         val py = y(mark.value)
                         if (mark.connected) path.lineTo(px, py) else {
                             path.moveTo(px, py)
-                            if (marks.getOrNull(index + 1)?.connected != true) drawCircle(ChartGreen, weight / 2, Offset(px, py))
+                            if (mark.at in viewport && marks.getOrNull(index + 1)?.connected != true) {
+                                drawCircle(ChartGreen, weight / 2, Offset(px, py))
+                            }
                         }
                     }
                     drawPath(path, ChartGreen, style = Stroke(weight))
@@ -1066,7 +1074,7 @@ private fun PlotWithAxis(ticks: List<Double>, height: Dp, labels: @Composable ()
 }
 
 @Composable
-private fun PlotTimeLabels(axis: TimelineAxis, calendar: Boolean, fullRange: Range, zone: ZoneId) {
+private fun PlotTimeLabels(axis: TimelineAxis, calendar: Boolean, fullRange: Range, zone: ZoneId, showSeconds: Boolean) {
     val view = axis.range
     val dates = calendar && view.until - view.from > PLOT_DAY_MS
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1078,8 +1086,13 @@ private fun PlotTimeLabels(axis: TimelineAxis, calendar: Boolean, fullRange: Ran
                     textAlign = TextAlign.Center, color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         } else {
-            val count = if (dates) 2 else 4
-            val format = DateTimeFormatter.ofPattern(if (dates) "d MMM" else "HH:mm")
+            val seconds = showSeconds && view.until - view.from < 4 * STEP_MINUTE_MS
+            val count = if (dates || seconds) 2 else 4
+            val format = DateTimeFormatter.ofPattern(when {
+                dates -> "d MMM"
+                seconds -> "HH:mm:ss"
+                else -> "HH:mm"
+            })
             (0..count).forEach { index ->
                 val at = view.from + (view.until - view.from) * index / count
                 val label = if (!calendar && index == count && view.until == fullRange.until) "24:00"
@@ -1621,7 +1634,7 @@ private fun MetricDetail(
             if (axis.range == range) return@produceState
             delay(160)
             this.value = axis.range to withContext(Dispatchers.Default) {
-                workoutChartSegments(frames.filter { it.at in axis.range }, field, axis.range)
+                workoutChartInView(frames, field, axis.range)
             }
         }
         val segments = refined?.takeIf { it.first == axis.range }?.second ?: chart.segments
@@ -1657,7 +1670,9 @@ private fun MetricDetail(
                 clipRect {
                     for (segment in segments) {
                         val first = pos(segment.first())
-                        if (segment.size == 1) drawCircle(ChartGreen, .85.dp.toPx(), first)
+                        if (segment.size == 1) {
+                            if (segment.first().at in axis.range) drawCircle(ChartGreen, .85.dp.toPx(), first)
+                        }
                         else {
                             val path = Path().apply { moveTo(first.x, first.y) }
                             for (point in segment.drop(1)) pos(point).let { path.lineTo(it.x, it.y) }

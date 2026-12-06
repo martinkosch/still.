@@ -16,6 +16,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.HuamiExtendedActivitySample
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes
 import nodomain.freeyourgadget.gadgetbridge.model.SleepSession
 import nodomain.freeyourgadget.gadgetbridge.model.TimeSample
+import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
@@ -38,6 +39,21 @@ internal fun watchActivityRecord(sample: ActivitySample): ActivityRecord {
         sample.heartRate.takeIf { !offWrist && it in 1..254 },
         sample.steps.takeIf { !offWrist && it >= 0 },
         offWrist && sample is HuamiExtendedActivitySample)
+}
+
+private suspend fun highResolutionHeart(provider: SampleProvider<*>, range: Range): List<Point> {
+    coroutineContext.ensureActive()
+    return try {
+        val samples = provider.getAllActivitySamplesHighRes((range.from / 1000).toInt(), ((range.until - 1) / 1000).toInt())
+        timelinePoints(samples.mapNotNull { sample ->
+            sample.heartRate.takeIf { isValidBpm(it) && sample.kind != ActivityKind.NOT_WORN }
+                ?.let { Point(sample.timestamp * 1000L, it.toDouble()) }
+        }, range)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
 }
 
 internal fun sleepSummary(session: SleepSession): SleepSummary {
@@ -368,8 +384,15 @@ class GadgetbridgeRepository : StillRepository {
                         readings.putAll(r)
                         if (!c.supportsStepCounter(device)) readings[Metric.STEPS] = Reading(Availability.UNSUPPORTED)
                         else stepSamples = steps
-                        if (!c.supportsHeartRateMeasurement(device)) readings[Metric.HEART] = Reading(Availability.UNSUPPORTED)
-                        heart = if (c.supportsHeartRateMeasurement(device)) h else emptyList()
+                        if (c.supportsHeartRateMeasurement(device)) {
+                            // Keep extra reads to the selected day. Steps still use the regular activity provider.
+                            val precise = provider?.takeIf { includeDeviceExtras && it.hasHighResData() }
+                                ?.let { highResolutionHeart(it, observedDay) }.orEmpty()
+                            heart = precise.ifEmpty { h }
+                            precise.lastOrNull()?.let { latest ->
+                                readings[Metric.HEART] = Reading(Availability.AVAILABLE, latest.value, latest.at, "Watch activity samples")
+                            }
+                        } else readings[Metric.HEART] = Reading(Availability.UNSUPPORTED)
                     } else {
                         readings[Metric.HEART] = Reading(Availability.UNSUPPORTED)
                         readings[Metric.STEPS] = Reading(Availability.UNSUPPORTED)
