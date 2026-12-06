@@ -12,30 +12,11 @@ import nodomain.freeyourgadget.gadgetbridge.model.TimeSample
 import java.util.Date
 
 internal fun notificationMetrics(device: GBDevice?, phone: Boolean): Set<NotificationMetric> = buildSet {
-    if (phone) add(NotificationMetric.PHONE_STEPS)
+    val health = supportedHealthMetrics(device, phone)
+    NotificationMetric.entries.filterTo(this) { it.healthMetric?.let(health::contains) == true }
     if (device == null) return@buildSet
-    val coordinator = device.deviceCoordinator
-    val activity = coordinator.supportsActivityTracking(device)
-    if (activity && coordinator.supportsStepCounter(device)) add(NotificationMetric.STEPS)
-    if (activity && coordinator.supportsHeartRateMeasurement(device)) {
-        add(NotificationMetric.PULSE)
-        add(NotificationMetric.AVERAGE_PULSE)
-    }
-    if (coordinator.supportsSleepMeasurement(device)) add(NotificationMetric.SLEEP)
-    if (coordinator.supportsSleepScore(device)) add(NotificationMetric.SLEEP_SCORE)
-    if (coordinator.supportsStressMeasurement(device)) add(NotificationMetric.STRESS)
-    if (coordinator.supportsHeartRateRestingMeasurement(device)) add(NotificationMetric.RESTING)
-    if (coordinator.supportsHrvMeasurement(device)) add(NotificationMetric.HRV)
-    if (coordinator.supportsSpo2(device)) add(NotificationMetric.OXYGEN)
-    if (coordinator.supportsRespiratoryRate(device) || coordinator.supportsSleepRespiratoryRate(device)) add(NotificationMetric.RESPIRATION)
-    if (coordinator.supportsTemperatureMeasurement(device)) add(NotificationMetric.WRIST_TEMPERATURE)
-    if (coordinator.supportsPai(device)) {
-        add(NotificationMetric.PAI)
-        if (coordinator.supportsPaiTime(device)) add(NotificationMetric.INTENSITY)
-    }
-    if (coordinator.supportsRecordedActivities(device)) {
+    if (device.deviceCoordinator.supportsRecordedActivities(device)) {
         add(NotificationMetric.WORKOUT)
-        if (coordinator.supportsVO2Max(device)) add(NotificationMetric.VO2)
     }
     add(NotificationMetric.BATTERY)
 }

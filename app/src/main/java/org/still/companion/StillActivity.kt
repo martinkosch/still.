@@ -46,6 +46,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.XmlScr
 import nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryActivityV2
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
+import nodomain.freeyourgadget.gadgetbridge.service.receivers.GBAutoFetchReceiver
 import nodomain.freeyourgadget.gadgetbridge.util.GB
 
 /** Mainline launcher. Legacy activities remain registered for full feature access. */
@@ -214,6 +215,7 @@ class StillActivity : ComponentActivity() {
         super.onResume()
         // Returning from system permissions can leave the activity started but paused.
         GBApplication.deviceService().requestDeviceInfo()
+        notificationDevice(StillUiPreferences(this).selection())?.let(GBAutoFetchReceiver::fetchIfDue)
         StillActivityNotification.refreshAppearance()
     }
     override fun onStop() {

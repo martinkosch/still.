@@ -20,6 +20,7 @@ import android.os.Bundle
 import android.text.InputType
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractPreferenceFragment
@@ -36,6 +37,9 @@ class AutomationsSettingsActivity : AbstractSettingsActivityV2() {
             override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
                 setPreferencesFromResource(R.xml.automations_settings, rootKey)
 
+                if (BuildConfig.PRIVATE_STILL) {
+                    findPreference<Preference>(GBPrefs.PREF_AUTO_FETCH_ENABLED)?.setSummary(R.string.still_auto_fetch_summary)
+                }
                 setInputTypeFor(GBPrefs.PREF_AUTO_FETCH_INTERVAL_LIMIT, InputType.TYPE_CLASS_NUMBER)
 
                 val prefAutoFetchInterval = findPreference<Preference>(GBPrefs.PREF_AUTO_FETCH_INTERVAL_LIMIT)
@@ -49,7 +53,9 @@ class AutomationsSettingsActivity : AbstractSettingsActivityV2() {
                         true
                     }
 
-                    val autoFetchInterval = GBApplication.getPrefs().getInt(GBPrefs.PREF_AUTO_FETCH_INTERVAL_LIMIT, 0)
+                    val autoFetchInterval = GBApplication.getPrefs().getInt(
+                        GBPrefs.PREF_AUTO_FETCH_INTERVAL_LIMIT, resources.getInteger(R.integer.auto_fetch_default_interval)
+                    )
                     val summary = String.format(
                         requireContext().applicationContext.getString(R.string.pref_auto_fetch_limit_fetches_summary),
                         autoFetchInterval

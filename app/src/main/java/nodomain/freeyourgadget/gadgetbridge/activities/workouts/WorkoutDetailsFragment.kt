@@ -42,22 +42,20 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayoutMediator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity
-import nodomain.freeyourgadget.gadgetbridge.activities.charts.IntervalChartUtils
 import nodomain.freeyourgadget.gadgetbridge.activities.fit.FitViewerActivity
-import nodomain.freeyourgadget.gadgetbridge.activities.workouts.charts.DefaultWorkoutCharts
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummaryGroup
 import nodomain.freeyourgadget.gadgetbridge.databinding.FragmentWorkoutDetailsBinding
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
 import nodomain.freeyourgadget.gadgetbridge.entities.Device
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
-import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries
 import nodomain.freeyourgadget.gadgetbridge.model.workout.Workout
 import nodomain.freeyourgadget.gadgetbridge.model.workout.WorkoutViewModel
@@ -67,7 +65,6 @@ import nodomain.freeyourgadget.gadgetbridge.util.BarShade
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils
 import nodomain.freeyourgadget.gadgetbridge.util.GB
-import nodomain.freeyourgadget.gadgetbridge.util.elevation.ElevationTiles
 import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectWorkoutDeletion
 import org.slf4j.LoggerFactory
 import java.io.File
@@ -173,51 +170,11 @@ class WorkoutDetailsFragment : Fragment(), MenuProvider {
                     workoutEditor.gbDevice = gbDevice
                     rawDetailsFile = gbDevice.deviceCoordinator.getWorkoutRawDetailsFile(gbDevice, summary)
                     rawGpsFile = gbDevice.deviceCoordinator.getWorkoutRawGpsFile(gbDevice, summary)
-                    val parsedWorkout = try {
-                        gbDevice.deviceCoordinator.getActivitySummaryParser(gbDevice, requireContext())
-                            .parseWorkout(summary, true, true)
-                    } catch (e: Exception) {
-                        // Do not break completely - use any previously processed data
-                        GB.toast(requireContext(), "Error while loading workout", Toast.LENGTH_SHORT, GB.ERROR, e)
-                        Workout(
-                            summary,
-                            ActivitySummaryData.fromJson(summary.summaryData),
-                            mutableListOf()
-                        )
+                    val loaded = loadRecordedWorkout(requireContext(), gbDevice, summary)
+                    loaded.parseError?.let {
+                        GB.toast(requireContext(), "Error while loading workout", Toast.LENGTH_SHORT, GB.ERROR, it)
                     }
-                    // Reading the track means parsing the device's raw file a second time, so it is
-                    // only done when the workout has no charts of its own. That is also the only
-                    // path that yields interval phases: a parser that builds its own charts reports
-                    // laps through its summary instead.
-                    if (parsedWorkout.charts.isEmpty()) {
-                        try {
-                            val activityTrack = gbDevice.deviceCoordinator
-                                .getActivityTrackProvider(gbDevice, requireContext())
-                                ?.getActivityTrack(parsedWorkout.summary)
-                            val activityPoints = activityTrack?.allPoints
-                            if (activityTrack != null && !activityPoints.isNullOrEmpty()) {
-                                // Altitude from imported elevation tiles replaces what the device recorded
-                                if (ElevationTiles.correct(requireContext(), gbDevice, ActivityKind.fromCode(parsedWorkout.summary.activityKind), activityPoints)) {
-                                    ElevationTiles.applyToSummary(parsedWorkout.data, activityPoints)
-                                }
-                                val intervals = IntervalChartUtils.deriveIntervals(
-                                    activityTrack.segments, activityTrack.segmentInfos
-                                )
-                                IntervalChartUtils.addToSummaryData(requireContext(), parsedWorkout.data, intervals)
-                                val defaultCharts = DefaultWorkoutCharts.buildDefaultCharts(
-                                    requireContext(),
-                                    activityPoints,
-                                    ActivityKind.fromCode(parsedWorkout.summary.activityKind),
-                                    parsedWorkout.data,
-                                    gbDevice
-                                )
-                                return@withContext Workout(parsedWorkout.summary, parsedWorkout.data, defaultCharts, intervals)
-                            }
-                        } catch (e: Exception) {
-                            LOG.error("Failed to build default charts", e)
-                        }
-                    }
-                    return@withContext parsedWorkout
+                    loaded.workout
                 }
 
                 requireActivity().addMenuProvider(
@@ -236,6 +193,8 @@ class WorkoutDetailsFragment : Fragment(), MenuProvider {
                 } ?: run {
                     showError("Workout not found")
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 LOG.error("Error loading workout data", e)
                 val sw = StringWriter()

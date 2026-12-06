@@ -294,7 +294,8 @@ internal fun stepRunningTotal(buckets: List<PlotBucket>, elapsed: Range): List<P
 internal data class PlotMark(val at: Long, val value: Double, val connected: Boolean)
 
 /** Reduce drawing work to the visible columns while keeping readings and gaps independent of zoom. */
-internal fun plotMarks(buckets: List<PlotBucket>, axis: TimelineAxis, columns: Int, gapMs: Long = PLOT_GAP_MS): List<PlotMark> {
+internal fun plotMarks(buckets: List<PlotBucket>, axis: TimelineAxis, columns: Int, gapMs: Long = PLOT_GAP_MS,
+                       breaks: List<Long> = emptyList()): List<PlotMark> {
     if (axis.calendarZone != null) return buckets.mapIndexed { index, bucket ->
         PlotMark(bucket.center, bucket.mean, buckets.getOrNull(index - 1)?.range?.until == bucket.range.from)
     }
@@ -307,10 +308,14 @@ internal fun plotMarks(buckets: List<PlotBucket>, axis: TimelineAxis, columns: I
     var count = first.count
     var currentColumn = column(first.center)
     var connected = false
+    val breakAtStart = breaks.binarySearch(first.lastAt + 1)
+    var nextBreak = if (breakAtStart >= 0) breakAtStart else breakAtStart.inv()
     for (index in 1 until buckets.size) {
         val next = buckets[index]
         val nextColumn = column(next.center)
-        val gap = next.firstAt - lastAt > gapMs
+        val breakIndex = nextBreak
+        while (nextBreak < breaks.size && breaks[nextBreak] <= next.firstAt) nextBreak++
+        val gap = next.firstAt - lastAt > gapMs || nextBreak != breakIndex
         if (nextColumn == currentColumn && nextColumn in 0 until columns && !gap) {
             total += next.total
             count += next.count

@@ -28,8 +28,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -56,8 +58,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -78,21 +78,21 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private val Forest = Color(0xFF151F19)
-private val SurfaceGreen = Color(0xFF202D24)
-private val TextGreen = Color(0xFFDBE6D9)
-private val Sage = Color(0xFF91B69A)
-private val ChartGreen = Color(0xFF92B69C)
-private val Gold = Color(0xFFD8B855)
-private val Secondary = Color(0xFFA1B5A5)
-private val Muted = Color(0xFF91A698)
-private val Line = Color(0xFF34473B)
+internal val Forest = Color(0xFF151F19)
+internal val SurfaceGreen = Color(0xFF202D24)
+internal val TextGreen = Color(0xFFDBE6D9)
+internal val Sage = Color(0xFF91B69A)
+internal val ChartGreen = Color(0xFF92B69C)
+internal val Gold = Color(0xFFD8B855)
+internal val Secondary = Color(0xFFA1B5A5)
+internal val Muted = Color(0xFF91A698)
+internal val Line = Color(0xFF34473B)
 private val Awake = Color(0xFFCDD2BC)
 private val Rem = Color(0xFF9BBCAD)
 private val Light = Color(0xFF628F80)
 private val Deep = Color(0xFF436E61)
 private val scheme = darkColorScheme(primary = Sage, onPrimary = Forest, background = Forest, onBackground = TextGreen, surface = SurfaceGreen, onSurface = TextGreen, onSurfaceVariant = Secondary, outline = Line, secondary = Secondary, secondaryContainer = SurfaceGreen, onSecondaryContainer = TextGreen, surfaceVariant = SurfaceGreen)
-private val valueStyle = TextStyle(fontSize = 33.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
+internal val valueStyle = TextStyle(fontSize = 33.sp, lineHeight = 36.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
 private val dateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
 private val clockFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
 private fun time(at: Long, zone: ZoneId) = Instant.ofEpochMilli(at).atZone(zone).format(clockFormat)
@@ -355,7 +355,8 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         }
         LaunchedEffect(pendingConnection) {
             val pending = pendingConnection ?: return@LaunchedEffect
-            delay(15_000)
+            // Some watch fetches report progress only after the backend has finished.
+            delay(if (pending.action == ConnectionRequest.SYNC) 90_000 else 15_000)
             if (pendingConnection == pending) {
                 pendingConnection = null
                 deviceRevision++
@@ -407,19 +408,24 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                 else day.plusDays(delta).takeIf { it < today }
             dateText = date?.toString()
         }
-        val toolbarSync = deviceOpen && deviceSection == null &&
-            (watch?.canSync == true || connectionPending?.action == ConnectionRequest.SYNC)
+        val syncOnRefresh = (!deviceOpen || deviceSection == null) && watch?.canSync == true
+        fun refreshVisible(fromPull: Boolean = false) {
+            if (syncOnRefresh) connectionCommand(ConnectionRequest.SYNC, repository::sync)
+            // Finish the local refresh independently of the watch transfer.
+            refreshLocal(fromPull)
+        }
         Scaffold(containerColor = Forest, topBar = {
             StillToolbar(
                 showActions = !setup && !initialSetupPending,
                 showWatchStatus = !deviceOpen && !setup && !initialSetupPending,
                 watch = watch,
                 inventory = inventory,
+                pending = connectionPending?.action,
                 refreshing = refreshing,
                 stop = if (history && loading) ({ stoppedHistory = req }) else null,
-                refresh = { if (toolbarSync) connectionCommand(ConnectionRequest.SYNC, repository::sync) else refreshLocal() },
-                refreshLabel = if (toolbarSync) "Sync watch" else "Refresh local data",
-                refreshEnabled = !refreshing && (!toolbarSync || statusReady && !actionRunning && pendingConnection == null),
+                refresh = { refreshVisible() },
+                refreshLabel = if (syncOnRefresh) "Sync watch" else "Refresh local data",
+                refreshEnabled = if (syncOnRefresh) statusReady && !actionRunning && pendingConnection == null else !refreshing,
                 customize = { dashboardOpen = true },
                 openDevice = ::openDevice,
                 back = if (deviceOpen) ::backFromDevice else null,
@@ -431,7 +437,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                 if (initialSetupPending || setup || deviceOpen) {
                     PullToRefreshBox(
                         isRefreshing = pullRefreshing && refreshing, modifier = body,
-                        onRefresh = { if (deviceOpen) refreshLocal(fromPull = true) },
+                        onRefresh = { if (deviceOpen) refreshVisible(fromPull = true) },
                     ) {
                         Column(
                             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -469,7 +475,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                         HorizontalDivider(color = Line)
                         PullToRefreshBox(
                             isRefreshing = pullRefreshing && refreshing,
-                            onRefresh = { refreshLocal(fromPull = true) },
+                            onRefresh = { refreshVisible(fromPull = true) },
                             modifier = Modifier.fillMaxWidth().weight(1f),
                         ) {
                             val page = ActivityPage(activityRange, dateSwipe, activityCharts, daily.takeUnless { history },
@@ -516,16 +522,10 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                                     } else if (shown.loading && !shown.hasData) {
                                         item("loading") { Notice("Reading local data…") }
                                     } else {
-                                        val night = shown.day
-                                        val shownWatch = shown.watch
                                         activityCards(
-                                            shown.charts, night, zone, today, layout, shown.cursors, shown.sleepCursors,
+                                            shown.charts, shown.day, zone, today, layout, shown.cursors, shown.sleepCursors,
                                             shown.sleepOnlyRespiration, shown.loading, guides,
-                                            shownWatch?.let { { if (shown.range == activityRange) workoutsOpen = true } },
-                                            if (night != null && shownWatch != null && shown.hasData &&
-                                                night.readings[Metric.SLEEP]?.availability != Availability.UNSUPPORTED) {
-                                                { VitalsPanel(repository, shownWatch.id, night.day, zone, healthRevision) }
-                                            } else null,
+                                            shown.watch?.let { { if (shown.range == activityRange) workoutsOpen = true } },
                                         ) { if (shown.range == activityRange) detail = it }
                                     }
                                 }
@@ -541,7 +541,9 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
             }
         }
         if (dashboardOpen) {
-            DashboardDialog(layout, { next ->
+            val supported = supportedHealthMetrics(notificationDevice(selection), showPhoneSteps)
+            val recorded = activityCharts.filter { it.availability == Availability.AVAILABLE }.map { it.metric }
+            DashboardDialog(layout, supported + recorded, { next ->
                 layout = next
                 preferences.saveDashboard(next)
             }, { dashboardOpen = false }, daily.sleepOnlyRespiration, showPlotGuides, { show ->
@@ -600,8 +602,15 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         }
         detail?.takeIf { !setup && !deviceOpen }?.let { metric ->
             activityCharts.firstOrNull { it.metric == metric }?.let { chart ->
-                MetricDetail(chart, daily.takeUnless { history }, zone, activityDate, today, loading,
-                    daily.sleepOnlyRespiration, cursors, sleepCursors, guides) { detail = null }
+                val selectedDay = daily.takeUnless { history }
+                val overnightVitals: (@Composable () -> Unit)? = if (
+                    metric == Metric.SLEEP && watch != null && selectedDay != null &&
+                    (selectedDay.sleep?.asleepMillis ?: 0L) >= VITALS_MIN_SLEEP_MS
+                ) {
+                    { OvernightVitalsPanel(repository, watch.id, selectedDay.day, zone, healthRevision) }
+                } else null
+                MetricDetail(chart, selectedDay, zone, activityDate, today, loading,
+                    daily.sleepOnlyRespiration, cursors, sleepCursors, guides, overnightVitals) { detail = null }
             }
         }
         message?.let { msg -> AlertDialog(onDismissRequest={message=null},title={Text("Device request")},text={Text(msg)},confirmButton={TextButton(onClick={message=null}){Text("OK")}}) }
@@ -621,6 +630,7 @@ private fun StillToolbar(
     showWatchStatus: Boolean,
     watch: Watch?,
     inventory: InventoryState,
+    pending: ConnectionRequest?,
     refreshing: Boolean,
     stop: (() -> Unit)?,
     refresh: () -> Unit,
@@ -640,7 +650,10 @@ private fun StillToolbar(
                 if (showWatchStatus) {
                     val status = when {
                         inventory.error -> "Status unavailable"
-                        watch != null -> listOfNotNull(watch.connection.label, watch.battery?.let { "$it%" }).joinToString(" · ")
+                        watch != null -> listOfNotNull(
+                            pending?.label ?: watch.busyTask?.takeIf { watch.busy && it.isNotBlank() } ?: watch.connection.label,
+                            watch.battery?.let { "$it%" },
+                        ).joinToString(" · ")
                         inventory.watches == null -> "Loading watch…"
                         inventory.watches.isEmpty() -> "No watch"
                         else -> "Choose watch"
@@ -682,8 +695,8 @@ private fun StillToolbar(
 }
 @Composable private fun WatchGlyph(color: Color = TextGreen){ Canvas(Modifier.size(24.dp)) { val c=color; val w=size.width; val h=size.height; drawRoundRect(c,Offset(w*.23f,h*.24f),Size(w*.54f,h*.52f),androidx.compose.ui.geometry.CornerRadius(w*.15f),style=Stroke(1.7.dp.toPx())); drawLine(c,Offset(w*.40f,0f),Offset(w*.40f,h*.24f),1.7.dp.toPx()); drawLine(c,Offset(w*.60f,0f),Offset(w*.60f,h*.24f),1.7.dp.toPx()); drawLine(c,Offset(w*.40f,h*.76f),Offset(w*.40f,h),1.7.dp.toPx()); drawLine(c,Offset(w*.60f,h*.76f),Offset(w*.60f,h),1.7.dp.toPx()) } }
 @Composable private fun Heading(title:String) = Text(title,style=MaterialTheme.typography.headlineLarge,color=TextGreen,fontWeight=FontWeight.Medium)
-@Composable private fun Notice(text:String) { Surface(color=SurfaceGreen,shape=RoundedCornerShape(12.dp)){Text(text,Modifier.fillMaxWidth().padding(12.dp),color=Secondary,style=MaterialTheme.typography.bodySmall)} }
-@Composable private fun Panel(modifier:Modifier=Modifier, onClick:(()->Unit)?=null, content:@Composable ColumnScope.()->Unit){
+@Composable internal fun Notice(text:String) { Surface(color=SurfaceGreen,shape=RoundedCornerShape(12.dp)){Text(text,Modifier.fillMaxWidth().padding(12.dp),color=Secondary,style=MaterialTheme.typography.bodySmall)} }
+@Composable internal fun Panel(modifier:Modifier=Modifier, onClick:(()->Unit)?=null, content:@Composable ColumnScope.()->Unit){
     val shape=RoundedCornerShape(16.dp)
     val m=modifier.then(if(onClick!=null) Modifier.clickable(onClick=onClick) else Modifier)
     Surface(modifier=m,shape=shape,color=SurfaceGreen,contentColor=TextGreen){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)}
@@ -732,60 +745,89 @@ private fun ActivityCardContent(
 private fun metricValueWithUnit(metric:Metric,value:Double):String = formatValue(metric,value) +
     if(metric==Metric.SLEEP || metric.unit.isBlank()) "" else " ${metric.unit}"
 
-@Composable private fun ExpandableMeasurements(title:String,subtitle:String,content:@Composable ColumnScope.()->Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Panel(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.Button){open=!open}.semantics{stateDescription=if(open)"Expanded" else "Collapsed"},verticalAlignment=Alignment.CenterVertically){
-            Column(Modifier.weight(1f)){Text(title,style=MaterialTheme.typography.titleMedium);Text(subtitle,color=Secondary,style=MaterialTheme.typography.bodySmall)}
-            Text(if(open)"Hide" else "Show",color=Sage,style=MaterialTheme.typography.labelLarge)
+@Composable
+private fun OvernightVitalsPanel(repository: StillRepository, deviceId: String, day: LocalDate, zone: ZoneId, revision: Int) {
+    key(repository, deviceId, day, zone) {
+        var retry by remember { mutableIntStateOf(0) }
+        val result by produceState<VitalsSummary?>(null, revision, retry) {
+            value = try {
+                repository.loadVitals(deviceId, day, zone)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                VitalsSummary(day, null, status = Availability.ERROR)
+            }
         }
-        if(open) { HorizontalDivider(color=Line);content() }
+        val summary = result ?: return@key
+        // The sleep timeline already shows today's duration. Include it here when there is a comparison.
+        val metrics = summary.values.filter { it.metric != Metric.SLEEP || it.priorNights > 0 }
+        if (metrics.isEmpty() && summary.status != Availability.ERROR) return@key
+
+        Panel(Modifier.fillMaxWidth()) {
+            Text("Overnight vitals", style = MaterialTheme.typography.titleMedium)
+            if (summary.status == Availability.ERROR) {
+                Text("Could not read overnight measurements.", color = Secondary, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { retry++ }) { Text("Retry") }
+                return@Panel
+            }
+            var expandedMetric by rememberSaveable { mutableStateOf<String?>(null) }
+            val cursors = remember { mutableStateMapOf<Metric, Long>() }
+            metrics.forEachIndexed { index, vital -> key(vital.metric) {
+                if (index > 0) HorizontalDivider(color = Line)
+                val hasHistory = vital.priorNights > 0
+                val expanded = hasHistory && expandedMetric == vital.metric.name
+                OvernightVitalRow(vital, expanded) {
+                    cursors.remove(vital.metric)
+                    expandedMetric = if (expanded) null else vital.metric.name
+                }
+                if (expanded) {
+                    val range = Range(dayRange(day.minusDays(VITALS_BASELINE_DAYS), zone).from, dayRange(day, zone).until)
+                    val points = remember(summary, vital.metric, zone) { vitalHistory(summary, vital.metric, zone) }
+                    InteractiveTimeline(Trend(vital.metric, range, points, Availability.AVAILABLE), zone, cursors,
+                        calendar = true, referenceBand = vital.typical)
+                    if (vital.metric == Metric.WRIST_TEMPERATURE && vital.typical != null) {
+                        Text("%+.1f °C from usual median".format(vital.current.value - vital.typical.median),
+                            color = Secondary, style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            } }
+            ReferenceMethod("Sensor values are medians of readings taken while asleep. Each usual range shows the middle 80% of your values from the previous $VITALS_BASELINE_DAYS days and needs at least $VITALS_MIN_NIGHTS recorded nights.")
+        }
     }
 }
-@Composable private fun VitalsPanel(repository:StillRepository,deviceId:String,day:LocalDate,zone:ZoneId,revision:Int) {
-    key(deviceId,day,zone) { ExpandableMeasurements("Vitals","Compare your main sleep with your usual values") {
-        val result by produceState<VitalsSummary?>(null,repository,deviceId,day,zone,revision) {
-            value=null
-            value=try { repository.loadVitals(deviceId,day,zone) } catch(e:CancellationException) { throw e } catch(_:Exception) { VitalsSummary(day,null,status=Availability.ERROR) }
-        }
-        // Never show a prior date's summary while a new query is starting.
-        val data=result?.takeIf{it.day==day}
-        if(data==null) Text("Reading recorded nights…",color=Secondary)
-        else if(data.values.isEmpty()) Text(if(data.status==Availability.ERROR)"Could not read overnight data" else "No overnight measurements available for this date",color=Secondary)
-        else {
-            data.session?.let { Text("${sleepTime(it.from,zone)} – ${sleepTime(it.until,zone)}",color=Secondary,style=MaterialTheme.typography.bodySmall) }
-            var expandedMetric by rememberSaveable { mutableStateOf<String?>(null) }
-            val vitalCursors = remember(deviceId,day,zone) { mutableStateMapOf<Metric,Long>() }
-            data.values.forEachIndexed { index,vital ->
-                if(index>0)HorizontalDivider(color=Line)
-                val expanded = expandedMetric==vital.metric.name
-                Row(Modifier.fillMaxWidth().heightIn(min=48.dp).clickable(role=Role.Button) { expandedMetric=if(expanded)null else vital.metric.name }
-                    .semantics { stateDescription=if(expanded)"Trend expanded" else "Trend collapsed" },verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    Text(vitalTitle(vital.metric),Modifier.weight(1f),style=MaterialTheme.typography.bodyMedium)
-                    Text(metricValueWithUnit(vital.metric,vital.current.value),style=MaterialTheme.typography.titleMedium)
-                    Icon(Icons.Outlined.KeyboardArrowRight,if(expanded)"Hide trend" else "Show trend",tint=Sage)
-                }
-                val typical=vital.typical
-                if(typical==null) Text("Building reference · ${vital.priorNights} of $VITALS_MIN_NIGHTS required nights",color=Secondary,style=MaterialTheme.typography.bodySmall)
-                else {
-                    val lo=formatValue(vital.metric,typical.low);val hi=metricValueWithUnit(vital.metric,typical.high)
-                    Text("${typical.relation(vital.current.value)} · Usual $lo–$hi",color=Secondary,style=MaterialTheme.typography.bodySmall)
-                    if(vital.metric==Metric.WRIST_TEMPERATURE) Text("%+.1f °C vs usual median".format(vital.current.value-typical.median),color=Secondary,style=MaterialTheme.typography.bodySmall)
-                    Text("${typical.nights} prior nights",color=Muted,style=MaterialTheme.typography.labelSmall)
-                }
-                if(vital.current.samples>0) Text("Median of ${vital.current.samples} recorded sleep samples",color=Muted,style=MaterialTheme.typography.labelSmall)
-                if(expanded) {
-                    val historyRange=Range(dayRange(day.minusDays(VITALS_BASELINE_DAYS),zone).from,dayRange(day,zone).until)
-                    val points=remember(data,vital.metric,zone) { vitalHistory(data,vital.metric,zone) }
-                    Text("Recorded nights · previous 28 days and selected day",color=Secondary,style=MaterialTheme.typography.labelSmall)
-                    InteractiveTimeline(Trend(vital.metric, historyRange, points, Availability.AVAILABLE), zone, vitalCursors,
-                        calendar = true, referenceBand = typical)
-                    if(typical!=null) Text("Shading: usual range for ${day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))}; not a separate range for each earlier date.",color=Muted,style=MaterialTheme.typography.labelSmall)
-                }
+
+@Composable
+private fun OvernightVitalRow(vital: Vital, expanded: Boolean, toggle: () -> Unit) {
+    val metric = vital.metric
+    val typical = vital.typical
+    val outside = typical != null && vital.current.value !in typical.low..typical.high
+    val reference = if (typical != null) {
+        val low = formatValue(metric, typical.low)
+        val high = metricValueWithUnit(metric, typical.high)
+        if (low == formatValue(metric, typical.high)) "Usual $high" else "Usual $low–$high"
+    } else if (vital.priorNights > 0) "${vital.priorNights}/$VITALS_MIN_NIGHTS nights for usual range" else null
+    val caption = listOfNotNull(
+        typical?.takeIf { outside }?.relation(vital.current.value),
+        reference,
+        "1 reading".takeIf { vital.current.samples == 1 },
+    ).joinToString(" · ")
+    val trend = if (vital.priorNights > 0) {
+        Modifier.clickable(role = Role.Button, onClickLabel = if (expanded) "Hide trend" else "Show trend", onClick = toggle)
+            .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
+    } else Modifier
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).then(trend).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(vitalTitle(metric), style = MaterialTheme.typography.bodyMedium)
+            if (caption.isNotEmpty()) {
+                Text(caption, color = if (outside) Gold else Secondary, style = MaterialTheme.typography.bodySmall)
             }
-            ReferenceMethod("Previous 28 days; at least 14 recorded nights per metric. Usual range = 10th–90th percentile. Main sleep must contain at least 3 hours asleep. The range describes past readings, not medical limits; about 20% can fall outside by construction. Sparse sensor readings may not represent a full night.")
         }
-    } }
+        Text(metricValueWithUnit(metric, vital.current.value), textAlign = TextAlign.End, style = MaterialTheme.typography.titleMedium)
+        if (vital.priorNights > 0) {
+            Icon(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, null, tint = Sage)
+        }
+    }
 }
 
 private fun selectedTime(at: Long, zone: ZoneId, seconds: Boolean = false): String {
@@ -795,7 +837,7 @@ private fun selectedTime(at: Long, zone: ZoneId, seconds: Boolean = false): Stri
     val clock = if (seconds) "HH:mm:ss" else "HH:mm"
     return dateTime.format(DateTimeFormatter.ofPattern(if (repeated) "$clock xxx" else clock))
 }
-private fun sleepTime(at:Long,zone:ZoneId) = Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM HH:mm")) + if(zone.rules.getValidOffsets(Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()).size>1) " ${Instant.ofEpochMilli(at).atZone(zone).offset}" else ""
+internal fun sleepTime(at:Long,zone:ZoneId) = Instant.ofEpochMilli(at).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM HH:mm")) + if(zone.rules.getValidOffsets(Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()).size>1) " ${Instant.ofEpochMilli(at).atZone(zone).offset}" else ""
 @Composable
 private fun InteractiveTimeline(
     chart: Trend, zone: ZoneId, cursors: MutableMap<Metric, Long>, calendar: Boolean = false,
@@ -889,24 +931,12 @@ private fun InteractiveTimeline(
         }
     }
 
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (title != null) Text(title, color = Secondary, style = MaterialTheme.typography.titleSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(value?.let { formatValue(metric, it) } ?: "—", Modifier.alignByBaseline(), style = valueStyle, color = TextGreen)
-                if (metric != Metric.SLEEP && !steps && metric.unit.isNotBlank()) {
-                    Text(metric.unit, Modifier.alignByBaseline(), color = Secondary, style = MaterialTheme.typography.labelMedium)
-                }
-            }
-            Text(caption, color = Secondary, style = MaterialTheme.typography.bodySmall)
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            if (onDetails != null) TextButton(onClick = onDetails) { Text("Details") }
-            when {
-                viewport != range -> TextButton(onClick = ::resetZoom) { Text("Reset zoom") }
-                target != null -> TextButton(onClick = { setTarget(null) }) { Text(if (daySteps) "Day total" else "Latest") }
-                expanded && fit != range -> TextButton(onClick = { zoom = fullAxis.window(fit) }) { Text("Fit data") }
-            }
+    TimelineReading(title, value?.let { formatValue(metric, it) }, metric.unit.takeIf { metric != Metric.SLEEP && !steps }, caption) {
+        if (onDetails != null) TextButton(onClick = onDetails) { Text("Details") }
+        when {
+            viewport != range -> TextButton(onClick = ::resetZoom) { Text("Reset zoom") }
+            target != null -> TextButton(onClick = { setTarget(null) }) { Text(if (daySteps) "Day total" else "Latest") }
+            expanded && fit != range -> TextButton(onClick = { zoom = fullAxis.window(fit) }) { Text("Fit data") }
         }
     }
     if (base.isEmpty()) return
@@ -986,14 +1016,9 @@ private fun InteractiveTimeline(
                 zoom.transform(focus, pan, scale, (resolution.toDouble() / fullDuration).coerceAtMost(zoom.width))
             } else next
         }, onTarget = ::setTarget)) {
-            val top = inset.toPx()
-            val bottom = size.height - top
-            val weight = 1.7.dp.toPx()
-            fun x(at: Long) = (axis.fraction(at) * size.width).toFloat()
-            fun y(v: Double, scale: List<Double> = ticks) =
-                top + ((scale.first() - v) / (scale.first() - scale.last()) * (bottom - top)).toFloat()
-            ticks.forEach { drawLine(Line, Offset(0f, y(it)), Offset(size.width, y(it)), 1.dp.toPx()) }
-            clipRect(left = 0f, top = top - weight, right = size.width, bottom = bottom + weight) {
+            drawTimeline(axis, ticks, inset, target) { plot ->
+                val x = plot::x
+                fun y(value: Double) = plot.y(value)
                 if (bandLow != null && bandHigh != null && bandLow < bandHigh) {
                     val color = if (guide == null) Sage else Gold
                     drawRect(color.copy(alpha = .16f), Offset(0f, y(bandHigh)), Size(size.width, y(bandLow) - y(bandHigh)))
@@ -1003,39 +1028,28 @@ private fun InteractiveTimeline(
                         val span = if (calendarSlots) size.width / axis.days else x(bucket.range.until) - x(bucket.range.from)
                         val center = if (calendarSlots) x(bucket.range.from) else x(bucket.range.from) + span / 2
                         val barWidth = (span * .66f).coerceAtLeast(.5f)
-                        val barHeight = (bottom - y(bucket.total)).coerceAtLeast(1.dp.toPx())
-                        drawRect(ChartGreen, Offset(center - barWidth / 2, bottom - barHeight), Size(barWidth, barHeight))
+                        val barHeight = (plot.bottom - y(bucket.total)).coerceAtLeast(1.dp.toPx())
+                        drawRect(ChartGreen, Offset(center - barWidth / 2, plot.bottom - barHeight), Size(barWidth, barHeight))
                     }
                 } else {
-                    val path = Path()
-                    marks.forEachIndexed { index, mark ->
-                        val px = x(mark.at)
-                        val py = y(mark.value)
-                        if (mark.connected) path.lineTo(px, py) else {
-                            path.moveTo(px, py)
-                            if (mark.at in viewport && marks.getOrNull(index + 1)?.connected != true) {
-                                drawCircle(ChartGreen, weight / 2, Offset(px, py))
-                            }
-                        }
-                    }
-                    drawPath(path, ChartGreen, style = Stroke(weight))
+                    drawTimelineMarks(plot, marks)
                 }
                 if (cumulativeTicks.isNotEmpty()) {
                     val path = Path()
                     cumulative.forEachIndexed { index, point ->
-                        val height = y(point.value, cumulativeTicks)
+                        val height = plot.y(point.value, cumulativeTicks)
                         if (index == 0) path.moveTo(x(point.at), height) else path.lineTo(x(point.at), height)
                     }
-                    drawPath(path, Gold, style = Stroke(weight))
+                    drawPath(path, Gold, style = Stroke(plot.weight))
                 }
                 if (guide != null && guide.low == guide.high) {
-                    val level = y(guide.low, cumulativeTicks.ifEmpty { ticks })
+                    val level = plot.y(guide.low, cumulativeTicks.ifEmpty { ticks })
                     drawLine(Gold, Offset(0f, level), Offset(size.width, level), 1.dp.toPx(), pathEffect =
                         androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
                 }
-                target?.let {
-                    val cursor = x(it)
-                    drawLine(TextGreen.copy(alpha = .55f), Offset(cursor, top), Offset(cursor, bottom), 1.dp.toPx())
+                if (referenceBand != null && referenceBand.low == referenceBand.high) {
+                    val level = y(referenceBand.low)
+                    drawLine(Sage.copy(alpha = .7f), Offset(0f, level), Offset(size.width, level), 1.dp.toPx())
                 }
             }
         }
@@ -1051,12 +1065,19 @@ private fun InteractiveTimeline(
                 .background(Gold, RoundedCornerShape(2.dp)))
             Text(label, color = Secondary, style = MaterialTheme.typography.labelSmall)
         }
+    } else if (referenceBand != null) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val flat = referenceBand.low == referenceBand.high
+            Box(Modifier.size(width = 12.dp, height = if (flat) 2.dp else 8.dp)
+                .background(Sage.copy(alpha = if (flat) .7f else .3f), RoundedCornerShape(2.dp)))
+            Text("Usual range for the selected night", color = Secondary, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
 @Composable
-private fun PlotWithAxis(ticks: List<Double>, height: Dp, labels: @Composable () -> Unit, leadingTicks: List<Double> = emptyList(),
-                         plot: @Composable (Modifier, Dp) -> Unit) {
+internal fun PlotWithAxis(ticks: List<Double>, height: Dp, labels: @Composable () -> Unit, leadingTicks: List<Double> = emptyList(),
+                          formatTick: ((Double) -> String)? = null, plot: @Composable (Modifier, Dp) -> Unit) {
     val style = MaterialTheme.typography.labelSmall
     val inset = with(LocalDensity.current) { style.lineHeight.toDp() / 2 }
     val chartHeight = maxOf(height, inset * (2 * maxOf(ticks.size, leadingTicks.size)))
@@ -1072,7 +1093,7 @@ private fun PlotWithAxis(ticks: List<Double>, height: Dp, labels: @Composable ()
             labels()
         }
         Column(Modifier.height(chartHeight), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
-            ticks.forEach { Text(format.format(it), color = Muted, style = style, maxLines = 1) }
+            ticks.forEach { Text(formatTick?.invoke(it) ?: format.format(it), color = Muted, style = style, maxLines = 1) }
         }
     }
 }
@@ -1080,30 +1101,24 @@ private fun PlotWithAxis(ticks: List<Double>, height: Dp, labels: @Composable ()
 @Composable
 private fun PlotTimeLabels(axis: TimelineAxis, calendar: Boolean, fullRange: Range, zone: ZoneId, showSeconds: Boolean) {
     val view = axis.range
-    val dates = calendar && view.until - view.from > PLOT_DAY_MS
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        if (axis.calendarZone != null) {
-            val ticks = if (axis.days == 7) (0 until 7).toList() else listOf(0, axis.days / 2, axis.days - 1).distinct()
-            ticks.forEach { index ->
-                Text(axis.dayAt(index).format(DateTimeFormatter.ofPattern(if (axis.days == 7) "EEE" else "d MMM")),
-                    modifier = if (axis.days == 7 || axis.days == 1) Modifier.weight(1f) else Modifier,
-                    textAlign = TextAlign.Center, color = Muted, style = MaterialTheme.typography.labelSmall)
-            }
-        } else {
-            val seconds = showSeconds && view.until - view.from < 4 * STEP_MINUTE_MS
-            val count = if (dates || seconds) 2 else ((view.until - view.from) / STEP_MINUTE_MS).coerceIn(1, 4).toInt()
-            val format = DateTimeFormatter.ofPattern(when {
-                dates -> "d MMM"
-                seconds -> "HH:mm:ss"
-                else -> "HH:mm"
-            })
-            (0..count).forEach { index ->
-                val at = view.from + (view.until - view.from) * index / count
-                val label = if (!calendar && index == count && view.until == fullRange.until) "24:00"
-                    else Instant.ofEpochMilli(if (dates && at == view.until) at - 1 else at).atZone(zone).format(format)
-                Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
-            }
-        }
+    if (axis.calendarZone != null) {
+        val ticks = if (axis.days == 7) (0 until 7).toList() else listOf(0, axis.days / 2, axis.days - 1).distinct()
+        val format = DateTimeFormatter.ofPattern(if (axis.days == 7) "EEE" else "d MMM")
+        TimelineLabels(ticks.map { axis.dayAt(it).format(format) }, equalWidth = axis.days == 7 || axis.days == 1)
+    } else {
+        val dates = calendar && view.until - view.from > PLOT_DAY_MS
+        val seconds = showSeconds && view.until - view.from < 4 * STEP_MINUTE_MS
+        val count = if (dates || seconds) 2 else ((view.until - view.from) / STEP_MINUTE_MS).coerceIn(1, 4).toInt()
+        val format = DateTimeFormatter.ofPattern(when {
+            dates -> "d MMM"
+            seconds -> "HH:mm:ss"
+            else -> "HH:mm"
+        })
+        TimelineLabels((0..count).map { index ->
+            val at = view.from + (view.until - view.from) * index / count
+            if (!calendar && index == count && view.until == fullRange.until) "24:00"
+            else Instant.ofEpochMilli(if (dates && at == view.until) at - 1 else at).atZone(zone).format(format)
+        })
     }
 }
 
@@ -1170,20 +1185,18 @@ private fun periodLabel(day:LocalDate,period:Period):String {
 private fun LazyListScope.activityCards(
     charts: List<Trend>, daily: Daily?, zone: ZoneId, today: LocalDate, layout: DashboardLayout,
     cursors: MutableMap<Metric, Long>, sleepCursors: MutableMap<Long, Long>, sleepOnlyRespiration: Boolean,
-    loading: Boolean, guides: PlotGuides?, onWorkouts: (() -> Unit)?, vitals: (@Composable () -> Unit)?,
+    loading: Boolean, guides: PlotGuides?, onWorkouts: (() -> Unit)?,
     onMetric: (Metric) -> Unit,
 ) {
     val recorded = charts.filter { it.availability != Availability.UNSUPPORTED }.associateBy { it.metric }
     val sections = cardSections(layout.visible)
     val fitness = sections.indexOfFirst { cardCategory(it.first()) == CardCategory.FITNESS }
-    val sleep = sections.indexOfLast { cardCategory(it.first()) == CardCategory.SLEEP }
 
     for ((index, section) in sections.withIndex()) {
         val category = cardCategory(section.first())
         val metrics = section.mapNotNull(recorded::get)
         val workouts = onWorkouts.takeIf { index == fitness }
-        val nightVitals = vitals.takeIf { index == sleep }
-        if (metrics.isEmpty() && workouts == null && nightVitals == null) continue
+        if (metrics.isEmpty() && workouts == null) continue
         item("section.${section.first().name}") {
             Text(category.heading, color = Secondary, style = MaterialTheme.typography.titleMedium)
         }
@@ -1194,10 +1207,8 @@ private fun LazyListScope.activityCards(
             }
         }
         if (workouts != null) item("workouts") { WorkoutsCard(workouts) }
-        if (nightVitals != null) item("vitals") { nightVitals() }
     }
     if (fitness < 0 && onWorkouts != null) item("workouts") { WorkoutsCard(onWorkouts) }
-    if (sleep < 0 && vitals != null) item("vitals") { vitals() }
 }
 
 @Composable
@@ -1459,7 +1470,7 @@ private data class DeviceRow(val title: String, val subtitle: String? = null, va
 private fun MetricDetail(
     chart: Trend, daily: Daily?, zone: ZoneId, subtitle: String, today: LocalDate, loading: Boolean,
     sleepOnlyRespiration: Boolean, cursors: MutableMap<Metric, Long>, sleepCursors: MutableMap<Long, Long>,
-    guides: PlotGuides?, dismiss: () -> Unit,
+    guides: PlotGuides?, overnightVitals: (@Composable () -> Unit)?, dismiss: () -> Unit,
 ) {
     val (metric, range, points) = chart
     val history = daily == null
@@ -1467,242 +1478,49 @@ private fun MetricDetail(
     val first = Instant.ofEpochMilli(range.from).atZone(zone).toLocalDate()
     val last = Instant.ofEpochMilli(range.until - 1).atZone(zone).toLocalDate()
     val title = metricTitle(metric, sleepOnlyRespiration)
-    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
-        Surface(Modifier.fillMaxSize(), color = Forest, contentColor = TextGreen) {
-            Column {
-                Row(Modifier.fillMaxWidth().padding(end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = dismiss) { Icon(Icons.Outlined.KeyboardArrowLeft, "Close details") }
-                    Column(Modifier.weight(1f)) {
-                        Text(title, style = MaterialTheme.typography.titleLarge)
-                        Text(subtitle, color = Secondary, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                HorizontalDivider(color = Line)
-                Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Panel(Modifier.fillMaxWidth()) {
-                        ActivityCardContent(chart, daily, zone, today, loading, cursors, sleepCursors, guides,
-                            showSleepStages = true, expanded = true)
-                    }
-                    if (samples.isNotEmpty() && (history || !metric.isSteps)) {
-                        val complete = if (history) samples.filter { it.at < dayRange(today, zone).from } else samples
-                        val count = if (history) {
-                            val elapsed = java.time.temporal.ChronoUnit.DAYS.between(first, minOf(last.plusDays(1), today)).coerceAtLeast(0)
-                            "${complete.size} of $elapsed completed days have readings"
-                        } else "${samples.size} recorded measurements"
-                        Panel(Modifier.fillMaxWidth()) {
-                            Text("Summary", style = MaterialTheme.typography.titleMedium)
-                            Text(count, color = Secondary, style = MaterialTheme.typography.bodySmall)
-                            if (metric.isSteps) {
-                                Text(metricValueWithUnit(metric, samples.sumOf { it.value }), style = MaterialTheme.typography.titleLarge)
-                            } else if (complete.size > 1) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    val values = listOf("Low" to complete.minOf { it.value }, "Average" to complete.map { it.value }.average(), "High" to complete.maxOf { it.value })
-                                    for ((label, value) in values) Column(Modifier.weight(1f)) {
-                                        Text(label, color = Secondary, style = MaterialTheme.typography.labelMedium)
-                                        Text(metricValueWithUnit(metric, value), style = MaterialTheme.typography.titleMedium)
-                                    }
-                                }
+    StillDetail(title, subtitle, "Close details", dismiss) {
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Panel(Modifier.fillMaxWidth()) {
+                ActivityCardContent(chart, daily, zone, today, loading, cursors, sleepCursors, guides,
+                    showSleepStages = true, expanded = true)
+            }
+            overnightVitals?.invoke()
+            if (samples.isNotEmpty() && (history || !metric.isSteps)) {
+                val complete = if (history) samples.filter { it.at < dayRange(today, zone).from } else samples
+                val count = if (history) {
+                    val elapsed = java.time.temporal.ChronoUnit.DAYS.between(first, minOf(last.plusDays(1), today)).coerceAtLeast(0)
+                    "${complete.size} of $elapsed completed days have readings"
+                } else "${samples.size} recorded measurements"
+                Panel(Modifier.fillMaxWidth()) {
+                    Text("Summary", style = MaterialTheme.typography.titleMedium)
+                    Text(count, color = Secondary, style = MaterialTheme.typography.bodySmall)
+                    if (metric.isSteps) {
+                        Text(metricValueWithUnit(metric, samples.sumOf { it.value }), style = MaterialTheme.typography.titleLarge)
+                    } else if (complete.size > 1) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val values = listOf("Low" to complete.minOf { it.value }, "Average" to complete.map { it.value }.average(), "High" to complete.maxOf { it.value })
+                            for ((label, value) in values) Column(Modifier.weight(1f)) {
+                                Text(label, color = Secondary, style = MaterialTheme.typography.labelMedium)
+                                Text(metricValueWithUnit(metric, value), style = MaterialTheme.typography.titleMedium)
                             }
-                            if (history && complete.size < samples.size) Text("Today is still in progress.", color = Secondary, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    val description = when (metric) {
-                        Metric.STRESS -> "A 1–100 estimate from changes in the time between heartbeats. Higher scores indicate more strain. Compare readings taken while still."
-                        Metric.PAI -> "PAI summarizes recent activity using heart rate. This plot shows the rolling total recorded by the watch."
-                        Metric.STEPS -> null
-                        Metric.PHONE_STEPS -> when {
-                            !history && chart.plot.singleOrNull()?.range == range -> "Only the daily total is available for this date."
-                            !history && chart.plot.isNotEmpty() -> "Phone batches are grouped by their last recorded minute."
-                            else -> null
-                        }
-                        else -> chart.source
-                    }
-                    description?.let { Text(it, color = Secondary, style = MaterialTheme.typography.bodySmall) }
+                    if (history && complete.size < samples.size) Text("Today is still in progress.", color = Secondary, style = MaterialTheme.typography.bodySmall)
                 }
             }
+            val description = when (metric) {
+                Metric.STRESS -> "A 1–100 estimate from changes in the time between heartbeats. Higher scores indicate more strain. Compare readings taken while still."
+                Metric.PAI -> "PAI summarizes recent activity using heart rate. This plot shows the rolling total recorded by the watch."
+                Metric.STEPS -> null
+                Metric.PHONE_STEPS -> when {
+                    !history && chart.plot.singleOrNull()?.range == range -> "Only the daily total is available for this date."
+                    !history && chart.plot.isNotEmpty() -> "Phone batches are grouped by their last recorded minute."
+                    else -> null
+                }
+                else -> chart.source
+            }
+            description?.let { Text(it, color = Secondary, style = MaterialTheme.typography.bodySmall) }
         }
     }
-}
-
-/** A bounded, period-scoped list. Track files are read only when a session is opened. */
-@Composable private fun WorkoutBrowser(repository:StillRepository, deviceId:String, range:Range, label:String, zone:ZoneId, openFullWorkout:(String,Long)->Unit, dismiss:()->Unit) {
-    key(deviceId,range) {
-        var page by remember { mutableIntStateOf(0) }
-        var opened by remember { mutableStateOf<Long?>(null) }
-        var retry by remember { mutableIntStateOf(0) }
-        val result = key(page,retry) {
-            var value by remember { mutableStateOf<WorkoutPage?>(null) }
-            LaunchedEffect(repository,deviceId,range,page,retry) {
-                try { value=repository.loadWorkoutPage(deviceId,range,page) }
-                catch(e:CancellationException){throw e}
-                catch(_:Exception){value=WorkoutPage(emptyList(),false,Availability.ERROR)}
-            }
-            value
-        }
-        val id = opened
-        if(id != null) {
-            key(id,retry) {
-                var detail by remember { mutableStateOf<WorkoutDetail?>(null) }
-                var loading by remember { mutableStateOf(true) }
-                LaunchedEffect(repository,deviceId,id,retry) {
-                    try { detail=repository.loadWorkout(deviceId,id)?.takeIf{it.record.start in range} }
-                    catch(e:CancellationException){throw e}
-                    catch(_:Exception){detail=null}
-                    finally {loading=false}
-                }
-                AlertDialog(onDismissRequest={opened=null},title={Text(detail?.record?.title ?: "Workout")},text={
-                    Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                        val d=detail
-                        if(loading) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Reading recorded workout…",color=Secondary) }
-                        else if(d==null){Text("This workout is unavailable.",color=Secondary);TextButton(onClick={retry++}){Text("Retry")}}
-                        else {
-                            WorkoutDetailContent(d,zone)
-                            TextButton(onClick={dismiss();openFullWorkout(deviceId,d.record.id)}){Text("Full workout details")}
-                        }
-                    }
-                },confirmButton={TextButton(onClick={opened=null}){Text("Back to workouts")}},dismissButton={TextButton(onClick=dismiss){Text("Close")}})
-            }
-        } else AlertDialog(onDismissRequest=dismiss,title={Text("Workouts")},text={
-            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text(label,color=Secondary,style=MaterialTheme.typography.titleSmall)
-                when {
-                    result==null -> { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("Reading workout history…",color=Secondary) }
-                    result.availability==Availability.ERROR -> {Text("Some workout records could not be read.",color=Secondary);TextButton(onClick={retry++}){Text("Retry")}}
-                    result.records.isEmpty() -> Text(result.availability.label,color=Secondary)
-                }
-                if(result!=null) {
-                    if(result.skipped>0 && result.availability!=Availability.ERROR)Text("${result.skipped} incomplete workout records omitted.",color=Secondary,style=MaterialTheme.typography.bodySmall)
-                    key(page){Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState())) {
-                        result.records.forEach { record ->
-                            Row(Modifier.fillMaxWidth().heightIn(min=64.dp).clickable { opened=record.id }.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-                                Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                                    Text(record.title,color=TextGreen,style=MaterialTheme.typography.titleSmall)
-                                    Text("${sleepTime(record.start,zone)} · ${workoutElapsed(record.elapsedMs)} elapsed",color=Secondary,style=MaterialTheme.typography.bodySmall)
-                                }
-                                Icon(Icons.Outlined.KeyboardArrowRight,"Open workout",tint=Sage)
-                            }
-                            HorizontalDivider(color=Line)
-                        }
-                    }}
-                    if(page>0 || result.more)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween){
-                        TextButton(onClick={page--},enabled=page>0){Text("Previous")};Text("Page ${page+1}",color=Secondary);TextButton(onClick={page++},enabled=result.more&&page<10_000){Text("Next")}
-                    }
-                }
-            }
-        },confirmButton={TextButton(onClick=dismiss){Text("Close")}})
-    }
-}
-
-@Composable private fun WorkoutDetailContent(detail:WorkoutDetail, zone:ZoneId) {
-    val record=detail.record
-    Text("${sleepTime(record.start,zone)} – ${sleepTime(record.end,zone)}",color=Secondary,style=MaterialTheme.typography.bodySmall)
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) { Text("Elapsed time",color=Secondary,style=MaterialTheme.typography.labelSmall);Text(workoutElapsed(record.elapsedMs),style=MaterialTheme.typography.headlineSmall) }
-        detail.distanceMeters?.let { distance -> Column(Modifier.weight(1f)){Text("Recorded distance",color=Secondary,style=MaterialTheme.typography.labelSmall);Text("%.2f km".format(distance/1000),style=MaterialTheme.typography.headlineSmall)} }
-    }
-    detail.activeSeconds?.let { Text("Recorded active time · ${workoutElapsed((it*1000).toLong())}",color=Secondary,style=MaterialTheme.typography.bodySmall) }
-    detail.averageHeartRate?.let { Text("Recorded average heart rate · ${WorkoutField.HEART.format(it)} bpm",color=Secondary,style=MaterialTheme.typography.bodySmall) }
-    if(detail.extra.isNotEmpty()) ExpandableMeasurements("Workout statistics","Recorded estimates and totals") {
-        detail.extra.forEach { (field,value) ->
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically){
-                Text(field.title,Modifier.weight(1f),color=Secondary,style=MaterialTheme.typography.bodyMedium)
-                Text(field.display(value),style=MaterialTheme.typography.bodyMedium)
-            }
-        }
-        Text("Training effect, load and VO₂ max are watch estimates, not clinical measurements.",color=Muted,style=MaterialTheme.typography.labelSmall)
-    }
-    if(detail.frames.isEmpty()) {
-        Text(when(detail.availability){Availability.ERROR->"Could not read the recorded track.";Availability.UNVERIFIED->"Track is too large for this view.";else->"No supported timeline samples recorded."},color=Secondary)
-        Text("Open full workout details for additional recorded fields and original tools.",color=Secondary,style=MaterialTheme.typography.bodySmall)
-        return
-    }
-    val frames=detail.frames
-    val recordedFrames=remember(frames){frames.filter{it.values.isNotEmpty()}}
-    val range=remember(record){record.range}
-    val fullAxis = remember(range) { TimelineAxis(range) }
-    var zoom by remember(fullAxis) { mutableStateOf(PlotWindow()) }
-    val axis = remember(fullAxis, zoom) { TimelineAxis(fullAxis.crop(zoom)) }
-    val fields=detail.charts.keys
-    var selection by remember(record,frames){mutableStateOf(WorkoutSelection(recordedFrames.last().at,recordedFrames.last()))}
-    fun move(delta:Int):Boolean {
-        val next=adjacentWorkoutFrame(recordedFrames,selection.at,delta)
-        if(next==null)return false
-        selection=WorkoutSelection(next.at,next);return true
-    }
-    HorizontalDivider(color=Line)
-    Text("Inspect workout",style=MaterialTheme.typography.titleMedium)
-    val stamp=Instant.ofEpochMilli(selection.at).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM HH:mm:ss XXX"))
-    Text("${workoutElapsed(selection.at-record.start)} elapsed · $stamp",color=Secondary,style=MaterialTheme.typography.bodySmall)
-    if(selection.frame==null)Text("No recorded samples at this time",color=Secondary,style=MaterialTheme.typography.bodySmall)
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        IconButton(onClick={move(-1)},enabled=selection.at>recordedFrames.first().at){Icon(Icons.Outlined.KeyboardArrowLeft,"Previous recorded point")}
-        IconButton(onClick={move(1)},enabled=selection.at<recordedFrames.last().at){Icon(Icons.Outlined.KeyboardArrowRight,"Next recorded point")}
-        Spacer(Modifier.weight(1f))
-        if (zoom.width < 1.0) TextButton(onClick = { zoom = PlotWindow() }) { Text("Reset zoom") }
-        else TextButton(onClick={selection=WorkoutSelection(recordedFrames.last().at,recordedFrames.last())}){Text("Latest")}
-    }
-    fields.forEach { field ->
-        val value=selection.frame?.values?.get(field)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text(field.title,color=Secondary,style=MaterialTheme.typography.titleSmall);Text(workoutElapsed(selection.at-record.start),color=Secondary,style=MaterialTheme.typography.labelSmall)}
-        Text(value?.let{"${field.format(it)} ${field.unit}"} ?: "— · No sample",style=MaterialTheme.typography.headlineSmall,color=TextGreen)
-        val chart=detail.charts.getValue(field)
-        val refined by produceState<Pair<Range, List<List<Point>>>?>(null, frames, field, axis.range) {
-            if (axis.range == range) return@produceState
-            delay(160)
-            this.value = axis.range to withContext(Dispatchers.Default) {
-                workoutChartInView(frames, field, axis.range)
-            }
-        }
-        val segments = refined?.takeIf { it.first == axis.range }?.second ?: chart.segments
-        val limits=chart.min to chart.max
-        val pad=((limits.second-limits.first)*.12).coerceAtLeast(if(field==WorkoutField.SPEED)0.1 else 1.0)
-        val low=if(field==WorkoutField.SPEED)0.0 else limits.first-pad
-        val high=limits.second+pad
-        val ticks = plotTicks(low, high)
-        PlotWithAxis(ticks, 104.dp, labels = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                (0..2).forEach { i ->
-                    Text(workoutElapsed(axis.range.from - record.start + (axis.range.until - axis.range.from) * i / 2),
-                        color = Muted, style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }) { modifier, inset ->
-            Canvas(modifier.semantics {
-                contentDescription = "${field.title} workout timeline; selection shared across all charts"
-                stateDescription = "${value?.let { field.format(it) + " " + field.unit } ?: "No sample"}, $stamp"
-                customActions = listOf(CustomAccessibilityAction("Previous recorded point") { move(-1) },
-                    CustomAccessibilityAction("Next recorded point") { move(1) },
-                    CustomAccessibilityAction("Latest recorded") { selection = WorkoutSelection(recordedFrames.last().at, recordedFrames.last()); true })
-            }.scrub(axis, onPinch = { focus, pan, scale ->
-                val minimum = (5_000.0 / record.elapsedMs).coerceAtMost(1.0)
-                zoom = zoom.transform(focus, pan, scale, minimum)
-            }) { selection = selectWorkoutFrame(frames, range, it) }) {
-                val top = inset.toPx()
-                val bottom = size.height - top
-                fun x(at: Long) = (axis.fraction(at) * size.width).toFloat()
-                fun y(v: Double) = top + ((ticks.first() - v) / (ticks.first() - ticks.last()) * (bottom - top)).toFloat()
-                fun pos(point: Point) = Offset(x(point.at), y(point.value))
-                ticks.forEach { drawLine(Line, Offset(0f, y(it)), Offset(size.width, y(it)), 1.dp.toPx()) }
-                clipRect {
-                    for (segment in segments) {
-                        val first = pos(segment.first())
-                        if (segment.size == 1) {
-                            if (segment.first().at in axis.range) drawCircle(ChartGreen, .85.dp.toPx(), first)
-                        }
-                        else {
-                            val path = Path().apply { moveTo(first.x, first.y) }
-                            for (point in segment.drop(1)) pos(point).let { path.lineTo(it.x, it.y) }
-                            drawPath(path, ChartGreen, style = Stroke(1.7.dp.toPx()))
-                        }
-                    }
-                }
-                if (selection.at in axis.range) {
-                    val cursor = x(selection.at)
-                    drawLine(TextGreen.copy(alpha = .65f), Offset(cursor, top), Offset(cursor, bottom), 1.dp.toPx())
-                }
-            }
-        }
-    }
-    Text("Recorded track samples · same timestamp across charts; gaps and unavailable values are not estimated.",color=Secondary,style=MaterialTheme.typography.bodySmall)
 }

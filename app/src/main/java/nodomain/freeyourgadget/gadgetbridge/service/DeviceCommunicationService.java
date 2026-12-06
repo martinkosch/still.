@@ -82,6 +82,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.BluetoothConnectReceiver;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.CalendarReceiver;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.service.receivers.GBAutoFetchReceiver;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLEScanService;
 import nodomain.freeyourgadget.gadgetbridge.service.receivers.AutoConnectIntervalReceiver;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
@@ -284,6 +285,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                     sendCachedNotifications(device);
                     sendPendingSleepAsAndroidAction(device);
                     new CatimaManager(DeviceCommunicationService.this).autoSync(device);
+                    if (BuildConfig.PRIVATE_STILL) {
+                        GBAutoFetchReceiver.fetchIfDue(device);
+                    }
                 } else if (subject == GBDevice.DeviceUpdateSubject.DEVICE_STATE && (device.getState() == GBDevice.State.SCANNED)) {
                     sendDeviceAPIBroadcast(device.getAddress(), API_LEGACY_ACTION_DEVICE_SCANNED);
                 }

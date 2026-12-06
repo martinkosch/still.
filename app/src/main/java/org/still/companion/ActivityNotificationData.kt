@@ -7,11 +7,15 @@ import java.time.ZoneId
 import java.text.NumberFormat
 import java.util.Locale
 
-enum class NotificationMetric(val label: String) {
-    STEPS("Watch steps"), SLEEP("Sleep duration"), INTENSITY("Intensity minutes"), AVERAGE_PULSE("Average heart rate"),
-    WORKOUT("Workout time"), RESTING("Resting heart rate"), PHONE_STEPS("Phone steps"), PAI("PAI today"),
-    SLEEP_SCORE("Sleep score"), HRV("HRV"), STRESS("Stress"), OXYGEN("Blood oxygen"), RESPIRATION("Respiratory rate"),
-    WRIST_TEMPERATURE("Wrist temperature"), VO2("VO₂ max estimate"), PULSE("Recent pulse"), BATTERY("Watch battery"),
+enum class NotificationMetric(val label: String, internal val healthMetric: Metric? = null) {
+    STEPS("Watch steps", Metric.STEPS), SLEEP("Sleep duration", Metric.SLEEP),
+    INTENSITY("Intensity minutes", Metric.INTENSITY), AVERAGE_PULSE("Average heart rate", Metric.HEART),
+    WORKOUT("Workout time"), RESTING("Resting heart rate", Metric.RESTING),
+    PHONE_STEPS("Phone steps", Metric.PHONE_STEPS), PAI("PAI today", Metric.PAI),
+    SLEEP_SCORE("Sleep score", Metric.SLEEP_SCORE), HRV("HRV", Metric.HRV), STRESS("Stress", Metric.STRESS),
+    OXYGEN("Blood oxygen", Metric.OXYGEN), RESPIRATION("Respiratory rate", Metric.RESPIRATION),
+    WRIST_TEMPERATURE("Wrist temperature", Metric.WRIST_TEMPERATURE), VO2("VO₂ max estimate", Metric.VO2),
+    PULSE("Recent pulse", Metric.HEART), BATTERY("Watch battery"),
 }
 
 internal data class NotificationLayout private constructor(val order: List<NotificationMetric>, val hidden: Set<NotificationMetric>) {

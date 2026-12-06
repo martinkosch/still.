@@ -265,7 +265,7 @@ class WorkoutTabChartsFragment : Fragment(), WorkoutTabScreenshotProvider {
     }
 
     companion object {
-        private val ZONE_INDEX: Map<String, Int> = mapOf(
+        internal val ZONE_INDEX: Map<String, Int> = mapOf(
             ActivitySummaryEntries.HR_ZONE_NA to 0,
             ActivitySummaryEntries.HR_ZONE_WARM_UP to 1,
             ActivitySummaryEntries.HR_ZONE_EASY to 2,
@@ -278,7 +278,7 @@ class WorkoutTabChartsFragment : Fragment(), WorkoutTabScreenshotProvider {
         )
 
         /** Which avg/min/max entries to surface above each chart, keyed by [WorkoutChart.group]. */
-        private val CHART_STAT_KEYS: Map<String, List<String>> = mapOf(
+        internal val CHART_STAT_KEYS: Map<String, List<String>> = mapOf(
             ActivitySummaryEntries.GROUP_HEART_RATE to listOf(
                 ActivitySummaryEntries.HR_AVG,
                 ActivitySummaryEntries.HR_MAX,

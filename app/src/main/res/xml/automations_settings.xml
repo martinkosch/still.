@@ -41,7 +41,7 @@
     <PreferenceCategory android:title="@string/pref_header_auto_fetch">
 
         <SwitchPreferenceCompat
-            android:defaultValue="false"
+            android:defaultValue="@bool/auto_fetch_default_enabled"
             android:icon="@drawable/ic_refresh"
             android:key="auto_fetch_enabled"
             android:layout="@layout/preference_checkbox"
@@ -49,7 +49,7 @@
             android:title="@string/pref_auto_fetch"
             app:iconSpaceReserved="false" />
         <EditTextPreference
-            android:defaultValue="0"
+            android:defaultValue="@integer/auto_fetch_default_interval"
             android:dependency="auto_fetch_enabled"
             android:icon="@drawable/ic_timer"
             android:inputType="number"

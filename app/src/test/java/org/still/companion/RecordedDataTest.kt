@@ -136,15 +136,14 @@ class RecordedDataTest {
     }
 
     @Test fun zoomedWorkoutClipsDrawnSegmentsWithoutCrossingPauses() {
-        val field = WorkoutField.HEART
-        val before = WorkoutFrame(1_000, 0, mapOf(field to 80.0))
-        val after = WorkoutFrame(6_000, 0, mapOf(field to 90.0))
-        val crop = Range(2_000, 4_000)
-        assertEquals(listOf(listOf(Point(before.at, 80.0), Point(after.at, 90.0))),
-            workoutChartInView(listOf(before, after), field, crop))
-        val pause = WorkoutFrame(3_000, 0, emptyMap())
-        assertEquals(listOf(listOf(Point(before.at, 80.0)), listOf(Point(after.at, 90.0))),
-            workoutChartInView(listOf(before, pause, after), field, crop))
+        val points = listOf(Point(1_000, 80.0), Point(6_000, 90.0))
+        val axis = TimelineAxis(Range(2_000, 4_000))
+        val (samples, breaks) = workoutSamples(points + Point(3_000, Double.NaN), Range(0, 7_000), emptyList())
+        val visible = visiblePlotBuckets(samples, axis.range, includeNeighbors = true)
+        val connected = plotMarks(visible, axis, columns = 200)
+        assertEquals(listOf(1_000L, 6_000L), connected.map { it.at })
+        assertEquals(listOf(false, true), connected.map { it.connected })
+        assertEquals(listOf(false, false), plotMarks(visible, axis, columns = 200, breaks = breaks).map { it.connected })
     }
 
     @Test fun repeatingSlowMeasurementsUseLinesAndKeepLongGaps() {

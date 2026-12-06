@@ -41,7 +41,8 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun DashboardDialog(
-    layout: DashboardLayout, save: (DashboardLayout) -> Unit, close: () -> Unit, sleepOnlyRespiration: Boolean,
+    layout: DashboardLayout, supported: Set<Metric>, save: (DashboardLayout) -> Unit, close: () -> Unit,
+    sleepOnlyRespiration: Boolean,
     showGuides: Boolean, setShowGuides: (Boolean) -> Unit,
     stepGoal: Int, saveStepGoal: (Int) -> Unit,
 ) {
@@ -53,13 +54,14 @@ internal fun DashboardDialog(
         }
         return
     }
+    val order = layout.order.filter { it in supported }
     AlertDialog(onDismissRequest = close, title = { Text("View settings") },
         containerColor = MaterialTheme.colorScheme.surface, text = {
             OrderableMetrics(
-                order = layout.order,
+                order = order,
                 title = { metricTitle(it, sleepOnlyRespiration) },
                 shown = { it !in layout.hidden },
-                move = { metric, index -> save(layout.moveTo(metric, index)) },
+                move = { metric, index -> save(layout.moveTo(metric, layout.order.indexOf(order[index]))) },
                 toggle = { save(layout.toggle(it)) },
                 header = {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -67,14 +69,18 @@ internal fun DashboardDialog(
                         Switch(checked = showGuides, onCheckedChange = setShowGuides,
                             modifier = Modifier.semantics { contentDescription = "Show plot goals and ranges" })
                     }
-                    DataActionRow("Daily step goal", value = "${formatValue(Metric.STEPS, stepGoal.toDouble())} steps") { editingGoal = true }
-                    Text("Drag a handle to reorder the cards.", style = MaterialTheme.typography.bodySmall)
+                    if (order.any { it.isSteps }) {
+                        DataActionRow("Daily step goal", value = "${formatValue(Metric.STEPS, stepGoal.toDouble())} steps") { editingGoal = true }
+                    }
+                    if (order.size > 1) Text("Drag a handle to reorder the cards.", style = MaterialTheme.typography.bodySmall)
                 },
                 footer = {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Sleep stages in Day", Modifier.weight(1f))
-                        Switch(checked = layout.showNight, onCheckedChange = { save(layout.night(it)) },
-                            modifier = Modifier.semantics { contentDescription = "Show sleep stages in Day" })
+                    if (Metric.SLEEP in supported) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("Sleep stages in Day", Modifier.weight(1f))
+                            Switch(checked = layout.showNight, onCheckedChange = { save(layout.night(it)) },
+                                modifier = Modifier.semantics { contentDescription = "Show sleep stages in Day" })
+                        }
                     }
                     TextButton(onClick = { save(DashboardLayout.decode()) }) { Text("Restore default layout") }
                 },

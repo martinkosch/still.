@@ -47,48 +47,27 @@ fun main(args: Array<String>) {
     println("PASS: notification daily PAI, resting rate, overlapping and midnight workouts, missing/zero, future/conflict exclusion, watch selection and formatting")
     // Workout selection must share one exact timestamp across all metrics, including sparse data.
     val workoutRange = Range(1000L, 200_001L)
-    val h = WorkoutField.HEART; val speed = WorkoutField.SPEED; val elevation = WorkoutField.ELEVATION
-    val frames = workoutFrames(listOf(
-        WorkoutSample(1000,0,mapOf(h to 80.0, speed to 0.0, elevation to -12.0)),
-        WorkoutSample(6000,0,mapOf(h to 95.0)),
-        WorkoutSample(6000,0,mapOf(speed to 2.5, elevation to -20_000.0)),
-        WorkoutSample(6000,0,mapOf(h to 96.0)), // conflicting HR, speed still usable
-        WorkoutSample(11000,0,mapOf(h to 110.0,speed to 3.0)),
-        WorkoutSample(21000,1,mapOf(h to 120.0,speed to -1.0,elevation to Double.NaN)),
-        WorkoutSample(190000,1,mapOf(h to 85.0,elevation to 15.0)),
-        WorkoutSample(200002,1,mapOf(h to 99.0)),
-        WorkoutSample(999,0,mapOf(h to 99.0)),
-        WorkoutSample(22000,1,mapOf(h to 0.0,speed to -1.0,elevation to -20_000.0))
-    ),workoutRange)
-    check(frames.map { it.at } == listOf(1000L,6000L,11000L,21000L,22000L,190000L))
-    check(frames[0].values[speed] == 0.0 && frames[0].values[elevation] == -12.0)
-    check(frames[1].values == mapOf(speed to 2.5))
-    check(selectWorkoutFrame(frames,workoutRange,6500).frame?.values == mapOf(speed to 2.5))
-    check(selectWorkoutFrame(frames,workoutRange,100000) == WorkoutSelection(100000,null))
-    check(selectWorkoutFrame(frames,workoutRange,21000).frame?.values == mapOf(h to 120.0))
-    check(selectWorkoutFrame(frames,workoutRange,22000) == WorkoutSelection(22000,null))
-    val emptyGap=workoutFrames(listOf(WorkoutSample(1000,0,mapOf(h to 80.0)),WorkoutSample(2000,0,emptyMap()),WorkoutSample(3000,0,mapOf(h to 90.0))),workoutRange)
-    check(workoutChartSegments(emptyGap,h,workoutRange).map { it.single().at } == listOf(1000L,3000L))
-    check(workoutFrames(listOf(WorkoutSample(1000,0,emptyMap())),workoutRange).isEmpty())
+    val (workoutPulse, pauses) = workoutSamples(listOf(
+        Point(999, 99.0), Point(1000, 80.0), Point(6000, 95.0), Point(6000, 96.0),
+        Point(11000, 110.0), Point(21000, 120.0), Point(22000, Double.NaN),
+        Point(190000, 85.0), Point(200002, 99.0),
+    ), workoutRange, listOf(21000))
+    check(workoutPulse.map { it.center } == listOf(1000L, 11000L, 21000L, 190000L))
+    check(pauses == listOf(6000L, 21000L, 22000L))
+    check(plotMarks(workoutPulse, TimelineAxis(workoutRange), 200, gapMs = 60_000, breaks = pauses).none { it.connected })
+    val (speed, _) = workoutSamples(listOf(Point(1000, 0.0), Point(6000, 2.5), Point(11000, 3.0)), workoutRange, emptyList())
+    val (elevation, _) = workoutSamples(listOf(Point(1000, -12.0)), workoutRange, emptyList())
+    check(speed.first().mean == 0.0 && elevation.single().mean == -12.0)
+    val selected = checkNotNull(selectPlotBucket(speed, 6500, snap = true, gapMs = 2 * WORKOUT_SNAP_MS))
+    check(selected.center == 6000L && selectPlotBucket(workoutPulse, selected.center, snap = false) == null)
+    check(selectPlotBucket(workoutPulse, 100000L, snap = true, gapMs = 2 * WORKOUT_SNAP_MS) == null)
     check(rangeThrough(Range(1000,2000),1499) == Range(1000,1500))
     check(rangeThrough(Range(1000,2000),3000) == Range(1000,2000))
-    val hrSegments = workoutChartSegments(frames,h,workoutRange)
-    check(hrSegments.map { it.single().at } == listOf(1000L,11000L,21000L,190000L))
-    val boundary = workoutFrames(listOf(WorkoutSample(1000,0,mapOf(h to 100.0)),WorkoutSample(1000,1,mapOf(speed to 0.0))),workoutRange)
-    check(boundary.single().segment == null && boundary.single().values.size == 2)
-    check(adjacentWorkoutFrame(frames,6000,1)?.at == 11000L)
-    check(adjacentWorkoutFrame(frames,6000,-1)?.at == 1000L)
-    check(adjacentWorkoutFrame(frames,100000,1)?.at == 190000L && adjacentWorkoutFrame(frames,100000,-1)?.at == 21000L)
-    check(adjacentWorkoutFrame(frames,1000,-1)==null && adjacentWorkoutFrame(frames,190000,1)==null)
-    val fragmented=(0 until 5000).map { i->WorkoutFrame(1000L+i*1000L,i,mapOf(h to (70+i%100).toDouble())) }
-    val fragmentedChart=workoutChartSegments(fragmented,h,Range(1000,5_001_000))
-    check(fragmentedChart.sumOf { it.size } <= 3210 && fragmentedChart.all { it.size==1 })
-    val details=WorkoutDetail(WorkoutRecord(1,"Run",1000,200000),frames,Availability.AVAILABLE)
-    check(details.charts.keys==setOf(h,speed,elevation) && details.charts.getValue(speed).min==0.0)
+    check(WorkoutRecord(1,"Run",1000,200000).elapsedRange == Range(0, 199001))
     check(listOf(-1,0,101,255).all { stressValue(it)==null } && stressValue(1)==1.0 && stressValue(100)==100.0)
     check(workoutElapsed(3_661_000)=="1:01:01" && workoutElapsed(65_000)=="1:05")
     check(runCatching { WorkoutRecord(1,"Incomplete",2000,2000) }.isFailure)
-    println("PASS: workout exact-time selection, conflicting and missing fields, segment gaps, zero speed, below-sea-level elevation, stress bounds")
+    println("PASS: workout elapsed range, shared measurement timestamps, duplicate and invalid values, track interruptions, zero speed and below-sea-level elevation")
     val connected = Watch("fixture", "Test watch", Connection.CONNECTED, 70, canSync = true, canDisconnect = true)
     val disconnected = connected.copy(connection = Connection.DISCONNECTED, canSync = false, canReconnect = true, canDisconnect = false)
     check(devicePrimary(null, false) == DevicePrimary.NONE)
@@ -363,8 +342,7 @@ fun main(args: Array<String>) {
     check(summary.values.single{it.metric==Metric.HRV}.typical==null)
     check(validWristTemperature(0.0)==null && validWristTemperature(32.4)==32.4 && validSleepScore(0)==null)
     check(validPai(0.0)==0.0 && validPai(Double.NaN)==null && intensityMinutes(20,5)==25.0 && intensityMinutes(-1,5)==null)
-    check(!WorkoutExtra.VO2.valid(0.0) && WorkoutExtra.VO2.valid(45.0) && !WorkoutExtra.AEROBIC.valid(6.0) && !WorkoutExtra.AEROBIC.valid(0.0))
-    check(WorkoutExtra.PACE.display(300.0)=="5:00 /km")
+    check(!validWorkoutVo2(0.0) && validWorkoutVo2(45.0) && !validWorkoutVo2(101.0))
     println("PASS: main-sleep reference, asleep-only samples, minimum nights, percentiles, exclusions, sparse sensor samples, efficiency, interruptions and workout field validation")
     println("PASS: strict device selection, dashboard migration, visibility, reorder, reset, range bounds, schema invariants, safe CSV/JSON escaping, status/zero and export scope")
     println("PASS: DST, missing/zero readings, invalid BPM, duplicate/conflicting timestamps, chart gaps/decimation, daily activity history and capability/stale-request checks")

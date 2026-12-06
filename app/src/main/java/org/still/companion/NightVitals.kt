@@ -7,6 +7,7 @@ import kotlin.math.ceil
 
 const val VITALS_BASELINE_DAYS = 28L
 const val VITALS_MIN_NIGHTS = 14
+internal const val VITALS_MIN_SLEEP_MS = 3 * 3_600_000L
 
 /** Descriptive, per-watch reference; not clinical cutoffs or a recovery score. */
 data class TypicalRange(val low: Double, val median: Double, val high: Double, val nights: Int) {
@@ -16,13 +17,9 @@ data class NightValue(val value: Double, val samples: Int)
 data class Vital(val metric: Metric, val current: NightValue, val typical: TypicalRange?, val priorNights: Int)
 data class VitalsSummary(val day: LocalDate, val session: SleepSummary?, val values: List<Vital> = emptyList(), val status: Availability = Availability.MISSING, val history: Map<LocalDate,Map<Metric,NightValue>> = emptyMap())
 val vitalMetrics = listOf(Metric.SLEEP, Metric.HEART, Metric.HRV, Metric.OXYGEN, Metric.RESPIRATION, Metric.WRIST_TEMPERATURE)
-fun vitalTitle(metric: Metric) = when(metric) {
+fun vitalTitle(metric: Metric) = when (metric) {
     Metric.SLEEP -> "Main sleep duration"
-    Metric.HEART -> "Sleeping heart rate"
-    Metric.HRV -> "Sleeping HRV"
-    Metric.OXYGEN -> "Sleeping blood oxygen"
-    Metric.RESPIRATION -> "Sleeping respiratory rate"
-    Metric.WRIST_TEMPERATURE -> "Sleeping wrist temperature"
+    Metric.RESPIRATION -> "Breathing rate"
     else -> metric.title
 }
 private fun percentile(sorted: List<Double>, fraction: Double): Double {
@@ -39,7 +36,7 @@ fun typicalRange(values: List<Double>): TypicalRange? {
 fun nightlyValues(session: SleepSummary, series: Map<Metric,List<Point>>): Map<Metric,NightValue> {
     val normalized = normalizeSleep(session) ?: return emptyMap()
     val asleep = normalized.segments.filter { it.stage != SleepStage.AWAKE }
-    if (normalized.asleepMillis < 3 * 3_600_000L) return emptyMap()
+    if (normalized.asleepMillis < VITALS_MIN_SLEEP_MS) return emptyMap()
     val values = mutableMapOf<Metric,NightValue>()
     // Do not infer total duration across an unrecorded gap.
     if (normalized.segments.sumOf { it.until-it.from } == normalized.until-normalized.from)
