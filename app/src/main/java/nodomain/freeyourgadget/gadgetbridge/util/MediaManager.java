@@ -86,45 +86,41 @@ public class MediaManager {
         return false;
     }
 
+    @Nullable
+    public static MediaController findActiveController(final Context context) {
+        final MediaSessionManager manager = context.getSystemService(MediaSessionManager.class);
+        if (manager == null) {
+            return null;
+        }
+        try {
+            final List<MediaController> controllers = manager.getActiveSessions(
+                    new ComponentName(context, NotificationListener.class)
+            );
+            if (!controllers.isEmpty()) {
+                return controllers.get(0);
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                final MediaSession.Token session = manager.getMediaKeyEventSession();
+                if (session != null) {
+                    return new MediaController(context, session);
+                }
+            }
+        } catch (final SecurityException e) {
+            LOG.debug("Android media session access is unavailable", e);
+        }
+        return null;
+    }
+
     public void refresh() {
         LOG.info("Refreshing media state");
 
-        final MediaSessionManager mediaSessionManager =
-                (MediaSessionManager) context.getSystemService(Context.MEDIA_SESSION_SERVICE);
-
         try {
-            final List<MediaController> controllers = mediaSessionManager.getActiveSessions(
-                    new ComponentName(context, NotificationListener.class)
-            );
-            final MediaController controller;
-            if (controllers.isEmpty()) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    // Fallback to the one that would handle the media key event, if any
-                    final MediaSession.Token mediaKeyEventSession = mediaSessionManager.getMediaKeyEventSession();
-                    if (mediaKeyEventSession != null) {
-                        LOG.debug("Got media key event session controller");
-                        controller = new MediaController(context, mediaKeyEventSession);
-                    } else {
-                        LOG.debug("No fallback media controller available");
-                        bufferMusicSpec = null;
-                        bufferMusicStateSpec = null;
-                        return;
-                    }
-                } else {
-                    LOG.debug("No active media controller available");
-                    bufferMusicSpec = null;
-                    bufferMusicStateSpec = null;
-                    return;
-                }
-            } else {
-                controller = controllers.get(0);
-            }
-
-            bufferMusicSpec = extractMusicSpec(controller.getMetadata());
-            bufferMusicStateSpec = extractMusicStateSpec(controller.getPlaybackState());
-        } catch (final SecurityException e) {
-            LOG.warn("No permission to get media sessions - did not grant notification access?", e);
+            final MediaController controller = findActiveController(context);
+            bufferMusicSpec = controller == null ? null : extractMusicSpec(controller.getMetadata());
+            bufferMusicStateSpec = controller == null ? null : extractMusicStateSpec(controller.getPlaybackState());
         } catch (final Exception e) {
+            bufferMusicSpec = null;
+            bufferMusicStateSpec = null;
             LOG.error("Failed to get media info", e);
         }
     }

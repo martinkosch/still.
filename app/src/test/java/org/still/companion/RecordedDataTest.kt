@@ -28,7 +28,7 @@ class RecordedDataTest {
         val bins = plotBuckets(day.stepSamples, ZoneId.of("UTC"), STEP_HOUR_MS)
         assertEquals(listOf(0L, 2 * STEP_HOUR_MS), bins.map { it.range.from })
         assertEquals(listOf(0.0, 20.0), bins.map { it.total })
-        assertEquals(listOf(0.0, 0.0, 20.0), stepRunningTotals(bins))
+        assertEquals(20.0, stepRunningTotal(bins, range).last().value, 0.0)
         assertEquals(20.0, day.readings.getValue(Metric.STEPS).value!!, 0.0)
     }
 
@@ -48,24 +48,40 @@ class RecordedDataTest {
         assertEquals(listOf(2.0, 0.0, 5.0, 3.0), fine.map { it.total })
         assertEquals(listOf(7.0, 3.0), coarse.map { it.total })
         assertEquals(listOf(start, start + 2 * STEP_HOUR_MS), coarse.map { it.range.from })
-        assertEquals(totals.single().value, stepRunningTotals(fine).last(), 0.0)
+        assertEquals(totals.single().value, stepRunningTotal(fine, day).last().value, 0.0)
     }
 
-    @Test fun stepZoomKeepsPhoneBatchesWholeAndFallsBackToSavedDailyCounts() {
+    @Test fun phoneStepBarsUseBatchEndsAndKeepTimedCountsOnPartialDays() {
         val zone = ZoneId.of("UTC")
         val day = dayRange(LocalDate.of(2026, 12, 1), zone)
-        val daily = plotBuckets(listOf(Point(day.from, 14.0)), zone, PLOT_DAY_MS).single()
-        val end = day.from + 12 * STEP_MINUTE_MS
-        val batch = PlotBucket(Range(day.from + 9 * STEP_MINUTE_MS, end), day.from + 9 * STEP_MINUTE_MS, end - 1, 1, 10.0)
-        val next = PlotBucket(Range(end + STEP_HOUR_MS, end + STEP_HOUR_MS + STEP_MINUTE_MS),
-            end + STEP_HOUR_MS, end + STEP_HOUR_MS, 1, 4.0)
-        val timed = phoneStepDay(daily, listOf(batch, next), zone, 10 * STEP_MINUTE_MS)
-        assertEquals(Range(day.from, day.from + 20 * STEP_MINUTE_MS), timed.first().range)
-        assertEquals(listOf(10.0, 4.0), timed.map { it.total })
-        assertTrue(stepResolution(listOf(batch)) >= batch.range.until - batch.range.from)
-        val legacy = phoneStepDay(daily, listOf(batch), zone, STEP_MINUTE_MS)
-        assertEquals(listOf(daily), legacy)
-        assertEquals(PLOT_DAY_MS, stepResolution(legacy))
+        val daily = plotBuckets(listOf(Point(day.from, 28.0)), zone, PLOT_DAY_MS).single()
+        val resumed = day.from + 2 * STEP_HOUR_MS + 12 * STEP_MINUTE_MS - 1
+        val batches = listOf(
+            Point(day.from + 9 * STEP_MINUTE_MS - 1, 3.0),
+            Point(resumed, 10.0),
+            Point(resumed + STEP_MINUTE_MS, 4.0),
+        )
+        val minutes = phoneStepDay(daily, batches, zone, STEP_MINUTE_MS)
+        assertEquals(batches.map { it.at }, minutes.map { it.lastAt })
+        assertEquals(STEP_MINUTE_MS, stepResolution(minutes))
+        val hours = stepPlotBuckets(minutes, zone, STEP_HOUR_MS)
+        assertEquals(listOf(day.from, day.from + 2 * STEP_HOUR_MS), hours.map { it.range.from })
+        assertTrue(hours.all { it.range.until - it.range.from == STEP_HOUR_MS })
+        assertEquals(listOf(3.0, 14.0), hours.map { it.total })
+        assertEquals(17.0, stepRunningTotal(minutes, day).last().value, 0.0)
+        assertEquals(listOf(daily), phoneStepDay(daily, emptyList(), zone, STEP_MINUTE_MS))
+        assertEquals(listOf(daily), phoneStepDay(daily, listOf(Point(resumed, 29.0)), zone, STEP_MINUTE_MS))
+    }
+
+    @Test fun stepRunningTotalStaysFlatDuringGapsAndStopsAtElapsedTime() {
+        val hour = STEP_HOUR_MS
+        val bins = plotBuckets(listOf(Point(hour, 5.0), Point(3 * hour, 10.0)), ZoneId.of("UTC"), hour)
+        val elapsed = Range(0, 3 * hour + hour / 2)
+        assertEquals(listOf(Point(0, 0.0), Point(hour, 0.0), Point(2 * hour, 5.0),
+            Point(3 * hour, 5.0), Point(elapsed.until, 15.0)), stepRunningTotal(bins, elapsed))
+        assertEquals(listOf(Point(4 * hour, 15.0), Point(5 * hour, 15.0)),
+            stepRunningTotal(bins, Range(0, 5 * hour)).takeLast(2))
+        assertTrue(stepRunningTotal(emptyList(), elapsed).isEmpty())
     }
 
     @Test fun finerPlotsKeepOriginalSamplesAndCoarseMeansUseObservationCounts() {

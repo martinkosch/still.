@@ -152,25 +152,24 @@ object PhoneSteps {
         val plot = mutableListOf<PlotBucket>()
         PhoneStepJournal(context.applicationContext).use { journal ->
             journal.readableDatabase.rawQuery(
-                "SELECT start_ms, end_ms, SUM(steps) FROM step_windows WHERE end_ms > ? AND end_ms <= ? " +
-                    "GROUP BY end_ms, start_ms ORDER BY end_ms, start_ms",
+                "SELECT end_ms, SUM(steps) FROM step_windows WHERE end_ms > ? AND end_ms <= ? " +
+                    "AND start_ms < end_ms AND steps > 0 GROUP BY end_ms ORDER BY end_ms",
                 arrayOf(from.toString(), until.toString()),
             ).use { cursor ->
                 var hasRow = cursor.moveToNext()
                 for (day in days) {
                     coroutineContext.ensureActive()
-                    val windows = mutableListOf<PlotBucket>()
-                    while (hasRow && cursor.getLong(1) <= day.range.until) {
+                    val batches = mutableListOf<Point>()
+                    while (hasRow && cursor.getLong(0) <= day.range.until) {
                         coroutineContext.ensureActive()
-                        val start = cursor.getLong(0)
-                        val end = cursor.getLong(1)
-                        val steps = cursor.getLong(2)
-                        if (end > day.range.from && end > start && steps > 0) {
-                            windows.add(PlotBucket(Range(start, end), start, end - 1, 1, steps.toDouble()))
+                        // The journal's exclusive end identifies the minute of the last recorded step.
+                        val at = cursor.getLong(0) - 1
+                        if (at in day.range) {
+                            batches.add(Point(at, cursor.getLong(1).toDouble()))
                         }
                         hasRow = cursor.moveToNext()
                     }
-                    plot.addAll(phoneStepDay(day, windows, zone, interval))
+                    plot.addAll(phoneStepDay(day, batches, zone, interval))
                 }
             }
         }

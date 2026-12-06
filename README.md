@@ -2,6 +2,10 @@
 
 still. is an independently maintained Android companion and watchface project based on Gadgetbridge. Fork changes through 2026-12-06 include the Android interface, notifications, watch data views and local weather integration. [Build and release instructions](README-still.md)
 
+## Install still.
+
+Download the signed Android APK from GitHub Releases. For updates through Obtainium, add `https://github.com/martinkosch/still.` as the app source. [Latest release](https://github.com/martinkosch/still./releases/latest) · [Obtainium guide](https://wiki.obtainium.imranr.dev/ui_overview/)
+
 ## Licenses and source
 
 The Android source is distributed under the GNU Affero General Public License, version 3 or later, with the original Gadgetbridge copyright and license notices preserved. Third-party files retain their own notices. The app includes the AGPL text and library notices in the Gadgetbridge **About → Licenses** screen. [AGPL](LICENSE) · [Contributors](CONTRIBUTORS.rst) · [Artwork licenses](LICENSE.artwork)

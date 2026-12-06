@@ -41,9 +41,9 @@ Use `bash tools/android/run gradle TASK...` for additional Gradle tasks, or `bas
 
 Run **still. Android release** manually from the Actions tab to build and download an unsigned minified APK from the selected branch. The workflow runs unit tests and lint before uploading the `still-unsigned-release` artifact.
 
-Push a version tag such as `still-v5.8.0` to a commit that includes the [Android release workflow](.github/workflows/still-release.yml). The workflow uses the same isolated Android builder as the local setup. After the unit tests and lint pass, it builds the minified mainline APK, signs it with the configured release key, and verifies the signer, alignment and manifest. It attaches the signed APK, matching source archive and SHA-256 checksums to a GitHub release draft for review.
+Push a version tag such as `still-v5.8.0` to a commit that includes the [Android release workflow](.github/workflows/still-release.yml). The workflow runs unit tests and lint in the isolated builder, builds the minified mainline APK, and packages its matching source. For local signing, download the `still-unsigned-release` artifact and follow the [local signing guide](still-docs/DEV5-RELEASE.md). Publish the verified APK, corresponding source archive and SHA-256 checksums together.
 
-Configure these values in the repository under **Settings → Secrets and variables → Actions**. Use the existing release key for upgrades. Keep an offline backup of the keystore and retain the same package ID and signing certificate across releases.
+To sign on the runner, configure these values under **Settings → Secrets and variables → Actions**. The workflow then verifies the signer, alignment and manifest and creates a release draft. Use the existing release key for upgrades and keep an offline backup of the keystore.
 
 | Kind | Name | Value |
 |---|---|---|
@@ -52,13 +52,15 @@ Configure these values in the repository under **Settings → Secrets and variab
 | Secret | `STILL_SIGN_KEY_PASS` | Signing key password |
 | Variable | `STILL_SIGN_ALIAS` | Signing key alias in the keystore |
 | Variable | `STILL_SIGNER_SHA256` | SHA-256 fingerprint of the trusted signing certificate from `keytool -list -v` |
-| Variable | `STILL_VERSION_CODE` | Expected Android version code. The verifier defaults to 274 for Dev 5.8. |
+| Variable | `STILL_VERSION_CODE` | Expected Android version code. The verifier defaults to 275 for 5.8.0. |
 
 Bump the Android version name and code for each new release and update `STILL_VERSION_CODE` to match. Android permits an in-place update when the installed package and signing certificate match. [Android version settings](app/build.gradle.kts) · [Android signing guide](https://developer.android.com/studio/publish/app-signing)
 
 Keep the matching source archive available wherever you distribute the APK. Update the source pins when updating Mapsforge or rebuilding the bundled Fossil code. [Source packaging script](still-tests/package-release-source.sh) · [GNU source distribution FAQ](https://www.gnu.org/licenses/gpl-faq.html#AnonFTPAndSendSources)
 
 Each release supplies a `SHA256SUMS` file for its signed APK and source archive. Download all three files together and run `sha256sum --check SHA256SUMS`. To verify the signer, run `apksigner verify --print-certs` followed by the APK filename and compare the certificate SHA-256 to your trusted fingerprint. The workflow records its pinned fingerprint in the release notes. [Releases](https://github.com/martinkosch/still./releases)
+
+The release signing certificate SHA-256 is `3a005a362f073ae58a1b51af25477533365b7c729d32c4664b4f5ee4590adebc`.
 
 The mainline app reads and stores watch data on the phone and uses Bluetooth to communicate with the watch. Phone step recording and notification access depend on your settings and Android permissions. Health exports are plaintext, and full Gadgetbridge backups may also contain device credentials.
 

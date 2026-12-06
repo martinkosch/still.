@@ -41,6 +41,8 @@ import nodomain.freeyourgadget.gadgetbridge.activities.DeviceDeleteActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.SettingsActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.AboutUserPreferencesActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsActivity
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsScreen
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.XmlScreenSetting
 import nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryActivityV2
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
@@ -138,11 +140,14 @@ class StillActivity : ComponentActivity() {
         }
         if (shortcut == null) {
             DeviceSettingsActivity.start(this, device)
-        } else if (shortcut in supportedDeviceShortcuts(device)) {
+            return
+        }
+        val screen = deviceShortcutScreens(device)[shortcut]
+        if (screen != null) {
             startActivity(Intent(this, DeviceSettingsActivity::class.java)
                 .putExtra(GBDevice.EXTRA_DEVICE, device)
                 .putExtra(DeviceSettingsActivity.MENU_ENTRY_POINT, DeviceSettingsActivity.MENU_ENTRY_POINTS.DEVICE_SETTINGS)
-                .putExtra(AbstractSettingsActivityV2.EXTRA_PREF_SCREEN, shortcut.screenKey))
+                .putExtra(AbstractSettingsActivityV2.EXTRA_PREF_SCREEN, screen))
         } else {
             Toast.makeText(this, "This section is no longer available. Opening all watch settings.", Toast.LENGTH_SHORT).show()
             DeviceSettingsActivity.start(this, device)
@@ -217,22 +222,28 @@ class StillActivity : ComponentActivity() {
     }
 }
 
-/** Show a shortcut only if the existing coordinator declares the actual preference screen.
- * For XML devices check the exact root resource; for migrated devices check the DSL screen.
- * Call on the main thread. The upstream full settings screen is always the fallback.
+/** Resolve the screen keys used by the coordinator, including XML screens in a settings model.
+ * Call on the main thread.
  */
-internal fun supportedDeviceShortcuts(device: GBDevice): Set<DeviceShortcut> = try {
+internal fun deviceShortcutScreens(device: GBDevice): Map<DeviceShortcut, String> = try {
     val coordinator = device.deviceCoordinator
     val spec = coordinator.getDeviceSettings(device)
-    val roots = if (spec == null) coordinator.getDeviceSpecificSettings(device)?.rootScreens.orEmpty() else emptyList()
-    DeviceShortcut.entries.filter { shortcut ->
-        if (spec != null) spec.findScreen(shortcut.screenKey) != null
-        else when (shortcut) {
-            DeviceShortcut.DISPLAY -> R.xml.devicesettings_root_display in roots
-            DeviceShortcut.HEALTH -> R.xml.devicesettings_heartrate_sleep_alert_activity_stress_spo2 in roots
-            DeviceShortcut.WORKOUT -> R.xml.devicesettings_root_workout in roots
-            DeviceShortcut.CALENDAR -> R.xml.devicesettings_root_calendar in roots
-            DeviceShortcut.CALLS -> R.xml.devicesettings_root_calls_and_notifications in roots
+    val prefs = GBApplication.getDevicePrefs(device)
+    val roots = spec?.items?.filterIsInstance<XmlScreenSetting>()
+        ?.filter { it.visibleWhen?.invoke(prefs) != false }
+        ?.map { it.screen.xml }
+        ?: coordinator.getDeviceSpecificSettings(device)?.rootScreens.orEmpty()
+    DeviceShortcut.entries.mapNotNull { shortcut ->
+        val key = shortcut.availableScreen { candidate ->
+            val screen = spec?.findScreen(candidate)
+            if (screen != null) screen.visibleWhen?.invoke(prefs) != false
+            else {
+                val root = DeviceSpecificSettingsScreen.fromKey(candidate)?.xml
+                    ?: R.xml.devicesettings_heartrate_sleep_alert_activity_stress_spo2
+                        .takeIf { candidate == DeviceShortcut.HEALTH.screenKey }
+                root != null && root in roots
+            }
         }
-    }.toSet()
-} catch (_: RuntimeException) { emptySet() }
+        key?.let { shortcut to it }
+    }.toMap()
+} catch (_: RuntimeException) { emptyMap() }

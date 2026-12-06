@@ -199,11 +199,10 @@ internal fun stepPlotBuckets(windows: List<PlotBucket>, zone: ZoneId, interval: 
     return result
 }
 
-/** Prefer a day's recorded windows when they account for the full saved count. */
-internal fun phoneStepDay(daily: PlotBucket, windows: List<PlotBucket>, zone: ZoneId, interval: Long): List<PlotBucket> =
-    if (windows.isNotEmpty() && windows.all { it.range.from >= daily.range.from && it.range.until <= daily.range.until } &&
-        windows.sumOf { it.total } == daily.total) {
-        stepPlotBuckets(windows.sortedBy { it.range.from }, zone, interval)
+/** Keep timestamped batches even when part of the saved total has no timestamp. */
+internal fun phoneStepDay(daily: PlotBucket, batches: List<Point>, zone: ZoneId, interval: Long): List<PlotBucket> =
+    if (batches.isNotEmpty() && batches.sumOf { it.value } <= daily.total) {
+        plotBuckets(batches, zone, interval)
     } else listOf(daily)
 
 internal fun visiblePlotBuckets(buckets: List<PlotBucket>, range: Range, includeNeighbors: Boolean = false): List<PlotBucket> {
@@ -271,8 +270,26 @@ internal fun plotConnectionGap(metric: Metric, buckets: List<PlotBucket>): Long 
     return if (matches[cadence] == 0) PLOT_GAP_MS else cadence * STEP_MINUTE_MS * 8 / 5
 }
 
-internal fun stepRunningTotals(buckets: List<PlotBucket>): List<Double> =
-    buckets.runningFold(0.0) { total, bucket -> total + bucket.total }
+/** Rise through recorded bins and carry the recorded total through empty time. */
+internal fun stepRunningTotal(buckets: List<PlotBucket>, elapsed: Range): List<Point> {
+    if (buckets.isEmpty()) return emptyList()
+    return buildList {
+        var total = 0.0
+        var cursor = elapsed.from
+        add(Point(cursor, total))
+        for (bucket in buckets) {
+            val start = maxOf(bucket.range.from, cursor)
+            val end = minOf(bucket.range.until, elapsed.until)
+            if (start >= elapsed.until) break
+            if (end <= start) continue
+            if (start > cursor) add(Point(start, total))
+            total += bucket.total
+            add(Point(end, total))
+            cursor = end
+        }
+        if (cursor < elapsed.until) add(Point(elapsed.until, total))
+    }
+}
 
 internal data class PlotMark(val at: Long, val value: Double, val connected: Boolean)
 

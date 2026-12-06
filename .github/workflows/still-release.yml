@@ -16,6 +16,8 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    env:
+      SIGN_ON_RUNNER: ${{ github.event_name == 'push' && vars.STILL_SIGN_ALIAS != '' && vars.STILL_SIGNER_SHA256 != '' }}
     outputs:
       commit: ${{ steps.source.outputs.commit }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
@@ -29,6 +31,16 @@ jobs:
       - name: Audit build source
         run: python3 still-tests/source-audit.py
 
+      - name: Set up the isolated Android builder
+        run: bash tools/android/run image
+
+      - name: Run Android unit tests and lint
+        run: bash tools/android/run gradle :app:testMainlineDebugUnitTest :app:lintMainlineDebug --stacktrace
+
+      - name: Build the minified release APK
+        id: apk
+        run: bash tools/android/run gradle :app:assembleMainlineRelease --stacktrace
+
       - name: Package source for distribution
         if: github.event_name == 'push'
         id: source
@@ -39,26 +51,19 @@ jobs:
             "app/build/still-release/$GITHUB_REF_NAME-source.tar.gz"
           printf 'commit=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Set up the isolated Android builder
-        run: bash tools/android/run image
-
-      - name: Run Android unit tests and lint
-        run: bash tools/android/run gradle :app:testMainlineDebugUnitTest :app:lintMainlineDebug --stacktrace
-
-      - name: Build the minified release APK
-        run: bash tools/android/run gradle :app:assembleMainlineRelease --stacktrace
-
-      - name: Upload unsigned release build
-        if: github.event_name == 'workflow_dispatch'
+      - name: Upload release build for local signing
+        if: ${{ !cancelled() && steps.apk.conclusion == 'success' && env.SIGN_ON_RUNNER != 'true' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: still-unsigned-release
-          path: app/build/outputs/apk/mainline/release/*-unsigned.apk
+          path: |
+            app/build/outputs/apk/mainline/release/*-unsigned.apk
+            app/build/still-release/*-source.tar.gz
           if-no-files-found: error
           retention-days: 7
 
       - name: Sign and verify the release APK
-        if: github.event_name == 'push'
+        if: env.SIGN_ON_RUNNER == 'true'
         env:
           STILL_SIGN_KEYSTORE_B64: ${{ secrets.STILL_SIGN_KEYSTORE_B64 }}
           STILL_SIGN_STORE_PASS: ${{ secrets.STILL_SIGN_STORE_PASS }}
@@ -89,7 +94,7 @@ jobs:
           sha256sum -- "$GITHUB_REF_NAME.apk" "$GITHUB_REF_NAME-source.tar.gz" > SHA256SUMS
 
       - name: Upload verified release and source
-        if: github.event_name == 'push'
+        if: env.SIGN_ON_RUNNER == 'true'
         id: upload
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
@@ -99,7 +104,7 @@ jobs:
           compression-level: 0
 
   draft:
-    if: github.event_name == 'push'
+    if: needs.build.outputs.artifact != ''
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10

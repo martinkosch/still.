@@ -73,6 +73,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nodomain.freeyourgadget.gadgetbridge.model.weather.GenericWeatherStatus
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import nodomain.freeyourgadget.gadgetbridge.util.permissions.GBPermission
 import java.time.*
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -441,10 +442,12 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
                                 setup -> SetupPanel(openPair, { backupWarning = true }, { finishSetup(); deviceOpen = false })
                                 else -> {
                                     ReadErrors(inventory.error, dataError, snapshot != null) { refreshLocal() }
+                                    val notificationAccess = remember(context, revision) { GBPermission.NOTIFICATION_ACCESS.isGranted(context) }
                                     Device(deviceSnapshot,selectedId,deviceSection,{deviceSectionName=it.name},loading,statusReady,inventory.error,connectionPending?.action,zone,
                                         {choose(WatchSelection(it)); detail=null; pendingSetting=null; deviceSectionName=null},
                                         {connectionCommand(ConnectionRequest.RECONNECT,repository::reconnect)},openLegacy,actionRunning||pendingConnection!=null,openPair,openSettings,openPhoneSettings,
                                         {backupWarning=true},openAppSettings,{profileOpen=true},openChannel,openWatchAction,{dashboardOpen=true},openPermissions,openNotificationAccess,
+                                        notificationAccess,
                                         {exportWatch=it},{connectionCommand(ConnectionRequest.DISCONNECT,repository::disconnect)},{forgetTarget=it},acceptsWeather,{acceptsWeather=it;preferences.saveAcceptsWeather(it)},
                                         fahrenheit,{fahrenheit=it;preferences.saveFahrenheit(it)},weatherStatus,openBreezy,{command(repository::sendCachedWeather)},
                                         { notificationLayoutOpen = true }) { item -> watch?.id?.let { pendingSetting=it to item } }
@@ -844,8 +847,9 @@ private fun InteractiveTimeline(
     }
     val visible = remember(buckets, viewport) { visiblePlotBuckets(buckets, viewport) }
     val gapMs = remember(metric, buckets) { plotConnectionGap(metric, buckets) }
-    val cumulative = remember(daySteps, buckets, stepInterval) {
-        if (daySteps && stepInterval != PLOT_DAY_MS && buckets.isNotEmpty()) stepRunningTotals(buckets) else emptyList()
+    val elapsed = if (daySteps) rangeThrough(range, System.currentTimeMillis()) else range
+    val cumulative = remember(daySteps, buckets, stepInterval, elapsed) {
+        if (daySteps && stepInterval != PLOT_DAY_MS) stepRunningTotal(buckets, elapsed) else emptyList()
     }
     val target = cursors[metric]?.takeIf { it in viewport }
     fun setTarget(at: Long?) {
@@ -916,7 +920,10 @@ private fun InteractiveTimeline(
             else -> "Steps per ${stepInterval / STEP_MINUTE_MS} min"
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            if (cumulative.isNotEmpty()) Text("Running total", color = Gold, style = MaterialTheme.typography.labelSmall)
+            if (cumulative.isNotEmpty()) {
+                val timedOnly = metric == Metric.PHONE_STEPS && (dayReading?.value ?: 0.0) > cumulative.last().value
+                Text(if (timedOnly) "Timed running total" else "Running total", color = Gold, style = MaterialTheme.typography.labelSmall)
+            }
             Text(label, color = Secondary, style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -927,7 +934,7 @@ private fun InteractiveTimeline(
     val bandLow = guide?.low?.takeIf { cumulative.isEmpty() } ?: referenceBand?.low
     val bandHigh = guide?.high?.takeIf { cumulative.isEmpty() } ?: referenceBand?.high
     val cumulativeTicks = remember(cumulative, guide) {
-        cumulative.lastOrNull()?.let { plotTicks(0.0, maxOf(it, guide?.low ?: 0.0), wholeNumbers = true) }.orEmpty()
+        cumulative.lastOrNull()?.let { plotTicks(0.0, maxOf(it.value, guide?.low ?: 0.0), wholeNumbers = true) }.orEmpty()
     }
     val scaleBuckets = if (steps) visible.ifEmpty { buckets } else buckets
     val ticks = remember(scaleBuckets, metric, bars, bandLow, bandHigh) {
@@ -1015,12 +1022,9 @@ private fun InteractiveTimeline(
                 }
                 if (cumulativeTicks.isNotEmpty()) {
                     val path = Path()
-                    buckets.forEachIndexed { index, bucket ->
-                        val before = y(cumulative[index], cumulativeTicks)
-                        val after = y(cumulative[index + 1], cumulativeTicks)
-                        val last = x(bucket.range.until)
-                        if (buckets.getOrNull(index - 1)?.range?.until != bucket.range.from) path.moveTo(x(bucket.range.from), before)
-                        path.lineTo(last, after)
+                    cumulative.forEachIndexed { index, point ->
+                        val height = y(point.value, cumulativeTicks)
+                        if (index == 0) path.moveTo(x(point.at), height) else path.lineTo(x(point.at), height)
                     }
                     drawPath(path, Gold, style = Stroke(weight))
                 }
@@ -1087,7 +1091,7 @@ private fun PlotTimeLabels(axis: TimelineAxis, calendar: Boolean, fullRange: Ran
             }
         } else {
             val seconds = showSeconds && view.until - view.from < 4 * STEP_MINUTE_MS
-            val count = if (dates || seconds) 2 else 4
+            val count = if (dates || seconds) 2 else ((view.until - view.from) / STEP_MINUTE_MS).coerceIn(1, 4).toInt()
             val format = DateTimeFormatter.ofPattern(when {
                 dates -> "d MMM"
                 seconds -> "HH:mm:ss"
@@ -1267,12 +1271,14 @@ private fun WorkoutsCard(onOpen: () -> Unit) {
     legacy: (() -> Unit)?, busy: Boolean, openPair: () -> Unit, openSettings: (String, DeviceShortcut?) -> Unit,
     openPhoneSettings: (PhoneSettingsAction) -> Unit, openData: () -> Unit, openAppSettings: () -> Unit, openProfile: () -> Unit,
     openChannel: () -> Unit, openWatchAction: (String, WatchAction) -> Unit, customize: () -> Unit,
-    openPermissions: () -> Unit, openNotificationAccess: () -> Unit, export: (Watch) -> Unit,
+    openPermissions: () -> Unit, openNotificationAccess: () -> Unit, notificationAccess: Boolean, export: (Watch) -> Unit,
     disconnect: () -> Unit, forget: (Watch) -> Unit, acceptsWeather: Boolean, setAcceptsWeather: (Boolean) -> Unit,
     fahrenheit: Boolean, setFahrenheit: (Boolean) -> Unit, weatherStatus: StateFlow<GenericWeatherStatus>, openBreezy: () -> Unit,
     sendWeather: () -> Unit, customizeNotification: () -> Unit, onSetting: (WatchPreference) -> Unit
 ) {
     val watch = snapshot?.selected
+    val shortcuts = snapshot?.shortcuts.orEmpty()
+    val accessLabel = if (notificationAccess) "Allowed" else "Off"
     val connectionReady = statusReady && !busy
     val ready = connectionReady && !loading
     if (section == null) {
@@ -1339,7 +1345,7 @@ private fun WorkoutsCard(onOpen: () -> Unit) {
         WatchAction.entries.filter { it.group == section.title && it in watch?.actions.orEmpty() }.forEach { action ->
             add(DeviceRow(action.title, enabled = ready) { watch?.let { openWatchAction(it.id, action) } })
         }
-        DeviceShortcut.entries.filter { it.section == section && it in snapshot?.shortcuts.orEmpty() }.forEach { shortcut ->
+        DeviceShortcut.entries.filter { it.section == section && it in shortcuts }.forEach { shortcut ->
             add(DeviceRow(shortcut.title, enabled = ready) { watch?.let { openSettings(it.id, shortcut) } })
         }
         PhoneSettingsAction.entries.filter { it.section == section }.forEach { action ->
@@ -1347,10 +1353,18 @@ private fun WorkoutsCard(onOpen: () -> Unit) {
         }
         when (section) {
             DeviceSection.WATCH -> add(DeviceRow("All watch settings", enabled = watch != null && ready) { watch?.let { openSettings(it.id, null) } })
-            DeviceSection.HEALTH, DeviceSection.EVERYDAY, DeviceSection.INTEGRATIONS -> Unit
+            DeviceSection.HEALTH, DeviceSection.INTEGRATIONS -> Unit
+            DeviceSection.EVERYDAY -> {
+                if (!loading && watch?.canForwardNotifications == true && DeviceShortcut.CALENDAR !in shortcuts) {
+                    add(DeviceRow("Calendar reminders", "Through phone notifications") { openPhoneSettings(PhoneSettingsAction.NOTIFICATIONS) })
+                }
+                if (watch?.canControlMusic == true) {
+                    add(DeviceRow("Phone music access", "Android notification access", value = accessLabel) { openNotificationAccess() })
+                }
+            }
             DeviceSection.NOTIFICATIONS -> {
                 add(DeviceRow("Daily notification", "Choose and reorder activity metrics") { customizeNotification() })
-                add(DeviceRow("Notification access") { openNotificationAccess() })
+                add(DeviceRow("Notification access", value = accessLabel) { openNotificationAccess() })
                 add(DeviceRow("Connection notification") { openChannel() })
             }
             DeviceSection.DATA -> {
@@ -1378,7 +1392,7 @@ private fun WorkoutsCard(onOpen: () -> Unit) {
         }
         if (section == DeviceSection.HEALTH || section == DeviceSection.EVERYDAY) {
             if (watch == null) Text(if (loading) "Loading watch settings…" else "Select a watch to see its available settings.", color = Secondary)
-            else if (snapshot?.shortcuts.orEmpty().none { it.section == section }) Text("More options are in Watch → All watch settings.", color = Secondary, style = MaterialTheme.typography.bodySmall)
+            else if (shortcuts.none { it.section == section }) Text("More options are in Watch → All watch settings.", color = Secondary, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -1497,8 +1511,11 @@ private fun MetricDetail(
                         Metric.STRESS -> "A 1–100 estimate from changes in the time between heartbeats. Higher scores indicate more strain. Compare readings taken while still."
                         Metric.PAI -> "PAI summarizes recent activity using heart rate. This plot shows the rolling total recorded by the watch."
                         Metric.STEPS -> null
-                        Metric.PHONE_STEPS -> if (!history && chart.plot.singleOrNull()?.range == range)
-                            "Only the daily total is available for this date." else null
+                        Metric.PHONE_STEPS -> when {
+                            !history && chart.plot.singleOrNull()?.range == range -> "Only the daily total is available for this date."
+                            !history && chart.plot.isNotEmpty() -> "Phone batches are grouped by their last recorded minute."
+                            else -> null
+                        }
                         else -> chart.source
                     }
                     description?.let { Text(it, color = Secondary, style = MaterialTheme.typography.bodySmall) }

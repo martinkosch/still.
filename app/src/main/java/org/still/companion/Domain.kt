@@ -27,7 +27,13 @@ data class Point(val at: Long, val value: Double)
 data class Reading(val availability: Availability, val value: Double? = null, val at: Long? = null, val source: String? = null) {
     init { require((availability == Availability.AVAILABLE) == (value != null)); require(value == null || value.isFinite()) }
 }
-data class Watch(val id: String, val name: String, val connection: Connection, val battery: Int?, val canSync: Boolean = false, val canReconnect: Boolean = false, val actions: Set<WatchAction> = emptySet(), val modelCode: String = "UNKNOWN", val canDisconnect: Boolean = false, val canForget: Boolean = false, val canSendWeather: Boolean = false, val busy: Boolean = false, val busyTask: String? = null, val lastFetchEnd: Long? = null)
+data class Watch(
+    val id: String, val name: String, val connection: Connection, val battery: Int?,
+    val canSync: Boolean = false, val canReconnect: Boolean = false, val actions: Set<WatchAction> = emptySet(),
+    val modelCode: String = "UNKNOWN", val canDisconnect: Boolean = false, val canForget: Boolean = false,
+    val canSendWeather: Boolean = false, val busy: Boolean = false, val busyTask: String? = null,
+    val lastFetchEnd: Long? = null, val canForwardNotifications: Boolean = false, val canControlMusic: Boolean = false,
+)
 data class Range(val from: Long, val until: Long) { init { require(from < until) }; operator fun contains(at: Long) = at >= from && at < until }
 /** The visual range stays a full calendar day; provider reads stop at the current clock. */
 fun rangeThrough(range: Range, now: Long): Range = Range(range.from, minOf(range.until, (now + 1).coerceAtLeast(range.from + 1)))

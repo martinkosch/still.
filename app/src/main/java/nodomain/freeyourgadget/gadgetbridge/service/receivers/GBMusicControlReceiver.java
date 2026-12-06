@@ -23,10 +23,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
 import android.media.session.MediaController;
-import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
-import android.os.Build;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 
@@ -39,6 +37,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventMusicControl;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.NotificationListener;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
+import nodomain.freeyourgadget.gadgetbridge.util.MediaManager;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 
 public class GBMusicControlReceiver extends BroadcastReceiver {
@@ -124,32 +123,11 @@ public class GBMusicControlReceiver extends BroadcastReceiver {
             }
         } else {
             try {
-                final MediaSessionManager mediaSessionManager = (MediaSessionManager) context.getSystemService(Context.MEDIA_SESSION_SERVICE);
-                final List<MediaController> controllers = mediaSessionManager.getActiveSessions(
-                        new ComponentName(context, NotificationListener.class)
-                );
-
-                final MediaController controller;
-
-                if (controllers.isEmpty()) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        // Fallback to the one that would handle the media key event, if any
-                        final MediaSession.Token mediaKeyEventSession = mediaSessionManager.getMediaKeyEventSession();
-                        if (mediaKeyEventSession != null) {
-                            LOG.debug("Got media key event session controller");
-                            controller = new MediaController(context, mediaKeyEventSession);
-                        } else {
-                            LOG.warn("No fallback media controller found to handle {}, dispatching media key event", musicCmd);
-                            broadcastMediaKeyEvent(eventTime, keyCode, audioManager);
-                            return;
-                        }
-                    } else {
-                        LOG.warn("No media controller found to handle {}, dispatching media key event", musicCmd);
-                        broadcastMediaKeyEvent(eventTime, keyCode, audioManager);
-                        return;
-                    }
-                } else {
-                    controller = controllers.get(0);
+                final MediaController controller = MediaManager.findActiveController(context);
+                if (controller == null) {
+                    LOG.debug("No accessible media controller, dispatching media key for {}", musicCmd);
+                    broadcastMediaKeyEvent(eventTime, keyCode, audioManager);
+                    return;
                 }
 
                 LOG.debug("Will send {} to media controller for {}", musicCmd, controller.getPackageName());

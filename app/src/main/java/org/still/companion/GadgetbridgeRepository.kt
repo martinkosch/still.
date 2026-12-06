@@ -106,6 +106,7 @@ class GadgetbridgeRepository : StillRepository {
     }
 
     private fun watch(device: GBDevice): Watch {
+        val coordinator = device.deviceCoordinator
         val state = when {
             device.isInitialized -> Connection.CONNECTED
             device.isConnecting -> Connection.CONNECTING
@@ -114,14 +115,16 @@ class GadgetbridgeRepository : StillRepository {
         }
         return Watch(device.address, device.aliasOrName, state,
             device.getBatteryLevel(0).takeIf { it in 0..100 },
-            canSync = device.isInitialized && !device.isBusy && device.deviceCoordinator.supportsDataFetching(device),
+            canSync = device.isInitialized && !device.isBusy && coordinator.supportsDataFetching(device),
             canReconnect = !device.isConnected && !device.isConnecting && !device.isBusy,
             actions = watchActions(device), modelCode = device.type.name,
             canDisconnect = (device.isConnected || device.isConnecting) && !device.isBusy,
             canForget = !device.isBusy,
-            canSendWeather = device.isInitialized && !device.isBusy && device.deviceCoordinator.supportsWeather(device),
+            canSendWeather = device.isInitialized && !device.isBusy && coordinator.supportsWeather(device),
             busy = device.isBusy, busyTask = device.busyTask,
-            lastFetchEnd = reportedFetchEnd(GBApplication.getDevicePrefs(device).getLong(GB.PREF_LAST_REPORTED_FETCH_END, 0L), System.currentTimeMillis()))
+            lastFetchEnd = reportedFetchEnd(GBApplication.getDevicePrefs(device).getLong(GB.PREF_LAST_REPORTED_FETCH_END, 0L), System.currentTimeMillis()),
+            canForwardNotifications = coordinator.supportsAppNotifications(device),
+            canControlMusic = coordinator.supportsMusicInfo(device))
     }
 
     private fun watchActions(device: GBDevice): Set<WatchAction> = buildSet {
@@ -349,7 +352,7 @@ class GadgetbridgeRepository : StillRepository {
         if (request.deviceOnly) {
             val shortcuts = if (includeDeviceExtras) withContext(Dispatchers.Main.immediate) {
                 // Recheck identity before consulting the coordinator's current settings structure.
-                devices().firstOrNull { it.address == device.address }?.let(::supportedDeviceShortcuts).orEmpty()
+                devices().firstOrNull { it.address == device.address }?.let { deviceShortcutScreens(it).keys }.orEmpty()
             } else emptySet()
             return Snapshot(watches, selected, Daily(request.day, range, sleepOnlyRespiration = device.deviceCoordinator.supportsSleepRespiratoryRate(device) && !device.deviceCoordinator.supportsRespiratoryRate(device)), weather = if (includeDeviceExtras) localWeather() else null, settings = settings, shortcuts = shortcuts)
         }

@@ -49,12 +49,17 @@ enum class DeviceSection(val title: String) {
     APP("App settings"), ADVANCED("Advanced")
 }
 
-enum class DeviceShortcut(val title: String, val section: DeviceSection, val screenKey: String) {
+enum class DeviceShortcut(
+    val title: String, val section: DeviceSection, val screenKey: String, val alternateScreenKey: String? = null,
+) {
     DISPLAY("Display and watchface settings", DeviceSection.WATCH, "pref_screen_display"),
-    HEALTH("More health settings", DeviceSection.HEALTH, "pref_screen_heartrate_monitoring"),
+    HEALTH("More health settings", DeviceSection.HEALTH, "pref_screen_heartrate_monitoring", "pref_screen_health"),
     WORKOUT("Workout settings", DeviceSection.HEALTH, "pref_screen_workout"),
     CALENDAR("Calendar settings", DeviceSection.EVERYDAY, "pref_screen_calendar"),
-    CALLS("Calls and watch notifications", DeviceSection.NOTIFICATIONS, "pref_screen_calls_and_notifications")
+    CALLS("Watch notification settings", DeviceSection.NOTIFICATIONS, "pref_screen_calls_and_notifications", "pref_screen_notifications");
+
+    internal fun availableScreen(hasScreen: (String) -> Boolean): String? =
+        screenKey.takeIf(hasScreen) ?: alternateScreenKey?.takeIf(hasScreen)
 }
 
 enum class PhoneSettingsAction(val title: String, val section: DeviceSection) {
