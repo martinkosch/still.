@@ -35,11 +35,11 @@ jobs:
         run: bash tools/android/run image
 
       - name: Run Android unit tests and lint
-        run: bash tools/android/run gradle :app:testMainlineDebugUnitTest :app:lintMainlineDebug --stacktrace
+        run: bash still-tests/retry-build-downloads.sh bash tools/android/run gradle :app:testMainlineDebugUnitTest :app:lintMainlineDebug --stacktrace
 
       - name: Build the minified release APK
         id: apk
-        run: bash tools/android/run gradle :app:assembleMainlineRelease --stacktrace
+        run: bash still-tests/retry-build-downloads.sh bash tools/android/run gradle :app:assembleMainlineRelease --stacktrace
 
       - name: Package source for distribution
         if: github.event_name == 'push'
