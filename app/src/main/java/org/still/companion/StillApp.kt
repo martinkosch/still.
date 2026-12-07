@@ -758,40 +758,40 @@ private fun OvernightVitalsPanel(repository: StillRepository, deviceId: String, 
                 VitalsSummary(day, null, status = Availability.ERROR)
             }
         }
-        val summary = result ?: return@key
+        val summary = result
         // The sleep timeline already shows today's duration. Include it here when there is a comparison.
-        val metrics = summary.values.filter { it.metric != Metric.SLEEP || it.priorNights > 0 }
-        if (metrics.isEmpty() && summary.status != Availability.ERROR) return@key
-
-        Panel(Modifier.fillMaxWidth()) {
-            Text("Overnight vitals", style = MaterialTheme.typography.titleMedium)
-            if (summary.status == Availability.ERROR) {
-                Text("Could not read overnight measurements.", color = Secondary, style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { retry++ }) { Text("Retry") }
-                return@Panel
-            }
-            var expandedMetric by rememberSaveable { mutableStateOf<String?>(null) }
-            val cursors = remember { mutableStateMapOf<Metric, Long>() }
-            metrics.forEachIndexed { index, vital -> key(vital.metric) {
-                if (index > 0) HorizontalDivider(color = Line)
-                val hasHistory = vital.priorNights > 0
-                val expanded = hasHistory && expandedMetric == vital.metric.name
-                OvernightVitalRow(vital, expanded) {
-                    cursors.remove(vital.metric)
-                    expandedMetric = if (expanded) null else vital.metric.name
+        val metrics = summary?.values.orEmpty().filter { it.metric != Metric.SLEEP || it.priorNights > 0 }
+        if (summary != null && (metrics.isNotEmpty() || summary.status == Availability.ERROR)) {
+            Panel(Modifier.fillMaxWidth()) {
+                Text("Overnight vitals", style = MaterialTheme.typography.titleMedium)
+                if (summary.status == Availability.ERROR) {
+                    Text("Could not read overnight measurements.", color = Secondary, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { retry++ }) { Text("Retry") }
+                    return@Panel
                 }
-                if (expanded) {
-                    val range = Range(dayRange(day.minusDays(VITALS_BASELINE_DAYS), zone).from, dayRange(day, zone).until)
-                    val points = remember(summary, vital.metric, zone) { vitalHistory(summary, vital.metric, zone) }
-                    InteractiveTimeline(Trend(vital.metric, range, points, Availability.AVAILABLE), zone, cursors,
-                        calendar = true, referenceBand = vital.typical)
-                    if (vital.metric == Metric.WRIST_TEMPERATURE && vital.typical != null) {
-                        Text("%+.1f °C from usual median".format(vital.current.value - vital.typical.median),
-                            color = Secondary, style = MaterialTheme.typography.labelSmall)
+                var expandedMetric by rememberSaveable { mutableStateOf<String?>(null) }
+                val cursors = remember { mutableStateMapOf<Metric, Long>() }
+                metrics.forEachIndexed { index, vital -> key(vital.metric) {
+                    if (index > 0) HorizontalDivider(color = Line)
+                    val hasHistory = vital.priorNights > 0
+                    val expanded = hasHistory && expandedMetric == vital.metric.name
+                    OvernightVitalRow(vital, expanded) {
+                        cursors.remove(vital.metric)
+                        expandedMetric = if (expanded) null else vital.metric.name
                     }
-                }
-            } }
-            ReferenceMethod("Sensor values are medians of readings taken while asleep. Each usual range shows the middle 80% of your values from the previous $VITALS_BASELINE_DAYS days and needs at least $VITALS_MIN_NIGHTS recorded nights.")
+                    if (expanded) {
+                        val range = Range(dayRange(day.minusDays(VITALS_BASELINE_DAYS), zone).from, dayRange(day, zone).until)
+                        val points = remember(summary, vital.metric, zone) { vitalHistory(summary, vital.metric, zone) }
+                        InteractiveTimeline(Trend(vital.metric, range, points, Availability.AVAILABLE), zone, cursors,
+                            calendar = true, referenceBand = vital.typical)
+                        if (vital.metric == Metric.WRIST_TEMPERATURE && vital.typical != null) {
+                            Text("%+.1f °C from usual median".format(vital.current.value - vital.typical.median),
+                                color = Secondary, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                } }
+                ReferenceMethod("Sensor values are medians of readings taken while asleep. Each usual range shows the middle 80% of your values from the previous $VITALS_BASELINE_DAYS days and needs at least $VITALS_MIN_NIGHTS recorded nights.")
+            }
         }
     }
 }
