@@ -18,6 +18,9 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.servic
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.still.companion.DashboardWeatherInput;
+import org.still.companion.DashboardWeatherLink;
+import org.still.companion.StillWeatherPolicy;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -25,7 +28,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceApp;
+import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.AbstractZeppOsService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsTransactionBuilder;
@@ -50,9 +57,14 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
     private static final byte CMD_SCREENSHOT_REQUEST = 0x01;
 
     private final List<GBDeviceApp> apps = new ArrayList<>();
+    private final DashboardWeatherLink weatherLink;
 
     public ZeppOsAppsService(final ZeppOsSupport support) {
         super(support, false);
+        weatherLink = BuildConfig.PRIVATE_STILL ? new DashboardWeatherLink(
+                this::dashboardWeatherDevice, this::dashboardWeather,
+                packet -> write("dashboard weather", packet)
+        ) : null;
     }
 
     @Override
@@ -62,6 +74,7 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
 
     @Override
     public void handlePayload(final byte[] payload) {
+        if (weatherLink != null && weatherLink.handle(payload)) return;
         switch (payload[0]) {
             case CMD_JS:
                 handleJsPayload(payload);
@@ -79,7 +92,25 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
 
     @Override
     public void initialize(final ZeppOsTransactionBuilder builder) {
+        if (weatherLink != null) weatherLink.reset();
         requestApps(builder);
+    }
+
+    @Override
+    public void dispose() {
+        if (weatherLink != null) weatherLink.reset();
+    }
+
+    private String dashboardWeatherDevice() {
+        final GBDevice device = getSupport().getDevice();
+        if (device == null || !device.isInitialized()) return null;
+        return device.getType() == DeviceType.AMAZFITACTIVE2 || device.getType() == DeviceType.AMAZFITACTIVE2NFC
+                ? device.getAddress() : null;
+    }
+
+    private DashboardWeatherInput dashboardWeather() {
+        if (!StillWeatherPolicy.acceptGenericWeather(getContext())) return null;
+        return GBApplication.app().getWeatherRepository().getDashboardWeather();
     }
 
     public List<GBDeviceApp> getApps() {

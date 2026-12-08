@@ -2,9 +2,15 @@
 package org.still.companion
 
 import java.io.File
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Base64
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -162,6 +168,59 @@ class DashboardTransferTest {
         val link = Link { ack(it, bytes.size) }
         sender().send(bytes, link.deviceId, link)
         assertEquals(listOf(DashboardWire.BEGIN, DashboardWire.COMMIT), link.requests.map { it.type })
+    }
+
+    @Test fun weatherRequestServesOnlyWeatherAndWaitsForWatchAcknowledgements() {
+        val seconds = System.currentTimeMillis() / 1000
+        val zone = ZoneId.systemDefault()
+        val weather = DashboardWeatherInput(seconds - 60, 281, 278, 277, 283, 0, 0.0, 801,
+            null, null, listOf(DashboardHour(seconds + 1800, 282, 279, 0, 12.0)),
+            Instant.ofEpochSecond(seconds).atZone(zone).toLocalDate(), zone.id)
+        val replies = LinkedBlockingQueue<ByteArray>()
+        val link = DashboardWeatherLink({ "paired-active-2" }, { weather }, { replies.add(it) })
+        val request = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
+            .put("STLW".encodeToByteArray()).putInt(DashboardWire.APP_ID).putInt(id.toInt()).array()
+        val content = ByteArrayOutputStream()
+        try {
+            assertTrue(link.handle(request))
+            val begin = DashboardWire.decode(checkNotNull(replies.poll(2, TimeUnit.SECONDS)))
+            assertEquals(DashboardWire.BEGIN, begin.type)
+            assertEquals(id, begin.transferId)
+            assertTrue(link.handle(ack(begin.copy(transferId = id - 1))))
+            assertTrue(replies.isEmpty())
+            assertTrue(link.handle(ack(begin)))
+            while (true) {
+                val frame = DashboardWire.decode(checkNotNull(replies.poll(2, TimeUnit.SECONDS)))
+                assertEquals(id, frame.transferId)
+                if (frame.type == DashboardWire.COMMIT) {
+                    assertEquals(frame.offset, content.size())
+                    assertEquals(frame.argument, DashboardWire.crc(content.toByteArray()))
+                    assertTrue(link.handle(ack(frame)))
+                    break
+                }
+                assertEquals(DashboardWire.DATA, frame.type)
+                assertEquals(content.size(), frame.offset)
+                content.write(frame.payload)
+                assertTrue(link.handle(ack(frame)))
+            }
+            assertArrayEquals(encodeDashboardSnapshot(weather, emptyList(), seconds, zone), content.toByteArray())
+        } finally {
+            link.reset()
+        }
+    }
+
+    @Test fun probeReplyRequiresAReadyWatchAndAnExactMarker() {
+        var ready = false
+        val replies = mutableListOf<String>()
+        val link = DashboardWeatherLink({ if (ready) "paired-active-2" else null }, { null },
+            { replies.add(it.decodeToString()) })
+        val marker = "STL-WX-PROBE".encodeToByteArray()
+        assertTrue(link.handle(marker))
+        assertTrue(replies.isEmpty())
+        ready = true
+        assertFalse(link.handle(marker.copyOf(11)))
+        assertTrue(link.handle(marker))
+        assertEquals(listOf("STL-WX-READY"), replies)
     }
 
     @Test fun emitRealEncoderPacketsAndExpectedRepliesForWatchInterop() {

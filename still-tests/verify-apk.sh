@@ -25,7 +25,7 @@ rules_id=$("$resources" dump resources --no-values "$apk" | awk '$1 == "resource
 }
 "$analyzer" resources xml --file "/$rules_path" "$apk" > "$report/data-extraction.xml"
 python3 "$script_dir/check-apk-manifest.py" "$report/manifest.xml" --mode "$mode" \
-    --version-code "${STILL_VERSION_CODE:-278}" --extraction-id "$rules_id" --extraction-rules "$report/data-extraction.xml" \
+    --version-code "${STILL_VERSION_CODE:-279}" --extraction-id "$rules_id" --extraction-rules "$report/data-extraction.xml" \
     --inventory "$report/components.json" | tee "$report/manifest-check.txt"
 # For a release, pin the signer digest independently (not the digest copied from this candidate).
 if [[ "$mode" == release ]]; then
