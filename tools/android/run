@@ -30,6 +30,7 @@ All writable state stays in the checkout. The debug key in
 .build-env/home/.android must be kept for compatible debug updates.
 Set STILL_OFFLINE=1 to disable container networking; pass --offline to Gradle
 when using the existing dependency cache.
+Set STILL_ANDROID_MEMORY_LIMIT to change the container's 6 GiB memory limit.
 HELP
         exit 0
         ;;
@@ -64,10 +65,11 @@ org.gradle.vfs.watch=false
 PROPERTIES
 fi
 
+memory_limit=${STILL_ANDROID_MEMORY_LIMIT:-6g}
 docker_args=(run --rm --init
     --user "$(id -u):$(id -g)"
     --read-only --cap-drop ALL --security-opt no-new-privileges
-    --cpus 2 --memory 6g --memory-swap 6g --pids-limit 512
+    --cpus 2 --memory "$memory_limit" --memory-swap "$memory_limit" --pids-limit 512
     --tmpfs /tmp:rw,exec,nosuid,nodev,size=1g,mode=1777
     --mount "type=bind,source=$repo_dir,target=/workspace"
     --mount "type=bind,source=$state_dir/home,target=/home/builder"

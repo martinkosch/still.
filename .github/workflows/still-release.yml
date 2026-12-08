@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 90
     env:
       SIGN_ON_RUNNER: ${{ github.event_name == 'push' && vars.STILL_SIGN_ALIAS != '' && vars.STILL_SIGNER_SHA256 != '' }}
+      STILL_ANDROID_MEMORY_LIMIT: 10g
     outputs:
       commit: ${{ steps.source.outputs.commit }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
