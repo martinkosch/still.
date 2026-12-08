@@ -132,8 +132,8 @@ android {
     flavorDimensions.add("device_type")
     productFlavors {
         create("mainline") {
-            versionName = "5.8.5-rc.1"
-            versionCode = 280
+            versionName = "5.8.5-rc.2"
+            versionCode = 281
             isDefault = true
             dimension = "device_type"
         }
@@ -248,6 +248,10 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     // Vintage is kept on purpose for the JUnit 4 tests, so its deprecation notice is noise.
     systemProperty("junit.vintage.discovery.issue.reporting.enabled", "false")
+
+    providers.gradleProperty("stillRobolectricRepo").orNull?.let { mirror ->
+        systemProperty("robolectric.dependency.repo.url", mirror)
+    }
 
     val miFirmwareDir = providers.systemProperty("MiFirmwareDir")
     if (miFirmwareDir.isPresent) {

@@ -24,6 +24,12 @@ dependencyResolutionManagement {
                 includeGroupAndSubgroups("androidx")
             }
         }
+        providers.gradleProperty("stillRobolectricRepo").orNull?.let { mirror ->
+            maven {
+                url = uri(mirror)
+                content { includeGroup("org.robolectric") }
+            }
+        }
         mavenCentral()
         maven {
             url = uri("https://jitpack.io")
