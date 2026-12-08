@@ -67,9 +67,8 @@ object DashboardWire {
     }
 }
 
-/** A future adapter must bind this link to the authenticated selected watch AND Dashboards app.
+/** A link bound to the selected watch and Dashboards app.
  * It must impose timeoutMs on each exchange and propagate coroutine cancellation.
- * No production implementation or guessed Zepp endpoint is provided.
  */
 interface DashboardTransferLink {
     val deviceId: String

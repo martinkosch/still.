@@ -38,6 +38,22 @@ class DashboardTransferTest {
         argument = f.type.toLong(), payload = byteArrayOf()))
     private fun sender(chunk: Int = 37) = DashboardSnapshotSender({ now }, { id }, chunk)
 
+    private fun appMessage(type: Int, body: ByteArray, port: Int = 32, app: Int = DashboardWire.APP_ID): ByteArray =
+        ByteBuffer.allocate(16 + body.size).order(ByteOrder.LITTLE_ENDIAN)
+            .put(1).put(1).putShort(type.toShort()).putShort(20).putShort(port.toShort())
+            .putInt(app).putInt(0).put(body).array()
+
+    private fun appMarker() = byteArrayOf(0x16)
+
+    private fun weatherRequest(): ByteArray = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
+        .put("STLW".encodeToByteArray()).putInt(DashboardWire.APP_ID).putInt(id.toInt()).array()
+
+    private fun forecastReply(replies: LinkedBlockingQueue<ByteArray>): DashboardWire.Frame {
+        val reply = checkNotNull(replies.poll(2, TimeUnit.SECONDS))
+        assertArrayEquals(appMessage(4, byteArrayOf()), reply.copyOfRange(0, 16))
+        return DashboardWire.decode(reply.copyOfRange(16, reply.size))
+    }
+
     @Test fun unsignedFieldsMatchIndependentLittleEndianVector() {
         val hex = "53544c3101000000efcdab890c00000098badcfe0706050403020100"
         val frame = DashboardWire.Frame(DashboardWire.BEGIN, 0x89abcdefL, 12, 0xfedcba98L, 0x01020304050607L)
@@ -178,30 +194,30 @@ class DashboardTransferTest {
             Instant.ofEpochSecond(seconds).atZone(zone).toLocalDate(), zone.id)
         val replies = LinkedBlockingQueue<ByteArray>()
         val link = DashboardWeatherLink({ "paired-active-2" }, { weather }, { replies.add(it) })
-        val request = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
-            .put("STLW".encodeToByteArray()).putInt(DashboardWire.APP_ID).putInt(id.toInt()).array()
         val content = ByteArrayOutputStream()
         try {
-            assertTrue(link.handle(request))
-            val begin = DashboardWire.decode(checkNotNull(replies.poll(2, TimeUnit.SECONDS)))
+            assertTrue(link.handle(appMessage(1, appMarker(), port = 0)))
+            assertArrayEquals(appMessage(1, byteArrayOf(1)), replies.remove())
+            assertTrue(link.handle(appMessage(4, weatherRequest())))
+            val begin = forecastReply(replies)
             assertEquals(DashboardWire.BEGIN, begin.type)
             assertEquals(id, begin.transferId)
-            assertTrue(link.handle(ack(begin.copy(transferId = id - 1))))
+            assertTrue(link.handle(appMessage(4, ack(begin.copy(transferId = id - 1)))))
             assertTrue(replies.isEmpty())
-            assertTrue(link.handle(ack(begin)))
+            assertTrue(link.handle(appMessage(4, ack(begin))))
             while (true) {
-                val frame = DashboardWire.decode(checkNotNull(replies.poll(2, TimeUnit.SECONDS)))
+                val frame = forecastReply(replies)
                 assertEquals(id, frame.transferId)
                 if (frame.type == DashboardWire.COMMIT) {
                     assertEquals(frame.offset, content.size())
                     assertEquals(frame.argument, DashboardWire.crc(content.toByteArray()))
-                    assertTrue(link.handle(ack(frame)))
+                    assertTrue(link.handle(appMessage(4, ack(frame))))
                     break
                 }
                 assertEquals(DashboardWire.DATA, frame.type)
                 assertEquals(content.size(), frame.offset)
                 content.write(frame.payload)
-                assertTrue(link.handle(ack(frame)))
+                assertTrue(link.handle(appMessage(4, ack(frame))))
             }
             assertArrayEquals(encodeDashboardSnapshot(weather, emptyList(), seconds, zone), content.toByteArray())
         } finally {
@@ -209,18 +225,37 @@ class DashboardTransferTest {
         }
     }
 
-    @Test fun probeReplyRequiresAReadyWatchAndAnExactMarker() {
+    @Test fun onlyAnOpenDashboardAppChannelCanReceiveWeatherReplies() {
         var ready = false
-        val replies = mutableListOf<String>()
-        val link = DashboardWeatherLink({ if (ready) "paired-active-2" else null }, { null },
-            { replies.add(it.decodeToString()) })
-        val marker = "STL-WX-PROBE".encodeToByteArray()
-        assertTrue(link.handle(marker))
-        assertTrue(replies.isEmpty())
-        ready = true
-        assertFalse(link.handle(marker.copyOf(11)))
-        assertTrue(link.handle(marker))
-        assertEquals(listOf("STL-WX-READY"), replies)
+        val replies = LinkedBlockingQueue<ByteArray>()
+        val link = DashboardWeatherLink({ if (ready) "paired-active-2" else null }, { null }, { replies.add(it) })
+        val hello = appMessage(1, appMarker(), port = 0)
+        val request = appMessage(4, weatherRequest())
+        try {
+            assertTrue(link.handle(hello))
+            assertTrue(replies.isEmpty())
+            ready = true
+            assertFalse(link.handle(appMessage(1, appMarker(), port = 0, app = 1)))
+            assertFalse(link.handle(weatherRequest()))
+            assertTrue(link.handle(request))
+            assertNull(replies.poll(100, TimeUnit.MILLISECONDS))
+
+            assertTrue(link.handle(hello))
+            assertEquals("0101010014002000162b23010000000001", replies.remove().joinToString("") { "%02x".format(it) })
+            assertTrue(link.handle(appMessage(4, weatherRequest(), port = 33)))
+            assertNull(replies.poll(100, TimeUnit.MILLISECONDS))
+            assertTrue(link.handle(request))
+            val error = forecastReply(replies)
+            assertEquals(DashboardWire.ERROR, error.type)
+            assertEquals(DashboardWire.INVALID_SNAPSHOT, error.offset)
+            assertEquals(id, error.transferId)
+
+            assertTrue(link.handle(appMessage(2, appMarker())))
+            assertTrue(link.handle(request))
+            assertNull(replies.poll(100, TimeUnit.MILLISECONDS))
+        } finally {
+            link.reset()
+        }
     }
 
     @Test fun emitRealEncoderPacketsAndExpectedRepliesForWatchInterop() {
