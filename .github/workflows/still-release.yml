@@ -32,6 +32,16 @@ jobs:
       - name: Audit build source
         run: python3 still-tests/source-audit.py
 
+      - name: Package source for distribution
+        if: github.event_name == 'push'
+        id: source
+        run: |
+          set -euo pipefail
+          mkdir -p app/build/still-release
+          bash still-tests/package-release-source.sh "$GITHUB_REF_NAME" \
+            "app/build/still-release/$GITHUB_REF_NAME-source.tar.gz"
+          printf 'commit=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Set up the isolated Android builder
         run: bash tools/android/run image
 
@@ -44,16 +54,6 @@ jobs:
       - name: Build the minified release APK
         id: apk
         run: bash still-tests/retry-build-downloads.sh bash tools/android/run gradle :app:assembleMainlineRelease --stacktrace
-
-      - name: Package source for distribution
-        if: github.event_name == 'push'
-        id: source
-        run: |
-          set -euo pipefail
-          mkdir -p app/build/still-release
-          bash still-tests/package-release-source.sh "$GITHUB_REF_NAME" \
-            "app/build/still-release/$GITHUB_REF_NAME-source.tar.gz"
-          printf 'commit=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Upload release build for local signing
         if: ${{ !cancelled() && steps.apk.conclusion == 'success' && env.SIGN_ON_RUNNER != 'true' }}
