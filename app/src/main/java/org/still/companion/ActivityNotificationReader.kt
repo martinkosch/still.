@@ -12,7 +12,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.TimeSample
 import java.util.Date
 
 internal fun notificationMetrics(device: GBDevice?, phone: Boolean): Set<NotificationMetric> = buildSet {
-    val health = supportedHealthMetrics(device, phone)
+    val health = supportedHealthMetrics(device, phone && device?.let(::supportsStepWearHistory) != true)
     NotificationMetric.entries.filterTo(this) { it.healthMetric?.let(health::contains) == true }
     if (device == null) return@buildSet
     if (device.deviceCoordinator.supportsRecordedActivities(device)) {
@@ -22,7 +22,9 @@ internal fun notificationMetrics(device: GBDevice?, phone: Boolean): Set<Notific
 }
 
 /** Read the selected watch on today's calendar range without opening workout tracks. */
-internal data class NotificationReadResult(val daily: NotificationDaily, val hadError: Boolean = false)
+internal data class NotificationReadResult(
+    val daily: NotificationDaily, val hadError: Boolean = false, val offWristPeriods: List<Range> = emptyList(),
+)
 
 internal fun readNotificationDaily(device: GBDevice, key: NotificationDayKey, now: Long): NotificationReadResult {
     require(device.address == key.deviceId)
@@ -127,6 +129,9 @@ internal fun readNotificationDaily(device: GBDevice, key: NotificationDayKey, no
             vo2,
         ).toMap()
         val daily = notificationDaily(intervals, intensity, pai, resting, workouts, range, now, sleepMinutes, hrv)
-        NotificationReadResult(daily.copy(measurements = measurements), hadError)
+        val offWrist = if (supportsSteps && supportsStepWearHistory(device)) {
+            confirmedOffWristPeriods(intervals, observed)
+        } else emptyList()
+        NotificationReadResult(daily.copy(measurements = measurements), hadError, offWrist)
     }
 }

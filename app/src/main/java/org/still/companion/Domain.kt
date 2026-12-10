@@ -33,6 +33,7 @@ data class Watch(
     val modelCode: String = "UNKNOWN", val canDisconnect: Boolean = false, val canForget: Boolean = false,
     val canSendWeather: Boolean = false, val busy: Boolean = false, val busyTask: String? = null,
     val lastFetchEnd: Long? = null, val canForwardNotifications: Boolean = false, val canControlMusic: Boolean = false,
+    val supportsStepWearHistory: Boolean = false,
 )
 data class Range(val from: Long, val until: Long) { init { require(from < until) }; operator fun contains(at: Long) = at >= from && at < until }
 /** The visual range stays a full calendar day; provider reads stop at the current clock. */
@@ -55,7 +56,8 @@ fun weatherFreshness(at: Long, now: Long): WeatherFreshness = when {
 }
 fun weatherCelsius(kelvin: Int): Double? = kelvin.takeIf { it in 180..350 }?.let { it - 273.15 }
 fun weatherTemperature(celsius: Double, fahrenheit: Boolean) = if (fahrenheit) celsius * 9.0 / 5.0 + 32 else celsius
-data class Snapshot(val watches: List<Watch> = emptyList(), val selected: Watch? = null, val daily: Daily, val trends: List<Trend> = emptyList(), val backendNote: String? = null, val weather: LocalWeather? = null, val settings: List<WatchPreference> = emptyList(), val shortcuts: Set<DeviceShortcut> = emptySet())
+data class Snapshot(val watches: List<Watch> = emptyList(), val selected: Watch? = null, val daily: Daily, val trends: List<Trend> = emptyList(), val backendNote: String? = null, val weather: LocalWeather? = null, val settings: List<WatchPreference> = emptyList(), val shortcuts: Set<DeviceShortcut> = emptySet(),
+    val offWristPeriods: List<Range> = emptyList())
 data class Request(val deviceId: String?, val day: LocalDate, val period: Period, val zone: ZoneId = ZoneId.systemDefault(), val activityHistory: Boolean = false, val deviceOnly: Boolean = false, val allowDefaultSelection: Boolean = true)
 interface StillRepository {
     suspend fun loadVitals(deviceId: String, day: LocalDate, zone: ZoneId): VitalsSummary

@@ -111,11 +111,12 @@ internal val Metric.averagePlot: Boolean
         else -> false
     }
 
-data class PlotBucket(val range: Range, val firstAt: Long, val lastAt: Long, val count: Int, val total: Double) {
+data class PlotBucket(val range: Range, val firstAt: Long, val lastAt: Long, val count: Int, val total: Double, val fallbackSteps: Double = 0.0) {
     internal val mean get() = total / count
     internal val center get() = firstAt + (lastAt - firstAt) / 2
     internal fun combine(other: PlotBucket) = PlotBucket(Range(range.from, maxOf(range.until, other.range.until)),
-        minOf(firstAt, other.firstAt), maxOf(lastAt, other.lastAt), count + other.count, total + other.total)
+        minOf(firstAt, other.firstAt), maxOf(lastAt, other.lastAt), count + other.count, total + other.total,
+        fallbackSteps + other.fallbackSteps)
 }
 
 internal fun Point.asPlotBucket() = PlotBucket(Range(at, at + 1), at, at, 1, value)
@@ -334,12 +335,13 @@ internal fun plotMarks(buckets: List<PlotBucket>, axis: TimelineAxis, columns: I
 }
 
 /** Nice numbers keep the axis readable while including recorded extremes and guides. */
-internal fun plotTicks(low: Double, high: Double, wholeNumbers: Boolean = false): List<Double> {
-    val ideal = ((high - low) / 4).coerceAtLeast(if (wholeNumbers) 1.0 else 0.001)
+internal fun plotTicks(low: Double, high: Double, wholeNumbers: Boolean = false, nonNegative: Boolean = false): List<Double> {
+    val minimum = if (nonNegative) low.coerceAtLeast(0.0) else low
+    val ideal = ((high - minimum) / 4).coerceAtLeast(if (wholeNumbers) 1.0 else 0.001)
     val magnitude = 10.0.pow(floor(log10(ideal)))
     val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0).map { it * magnitude }
         .first { it >= ideal && (!wholeNumbers || it % 1.0 == 0.0) }
-    val first = floor(low / step).toLong()
+    val first = floor(minimum / step).toLong()
     val last = ceil(high / step).toLong().coerceAtLeast(first + 1)
     return (last downTo first).map { it * step }
 }

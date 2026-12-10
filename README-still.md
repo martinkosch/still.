@@ -52,9 +52,9 @@ To sign on the runner, configure these values under **Settings → Secrets and v
 | Secret | `STILL_SIGN_KEY_PASS` | Signing key password |
 | Variable | `STILL_SIGN_ALIAS` | Signing key alias in the keystore |
 | Variable | `STILL_SIGNER_SHA256` | SHA-256 fingerprint of the trusted signing certificate from `keytool -list -v` |
-| Variable | `STILL_VERSION_CODE` | Expected Android version code. The verifier defaults to 275 for 5.8.0. |
+| Variable | `STILL_VERSION_CODE` | Optional override for the Android version code expected by the verifier. |
 
-Bump the Android version name and code for each new release and update `STILL_VERSION_CODE` to match. Android permits an in-place update when the installed package and signing certificate match. [Android version settings](app/build.gradle.kts) · [Android signing guide](https://developer.android.com/studio/publish/app-signing)
+Bump the Android version name and code for each new release and update the verifier's default code to match. If set, update `STILL_VERSION_CODE` as well. Android permits an in-place update when the installed package and signing certificate match. [Android version settings](app/build.gradle.kts) · [APK verifier](still-tests/verify-apk.sh) · [Android signing guide](https://developer.android.com/studio/publish/app-signing)
 
 Keep the matching source archive available wherever you distribute the APK. Update the source pins when updating Mapsforge or rebuilding the bundled Fossil code. [Source packaging script](still-tests/package-release-source.sh) · [GNU source distribution FAQ](https://www.gnu.org/licenses/gpl-faq.html#AnonFTPAndSendSources)
 

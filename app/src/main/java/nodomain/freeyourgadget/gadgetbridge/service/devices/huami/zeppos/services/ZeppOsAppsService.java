@@ -63,7 +63,8 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
         super(support, false);
         weatherLink = BuildConfig.PRIVATE_STILL ? new DashboardWeatherLink(
                 this::dashboardWeatherDevice, this::dashboardWeather,
-                packet -> write("dashboard weather", packet)
+                packet -> write("dashboard weather", packet),
+                () -> GBApplication.app().getWeatherRepository().getCacheLoad()
         ) : null;
     }
 

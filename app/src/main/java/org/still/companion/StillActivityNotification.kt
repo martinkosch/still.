@@ -23,6 +23,7 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
@@ -101,6 +102,9 @@ object StillActivityNotification {
         private var prefsRegistered = false
         private var key: NotificationDayKey? = null
         private var daily: NotificationDaily? = null
+        private var offWristPeriods: List<Range> = emptyList()
+        private var phoneFallback: Long = 0
+        private var phoneFallbackJob: Job? = null
         private var generation = 0L
         private var dirty = false
         private var queued = false
@@ -144,7 +148,7 @@ object StillActivityNotification {
                 addAction(Intent.ACTION_SCREEN_ON)
             }, ContextCompat.RECEIVER_NOT_EXPORTED)
             clockRegistered = true
-            scope.launch { PhoneSteps.changes.collect { refresh() } }
+            scope.launch { PhoneSteps.changes.collect { refresh(); loadPhoneFallback() } }
             scope.launch { PhoneSteps.liveChanges.collect { refresh() } }
             refresh(force = true)
         }
@@ -174,6 +178,9 @@ object StillActivityNotification {
                 key = next
                 generation++
                 daily = null
+                offWristPeriods = emptyList()
+                phoneFallback = 0
+                phoneFallbackJob?.cancel()
                 failed = false
                 dirty = next != null
             }
@@ -210,12 +217,20 @@ object StillActivityNotification {
                     if (!closed && generation == token && currentKey(selected()) == target) {
                         daily = data.daily
                         failed = data.hadError
+                        if (offWristPeriods != data.offWristPeriods) {
+                            offWristPeriods = data.offWristPeriods
+                            phoneFallback = 0
+                            loadPhoneFallback()
+                        }
                     }
                 } catch (e: CancellationException) { throw e }
                   catch (_: Exception) {
                     if (!closed && generation == token && currentKey(selected()) == target) {
                         daily = null
                         failed = true
+                        offWristPeriods = emptyList()
+                        phoneFallback = 0
+                        phoneFallbackJob?.cancel()
                     }
                 } finally {
                     running = false
@@ -223,11 +238,34 @@ object StillActivityNotification {
                 }
             }
         }
+        private fun loadPhoneFallback() {
+            phoneFallbackJob?.cancel()
+            val target = key ?: return
+            val periods = offWristPeriods
+            if (periods.isEmpty() || !PhoneSteps.hasData(context)) {
+                if (phoneFallback != 0L) {
+                    phoneFallback = 0
+                    refresh()
+                }
+                return
+            }
+            phoneFallbackJob = scope.launch {
+                val count = PhoneSteps.fallback(context, periods, target.zone).sumOf { it.fallbackSteps.toLong() }
+                if (!closed && key == target && offWristPeriods == periods) {
+                    phoneFallback = count
+                    refresh()
+                }
+            }
+        }
         private fun render(device: GBDevice?, force: Boolean, now: Long) {
             val battery = device?.takeIf { it.isInitialized }?.getBatteryLevel(0)?.takeIf { it in 0..100 }
             val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
-            val phoneSteps = PhoneSteps.total(context, LocalDate.now())
-            val available = notificationValues(daily, battery, locale, phoneSteps, now)
+            val combineSteps = device?.let(::supportsStepWearHistory) == true
+            val phoneSteps = if (combineSteps) null else PhoneSteps.total(context, LocalDate.now())
+            val readings = if (combineSteps && phoneFallback > 0) daily?.let {
+                it.copy(steps = (it.steps ?: 0L) + phoneFallback)
+            } else daily
+            val available = notificationValues(readings, battery, locale, phoneSteps, now)
             val values = uiPreferences.notificationLayout(device?.address).values(available)
             val hasActivity = available.any { it.metric != NotificationMetric.BATTERY }
             val message = when {

@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 package org.still.companion
 
+import nodomain.freeyourgadget.gadgetbridge.util.gson.GsonSerialized
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
 /** Narrow, presence-aware input from an accepted generic weather broadcast. No location or credentials. */
+@GsonSerialized
 data class DashboardHour(val at: Long, val tempK: Int?, val feelsK: Int?, val rain: Int?, val wind: Double?)
+@GsonSerialized
 data class DashboardWeatherInput(val observedAt: Long, val tempK: Int, val feelsK: Int?, val lowK: Int?, val highK: Int?,
     val rain: Int?, val wind: Double?, val code: Int?, val sunrise: Long?, val sunset: Long?, val hours: List<DashboardHour>,
-    val localDate: LocalDate, val zoneId: String)
+    val localDate: LocalDate, val zoneId: String, val aqi: Int? = null, val uvIndex: Double? = null)
 /** Main session only. A nullable HRV is a genuine session-matched value, not stress or a daytime value. */
 data class DashboardNight(val date: LocalDate, val endedAt: Long, val durationMin: Int?, val avgHrBpm: Int?,
     val hrvMs: Int? = null, val respPerMin: Double? = null, val skinTempDeltaC: Double? = null)
@@ -49,6 +52,8 @@ fun dashboardSnapshot(weather: DashboardWeatherInput?, nights: List<DashboardNig
             val lo = kelvin(weather.lowK); val hi = kelvin(weather.highK)
             if (sameDay && lo != null && hi != null && lo <= hi) { put("lowC", lo); put("highC", hi) }
             optional("windKmh", wind(weather.wind)); optional("rainPct", probability(weather.rain)); put("condition", condition(weather.code))
+            optional("aqi", weather.aqi?.takeIf { it >= 0 })
+            optional("uvIndex", weather.uvIndex?.takeIf { it in 0.0..50.0 })
         })
         val hours = weather.hours.filter { it.at >= maxOf(now - 3600, weather.observedAt - 3600) && it.at <= now + 43200 }
             .groupBy { it.at }.values.filter { it.size == 1 }.map { it.single() }.sortedBy { it.at }.take(24).mapNotNull { h ->

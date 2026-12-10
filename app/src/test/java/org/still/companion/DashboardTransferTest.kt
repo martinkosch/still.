@@ -9,9 +9,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Base64
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -186,19 +188,28 @@ class DashboardTransferTest {
         assertEquals(listOf(DashboardWire.BEGIN, DashboardWire.COMMIT), link.requests.map { it.type })
     }
 
-    @Test fun weatherRequestServesOnlyWeatherAndWaitsForWatchAcknowledgements() {
+    @Test fun weatherRequestWaitsForCacheRestoreAndWatchAcknowledgements() {
         val seconds = System.currentTimeMillis() / 1000
         val zone = ZoneId.systemDefault()
         val weather = DashboardWeatherInput(seconds - 60, 281, 278, 277, 283, 0, 0.0, 801,
             null, null, listOf(DashboardHour(seconds + 1800, 282, 279, 0, 12.0)),
             Instant.ofEpochSecond(seconds).atZone(zone).toLocalDate(), zone.id)
         val replies = LinkedBlockingQueue<ByteArray>()
-        val link = DashboardWeatherLink({ "paired-active-2" }, { weather }, { replies.add(it) })
+        val restoring = CompletableDeferred<Unit>()
+        val firstRead = CountDownLatch(1)
+        val link = DashboardWeatherLink({ "paired-active-2" }, {
+            if (restoring.isCompleted) weather else {
+                firstRead.countDown()
+                null
+            }
+        }, { replies.add(it) }, { restoring })
         val content = ByteArrayOutputStream()
         try {
             assertTrue(link.handle(appMessage(1, appMarker(), port = 0)))
             assertArrayEquals(appMessage(1, byteArrayOf(1)), replies.remove())
             assertTrue(link.handle(appMessage(4, weatherRequest())))
+            assertTrue(firstRead.await(2, TimeUnit.SECONDS))
+            restoring.complete(Unit)
             val begin = forecastReply(replies)
             assertEquals(DashboardWire.BEGIN, begin.type)
             assertEquals(id, begin.transferId)
@@ -221,6 +232,7 @@ class DashboardTransferTest {
             }
             assertArrayEquals(encodeDashboardSnapshot(weather, emptyList(), seconds, zone), content.toByteArray())
         } finally {
+            restoring.cancel()
             link.reset()
         }
     }

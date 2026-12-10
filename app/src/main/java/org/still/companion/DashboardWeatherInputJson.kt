@@ -22,6 +22,8 @@ object DashboardWeatherInputJson {
         }
         return DashboardWeatherInput(observedAt,temp,int(raw,"feelsLikeTemp"),int(raw,"todayMinTemp"),int(raw,"todayMaxTemp"),
             int(raw,"precipProbability"),number(raw,"windSpeed"),int(raw,"currentConditionCode"),time(raw,"sunRise"),time(raw,"sunSet"),hours,
-            Instant.ofEpochSecond(observedAt).atZone(zone).toLocalDate(),zone.id)
+            Instant.ofEpochSecond(observedAt).atZone(zone).toLocalDate(), zone.id,
+            aqi = raw.optJSONObject("airQuality")?.let { int(it, "aqi") }?.takeIf { it >= 0 },
+            uvIndex = number(raw, "uvIndex")?.takeIf { it in 0.0..50.0 })
     }
 }

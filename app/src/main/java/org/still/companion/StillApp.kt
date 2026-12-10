@@ -289,8 +289,27 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         }
         val watchDaily = snapshot?.daily ?: Daily(req.day, dayRange(req.day, zone))
         val watchTrends = snapshot?.trends.orEmpty()
-        val showPhoneSteps = phoneEnabled || hasPhoneSteps
+        val phoneStepsAvailable = phoneEnabled || hasPhoneSteps
+        val combineSteps = phoneStepsAvailable && watch?.supportsStepWearHistory == true
+        val showPhoneSteps = phoneStepsAvailable && !combineSteps
         val phoneRange = if (history) historyRange else watchDaily.range
+        val offWristPeriods = snapshot?.offWristPeriods.orEmpty()
+        val watchSteps = remember(history, watchDaily, watchTrends) {
+            if (history) watchTrends.firstOrNull { it.metric == Metric.STEPS } else watchDaily.readings[Metric.STEPS]?.let { reading ->
+                Trend(Metric.STEPS, watchDaily.range, watchDaily.series[Metric.STEPS].orEmpty(), reading.availability, reading.source)
+            }
+        }
+        val fallbackSteps = key(req, offWristPeriods, phoneStepRevision, combineSteps, historyStopped) {
+            produceState<Trend?>(null, watchSteps) {
+                if (combineSteps && !req.deviceOnly && !historyStopped && watchSteps != null && offWristPeriods.isNotEmpty()) {
+                    val period = activityPeriod.trendPeriod
+                    val phone = PhoneSteps.fallback(context, offWristPeriods, zone, period)
+                    value = withContext(Dispatchers.Default) { watchSteps.withPhoneStepFallback(phone, zone, period) }
+                        .takeIf { it.source == WATCH_AND_PHONE_STEPS_SOURCE }
+                }
+            }
+        }.value
+        val combinedDaySteps = fallbackSteps.takeUnless { history }
         val phoneChart = key(phoneRange, activityPeriod, zone) {
             produceState<Trend?>(null, phoneStepRevision, today, historyStopped, req.deviceOnly, showPhoneSteps) {
                 if (!showPhoneSteps || req.deviceOnly || historyStopped) return@produceState
@@ -306,20 +325,30 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         val phoneTotal = remember(context, day, phoneStepRevision, history, showPhoneSteps) {
             if (!history && showPhoneSteps) PhoneSteps.total(context, day) else null
         }
-        val daily = remember(watchDaily, phoneTotal, history, showPhoneSteps) {
+        val daily = remember(watchDaily, phoneTotal, history, showPhoneSteps, combinedDaySteps) {
             if (history) watchDaily else {
                 val phone = when {
                     !showPhoneSteps -> Reading(Availability.UNSUPPORTED)
                     phoneTotal != null -> Reading(Availability.AVAILABLE, phoneTotal.toDouble(), source = PHONE_STEP_SOURCE)
                     else -> Reading(Availability.MISSING)
                 }
-                watchDaily.copy(readings = watchDaily.readings + (Metric.PHONE_STEPS to phone))
+                val readings = watchDaily.readings + (Metric.PHONE_STEPS to phone)
+                if (combinedDaySteps == null) watchDaily.copy(readings = readings)
+                else watchDaily.copy(readings = readings + (Metric.STEPS to Reading(
+                    Availability.AVAILABLE, combinedDaySteps.plot.sumOf { it.total },
+                    combinedDaySteps.plot.lastOrNull()?.lastAt, combinedDaySteps.source,
+                )))
             }
         }
-        val activityCharts = remember(history, historyRange, watchTrends, daily, phoneChart, showPhoneSteps) {
+        val activityCharts = remember(history, historyRange, watchTrends, daily, phoneChart, showPhoneSteps,
+            fallbackSteps, combinedDaySteps) {
             if (history) {
-                if (showPhoneSteps) watchTrends + (phoneChart ?: Trend(Metric.PHONE_STEPS, historyRange)) else watchTrends
+                val trends = watchTrends.map { chart ->
+                    if (chart.metric == Metric.STEPS) fallbackSteps ?: chart else chart
+                }
+                if (showPhoneSteps) trends + (phoneChart ?: Trend(Metric.PHONE_STEPS, historyRange)) else trends
             } else daily.readings.map { (metric, reading) ->
+                if (metric == Metric.STEPS && combinedDaySteps != null) return@map combinedDaySteps
                 if (metric == Metric.PHONE_STEPS && reading.availability == Availability.AVAILABLE && phoneChart != null) {
                     return@map phoneChart
                 }
@@ -557,7 +586,7 @@ fun StillApp(repository: StillRepository, openLegacy: (() -> Unit)?, changes: St
         }
         if (notificationLayoutOpen) {
             val device = notificationDevice(selection)
-            DailyNotificationDialog(preferences, device?.address, watch?.name, notificationMetrics(device, showPhoneSteps)) {
+            DailyNotificationDialog(preferences, device?.address, watch?.name, notificationMetrics(device, phoneStepsAvailable)) {
                 notificationLayoutOpen = false
             }
         }
@@ -695,6 +724,8 @@ private fun StillToolbar(
 }
 @Composable private fun WatchGlyph(color: Color = TextGreen){ Canvas(Modifier.size(24.dp)) { val c=color; val w=size.width; val h=size.height; drawRoundRect(c,Offset(w*.23f,h*.24f),Size(w*.54f,h*.52f),androidx.compose.ui.geometry.CornerRadius(w*.15f),style=Stroke(1.7.dp.toPx())); drawLine(c,Offset(w*.40f,0f),Offset(w*.40f,h*.24f),1.7.dp.toPx()); drawLine(c,Offset(w*.60f,0f),Offset(w*.60f,h*.24f),1.7.dp.toPx()); drawLine(c,Offset(w*.40f,h*.76f),Offset(w*.40f,h),1.7.dp.toPx()); drawLine(c,Offset(w*.60f,h*.76f),Offset(w*.60f,h),1.7.dp.toPx()) } }
 @Composable private fun Heading(title:String) = Text(title,style=MaterialTheme.typography.headlineLarge,color=TextGreen,fontWeight=FontWeight.Medium)
+private fun chartTitle(chart: Trend, sleepOnlyRespiration: Boolean) =
+    if (chart.source == WATCH_AND_PHONE_STEPS_SOURCE) "Steps" else metricTitle(chart.metric, sleepOnlyRespiration)
 @Composable internal fun Notice(text:String) { Surface(color=SurfaceGreen,shape=RoundedCornerShape(12.dp)){Text(text,Modifier.fillMaxWidth().padding(12.dp),color=Secondary,style=MaterialTheme.typography.bodySmall)} }
 @Composable internal fun Panel(modifier:Modifier=Modifier, onClick:(()->Unit)?=null, content:@Composable ColumnScope.()->Unit){
     val shape=RoundedCornerShape(16.dp)
@@ -880,10 +911,11 @@ private fun InteractiveTimeline(
         }
     }
     val stepDays = if (steps && calendar && stepInterval != PLOT_DAY_MS) localDaysCovering(viewport, zone) else range
-    val buckets = remember(base, points, zone, stepInterval, stepDays, calendar) {
+    val buckets = remember(base, points, zone, stepInterval, stepDays, calendar, chart.source) {
         when {
             stepInterval == null -> base
-            calendar && stepInterval == PLOT_DAY_MS -> plotBuckets(points, zone, PLOT_DAY_MS)
+            calendar && stepInterval == PLOT_DAY_MS && chart.source != WATCH_AND_PHONE_STEPS_SOURCE ->
+                plotBuckets(points, zone, PLOT_DAY_MS)
             else -> stepPlotBuckets(visiblePlotBuckets(base, stepDays), zone, stepInterval)
         }
     }
@@ -929,7 +961,9 @@ private fun InteractiveTimeline(
             val label = if (calendar) "$dateLabel · $timeLabel" else timeLabel
             label + if (selected.count > 1) " · Avg." else ""
         }
-    }
+    } + if (!useDayReading && selected != null && selected.fallbackSteps > 0) {
+        " · ${formatValue(Metric.STEPS, selected.fallbackSteps)} from phone"
+    } else ""
 
     TimelineReading(title, value?.let { formatValue(metric, it) }, metric.unit.takeIf { metric != Metric.SLEEP && !steps }, caption) {
         if (onDetails != null) TextButton(onClick = onDetails) { Text("Details") }
@@ -977,7 +1011,8 @@ private fun InteractiveTimeline(
         val pad = ((high - low) * .10).coerceAtLeast(minimumPadding)
         val boundedScore = metric == Metric.STRESS || metric == Metric.SLEEP_SCORE
         plotTicks(if (bars || boundedScore) 0.0 else low - pad, if (boundedScore) 100.0 else high + pad,
-            wholeNumbers = bars || boundedScore || metric == Metric.HEART || metric == Metric.OXYGEN)
+            wholeNumbers = bars || boundedScore || metric == Metric.HEART || metric == Metric.OXYGEN,
+            nonNegative = metric != Metric.TEMPERATURE)
     }
     val density = LocalDensity.current
     val marks = remember(buckets, axis, columns, bars, gapMs) {
@@ -1029,7 +1064,12 @@ private fun InteractiveTimeline(
                         val center = if (calendarSlots) x(bucket.range.from) else x(bucket.range.from) + span / 2
                         val barWidth = (span * .66f).coerceAtLeast(.5f)
                         val barHeight = (plot.bottom - y(bucket.total)).coerceAtLeast(1.dp.toPx())
-                        drawRect(ChartGreen, Offset(center - barWidth / 2, plot.bottom - barHeight), Size(barWidth, barHeight))
+                        val top = Offset(center - barWidth / 2, plot.bottom - barHeight)
+                        drawRect(ChartGreen, top, Size(barWidth, barHeight))
+                        if (bucket.fallbackSteps > 0) {
+                            val phoneHeight = barHeight * (bucket.fallbackSteps / bucket.total).toFloat()
+                            drawRect(Muted, top, Size(barWidth, phoneHeight))
+                        }
                     }
                 } else {
                     drawTimelineMarks(plot, marks)
@@ -1203,7 +1243,7 @@ private fun LazyListScope.activityCards(
         for (chart in metrics) item(chart.metric.name) {
             Panel(Modifier.fillMaxWidth()) {
                 ActivityCardContent(chart, daily, zone, today, loading, cursors, sleepCursors, guides, layout.showNight,
-                    title = metricTitle(chart.metric, sleepOnlyRespiration), onDetails = { onMetric(chart.metric) })
+                    title = chartTitle(chart, sleepOnlyRespiration), onDetails = { onMetric(chart.metric) })
             }
         }
         if (workouts != null) item("workouts") { WorkoutsCard(workouts) }
@@ -1354,7 +1394,9 @@ private fun WorkoutsCard(onOpen: () -> Unit) {
             add(DeviceRow(item.setting.title, item.requestState ?: if (item.editable) null else "Not editable now", enabled = item.editable && ready, value = item.displayValue) { onSetting(item) })
         }
         WatchAction.entries.filter { it.group == section.title && it in watch?.actions.orEmpty() }.forEach { action ->
-            add(DeviceRow(action.title, enabled = ready) { watch?.let { openWatchAction(it.id, action) } })
+            val waitingForConnection = action == WatchAction.INSTALL && watch?.connection != Connection.CONNECTED
+            add(DeviceRow(action.title, if (waitingForConnection) "Available when the watch is connected" else null,
+                enabled = ready && !waitingForConnection) { watch?.let { openWatchAction(it.id, action) } })
         }
         DeviceShortcut.entries.filter { it.section == section && it in shortcuts }.forEach { shortcut ->
             add(DeviceRow(shortcut.title, enabled = ready) { watch?.let { openSettings(it.id, shortcut) } })
@@ -1477,7 +1519,7 @@ private fun MetricDetail(
     val samples = remember(points, range) { timelinePoints(points, range) }
     val first = Instant.ofEpochMilli(range.from).atZone(zone).toLocalDate()
     val last = Instant.ofEpochMilli(range.until - 1).atZone(zone).toLocalDate()
-    val title = metricTitle(metric, sleepOnlyRespiration)
+    val title = chartTitle(chart, sleepOnlyRespiration)
     StillDetail(title, subtitle, "Close details", dismiss) {
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1512,7 +1554,9 @@ private fun MetricDetail(
             val description = when (metric) {
                 Metric.STRESS -> "A 1–100 estimate from changes in the time between heartbeats. Higher scores indicate more strain. Compare readings taken while still."
                 Metric.PAI -> "PAI summarizes recent activity using heart rate. This plot shows the rolling total recorded by the watch."
-                Metric.STEPS -> null
+                Metric.STEPS -> if (chart.source == WATCH_AND_PHONE_STEPS_SOURCE) {
+                    "Phone steps fill intervals the watch recorded as off-wrist."
+                } else null
                 Metric.PHONE_STEPS -> when {
                     !history && chart.plot.singleOrNull()?.range == range -> "Only the daily total is available for this date."
                     !history && chart.plot.isNotEmpty() -> "Phone batches are grouped by their last recorded minute."

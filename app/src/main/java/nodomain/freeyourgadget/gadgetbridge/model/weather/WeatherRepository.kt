@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Job
 import java.util.Collections
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,10 +37,13 @@ class WeatherRepository @Inject constructor(
     @Volatile
     private var cacheManager: WeatherCacheManager? = null
 
+    @Volatile
+    var cacheLoad: Job? = null
+        private set
+
     /** Guards [version] and every write to [weatherSpecs]. */
     private val lock = Any()
-    // In-memory companion metadata belongs to the same accepted primary observation.
-    // Cached legacy WeatherSpec cannot reconstruct field presence; wait for a fresh broadcast.
+    // The presence-aware companion fields belong to the same accepted primary observation.
     private var dashboardWeather: DashboardWeatherInput? = null
 
     fun getDashboardWeather(): DashboardWeatherInput? = synchronized(lock) { dashboardWeather }
@@ -68,11 +72,12 @@ class WeatherRepository @Inject constructor(
      * weather is discarded if newer weather was set while it was loading.
      */
     fun initializeCache(cacheManager: WeatherCacheManager) {
-        this.cacheManager = cacheManager
-
-        val startVersion = currentVersion()
-        cacheManager.load { loadedSpecs ->
-            onCacheLoaded(startVersion, loadedSpecs)
+        synchronized(lock) {
+            this.cacheManager = cacheManager
+            val startVersion = version
+            cacheLoad = cacheManager.load { loadedSpecs, companion ->
+                onCacheLoaded(startVersion, loadedSpecs, companion)
+            }
         }
     }
 
@@ -83,8 +88,8 @@ class WeatherRepository @Inject constructor(
             dashboardWeather = null
             version++
             _updates.value++
+            cacheManager?.save(specs, null)
         }
-        cacheManager?.save(specs)
     }
 
     /** Validate and replace the whole generic update atomically against the current cache. */
@@ -101,7 +106,7 @@ class WeatherRepository @Inject constructor(
             dashboardWeather = companion?.takeIf { it.observedAt == specs.first().timestamp.toLong() }
             version++
             _updates.value++
-            cacheManager?.save(specs)
+            cacheManager?.save(specs, dashboardWeather)
         }
         return true
     }
@@ -114,14 +119,14 @@ class WeatherRepository @Inject constructor(
      * started at [startVersion].
      */
     @VisibleForTesting
-    internal fun onCacheLoaded(startVersion: Int, loadedSpecs: List<WeatherSpec>) {
+    internal fun onCacheLoaded(startVersion: Int, loadedSpecs: List<WeatherSpec>, companion: DashboardWeatherInput? = null) {
         synchronized(lock) {
             if (version != startVersion) {
                 LOG.debug("Discarding {} cached weather specs, newer weather was set while loading", loadedSpecs.size)
                 return
             }
             weatherSpecs = snapshot(loadedSpecs)
-            dashboardWeather = null
+            dashboardWeather = companion?.takeIf { it.observedAt == loadedSpecs.firstOrNull()?.timestamp?.toLong() }
             _updates.value++
         }
     }

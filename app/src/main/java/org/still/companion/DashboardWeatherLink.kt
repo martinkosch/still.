@@ -16,10 +16,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.slf4j.LoggerFactory
 
 /** Serves the allowlisted weather snapshot on the paired watch's app endpoint. */
-class DashboardWeatherLink(
+class DashboardWeatherLink @JvmOverloads constructor(
     private val readyDevice: Supplier<String?>,
     private val weatherSource: Supplier<DashboardWeatherInput?>,
     private val send: Consumer<ByteArray>,
+    private val cacheLoad: Supplier<Job?> = Supplier { null },
 ) {
     private val lock = Any()
     private var sessionDevice: String? = null
@@ -82,8 +83,12 @@ class DashboardWeatherLink(
         }
         CoroutineScope(transfer.job + Dispatchers.IO).launch {
             try {
+                // A request can arrive while the phone is still restoring its cache after startup.
+                val weather = weatherSource.get() ?: cacheLoad.get()?.let { load ->
+                    withTimeoutOrNull(2_000) { load.join() }
+                    weatherSource.get()
+                }
                 val now = System.currentTimeMillis()
-                val weather = weatherSource.get()
                 val snapshot = encodeDashboardSnapshot(weather, emptyList(), now / 1000, ZoneId.systemDefault())
                 if (snapshot.contentEquals(EMPTY)) {
                     LOG.debug("No usable Dashboards forecast in the provider cache")

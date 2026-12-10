@@ -7,7 +7,7 @@
     <string name="still_notification_no_data">No recorded activity today</string>
     <string name="still_notification_daily">Today’s activity</string>
     <string name="still_notification_public">Activity service running</string>
-    <string name="still_notification_steps">watch steps</string>
+    <string name="still_notification_steps">steps</string>
     <string name="still_notification_phone_steps">phone steps</string>
     <string name="still_notification_pai">PAI today</string>
     <string name="still_notification_battery">watch battery</string>

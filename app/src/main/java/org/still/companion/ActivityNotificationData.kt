@@ -8,7 +8,7 @@ import java.text.NumberFormat
 import java.util.Locale
 
 enum class NotificationMetric(val label: String, internal val healthMetric: Metric? = null) {
-    STEPS("Watch steps", Metric.STEPS), SLEEP("Sleep duration", Metric.SLEEP),
+    STEPS("Steps", Metric.STEPS), SLEEP("Sleep duration", Metric.SLEEP),
     INTENSITY("Intensity minutes", Metric.INTENSITY), AVERAGE_PULSE("Average heart rate", Metric.HEART),
     WORKOUT("Workout time"), RESTING("Resting heart rate", Metric.RESTING),
     PHONE_STEPS("Phone steps", Metric.PHONE_STEPS), PAI("PAI today", Metric.PAI),

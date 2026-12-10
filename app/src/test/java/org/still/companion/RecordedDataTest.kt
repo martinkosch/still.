@@ -51,6 +51,56 @@ class RecordedDataTest {
         assertEquals(totals.single().value, stepRunningTotal(fine, day).last().value, 0.0)
     }
 
+    @Test fun phoneBatchesRequireCompleteConfirmedOffWristCoverage() {
+        val minute = STEP_MINUTE_MS
+        val records = listOf(
+            ActivityRecord(0, null, 0),
+            ActivityRecord(minute, null, null, offWrist = true),
+            ActivityRecord(2 * minute, null, null, offWrist = true),
+            ActivityRecord(3 * minute, null, null, offWrist = true),
+            ActivityRecord(3 * minute, 70, 5),
+            ActivityRecord(5 * minute, null, null, offWrist = true),
+            ActivityRecord(6 * minute, null, null, offWrist = true),
+            ActivityRecord(6 * minute + 1, 68, 0),
+        )
+        val periods = confirmedOffWristPeriods(records, Range(0, 7 * minute))
+        assertEquals(listOf(Range(minute, 3 * minute), Range(5 * minute, 6 * minute)), periods)
+        assertTrue(phoneStepsFitOffWrist(Range(minute, 3 * minute), periods))
+        assertFalse(phoneStepsFitOffWrist(Range(0, 2 * minute), periods))
+        assertFalse(phoneStepsFitOffWrist(Range(2 * minute, 5 * minute), periods))
+        assertFalse(phoneStepsFitOffWrist(Range(4 * minute, 5 * minute), periods))
+        assertFalse(phoneStepsFitOffWrist(Range(minute, 2 * minute), emptyList()))
+    }
+
+    @Test fun combinedStepsKeepWatchZerosAndThePhoneShareInDayAndHistoryPlots() {
+        val zone = ZoneId.of("UTC")
+        val minute = STEP_MINUTE_MS
+        val day = dayRange(LocalDate.of(2026, 12, 8), zone)
+        val window = Range(day.from + minute, day.from + 3 * minute)
+        val phone = listOf(PlotBucket(window, window.from, window.until - 1, 1, 12.0, fallbackSteps = 12.0))
+        val watch = listOf(Point(day.from, 0.0), Point(day.from + 5 * minute, 20.0))
+        val daily = Trend(Metric.STEPS, day, watch, Availability.AVAILABLE)
+        val merged = daily.withPhoneStepFallback(phone, zone, null)
+        assertEquals(listOf(0.0, 12.0, 20.0), merged.plot.map { it.total })
+        assertEquals(window, merged.plot[1].range)
+        assertEquals(32.0, stepRunningTotal(merged.plot, day).last().value, 0.0)
+        val history = daily.copy(readings = listOf(Point(day.from, 20.0)), plot = plotBuckets(watch, zone, minute))
+            .withPhoneStepFallback(phone, zone, Period.WEEK)
+        assertEquals(listOf(Point(day.from, 32.0)), history.readings)
+        val bar = stepPlotBuckets(history.plot, zone, PLOT_DAY_MS).single()
+        assertEquals(12.0, bar.fallbackSteps, 0.0)
+        assertEquals(32.0, bar.total, 0.0)
+        assertSame(daily, daily.withPhoneStepFallback(emptyList(), zone, null))
+        val failed = daily.copy(availability = Availability.ERROR)
+        assertSame(failed, failed.withPhoneStepFallback(phone, zone, null))
+    }
+
+    @Test fun nonNegativeScalesKeepLowValuesAndSignedScalesKeepTheirNegativeRange() {
+        assertEquals(0.0, plotTicks(-0.2, 1.0, nonNegative = true).last(), 0.0)
+        assertEquals(0.0, plotTicks(-1.0, 0.0, wholeNumbers = true, nonNegative = true).last(), 0.0)
+        assertTrue(plotTicks(-0.2, 1.0).last() < 0)
+    }
+
     @Test fun phoneStepBarsUseBatchEndsAndKeepTimedCountsOnPartialDays() {
         val zone = ZoneId.of("UTC")
         val day = dayRange(LocalDate.of(2026, 12, 1), zone)

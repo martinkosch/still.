@@ -18,6 +18,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.SleepSession
 import nodomain.freeyourgadget.gadgetbridge.model.TimeSample
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.huami.zeppos.ZeppOsCoordinator
 import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import nodomain.freeyourgadget.gadgetbridge.util.GB
@@ -40,6 +41,10 @@ internal fun watchActivityRecord(sample: ActivitySample): ActivityRecord {
         sample.heartRate.takeIf { !offWrist && it in 1..254 },
         sample.steps.takeIf { !offWrist && it >= 0 },
         offWrist && sample is HuamiExtendedActivitySample)
+}
+
+internal fun supportsStepWearHistory(device: GBDevice): Boolean = device.deviceCoordinator.let { coordinator ->
+    coordinator is ZeppOsCoordinator && coordinator.supportsActivityTracking(device) && coordinator.supportsStepCounter(device)
 }
 
 private suspend fun highResolutionHeart(provider: SampleProvider<*>, range: Range): List<Point> {
@@ -148,13 +153,14 @@ class GadgetbridgeRepository : StillRepository {
             busy = device.isBusy, busyTask = device.busyTask,
             lastFetchEnd = reportedFetchEnd(GBApplication.getDevicePrefs(device).getLong(GB.PREF_LAST_REPORTED_FETCH_END, 0L), System.currentTimeMillis()),
             canForwardNotifications = coordinator.supportsAppNotifications(device),
-            canControlMusic = coordinator.supportsMusicInfo(device))
+            canControlMusic = coordinator.supportsMusicInfo(device),
+            supportsStepWearHistory = supportsStepWearHistory(device))
     }
 
     private fun watchActions(device: GBDevice): Set<WatchAction> = buildSet {
         val c = device.deviceCoordinator
         if (device.isInitialized && c.supportsAppsManagement(device) && c.getAppsManagementActivity(device) != null) add(WatchAction.APPS)
-        if (device.isInitialized && (c.supportsAppsManagement(device) || c.supportsFlashing(device))) add(WatchAction.INSTALL)
+        if (c.supportsAppsManagement(device) || c.supportsFlashing(device)) add(WatchAction.INSTALL)
         if (c.getAlarmSlotCount(device) > 0) add(WatchAction.ALARMS)
         if (c.getReminderSlotCount(device) > 0) add(WatchAction.REMINDERS)
     }
@@ -382,6 +388,8 @@ class GadgetbridgeRepository : StillRepository {
                 val readings = mutableMapOf<Metric, Reading>()
                 var heart = emptyList<Point>()
                 var stepSamples = emptyList<Point>()
+                val offWristPeriods = mutableListOf<Range>()
+                val includeWearHistory = includeDeviceExtras && selected?.supportsStepWearHistory == true
                 val activityHistory = mutableListOf<Trend>()
                 val activitySupported = c.supportsActivityTracking(device)
                 val sampleInterval = when (request.period) {
@@ -394,6 +402,7 @@ class GadgetbridgeRepository : StillRepository {
                         val provider = c.getSampleProvider(device, dao)
                         val records = provider?.getAllActivitySamples((observedDay.from / 1000).toInt(), ((observedDay.until - 1) / 1000).toInt()).orEmpty()
                             .map(::watchActivityRecord)
+                        if (includeWearHistory) offWristPeriods.addAll(confirmedOffWristPeriods(records, observedDay))
                         val (r, h, steps) = activityDay(records, observedDay, withStepSamples = includeDeviceExtras)
                         readings.putAll(r)
                         if (!c.supportsStepCounter(device)) readings[Metric.STEPS] = Reading(Availability.UNSUPPORTED)
@@ -441,6 +450,7 @@ class GadgetbridgeRepository : StillRepository {
                                 val chunk = rangeThrough(Range(dayRange(date, request.zone).from, dayRange(end, request.zone).from), now)
                                 val records = provider.getAllActivitySamples((chunk.from / 1000).toInt(), ((chunk.until - 1) / 1000).toInt())
                                     .map(::watchActivityRecord)
+                                if (includeWearHistory) offWristPeriods.addAll(confirmedOffWristPeriods(records, chunk))
                                 coroutineContext.ensureActive()
                                 activityTrends(records, chunk, request.zone, plotHeart = { samples ->
                                     if (supported[Metric.HEART] == true) {
@@ -517,7 +527,8 @@ class GadgetbridgeRepository : StillRepository {
                 }
                 val dailySeries = sources.associate { it.metric to it.values.filter { point -> point.at in range } } +
                     (Metric.STEPS to stepSamples)
-                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep, dailySeries, additionalSleep, sleepOnlyRespiration), trends, weather = if (includeDeviceExtras) localWeather() else null, settings = settings)
+                Snapshot(watches, selected, Daily(request.day, range, readings, heart, sleep, dailySeries, additionalSleep, sleepOnlyRespiration),
+                    trends, weather = if (includeDeviceExtras) localWeather() else null, settings = settings, offWristPeriods = offWristPeriods)
             }
         }
     }

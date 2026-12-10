@@ -144,6 +144,55 @@ object PhoneSteps {
         Trend(Metric.PHONE_STEPS, range, points, availability, PHONE_STEP_SOURCE, plot)
     }
 
+    internal suspend fun fallback(
+        context: Context, periods: List<Range>, zone: ZoneId, period: Period? = null,
+    ): List<PlotBucket> = withContext(Dispatchers.IO) {
+        if (periods.isEmpty() || !context.getDatabasePath(PhoneStepJournal.NAME).exists()) return@withContext emptyList()
+        val settings = prefs(context)
+        val plot = mutableListOf<PlotBucket>()
+        val dayWindows = mutableListOf<PlotBucket>()
+        var date: LocalDate? = null
+        val storage = stepStorageInterval(period)
+        try {
+            PhoneStepJournal(context.applicationContext).use { journal ->
+                journal.readableDatabase.rawQuery(
+                    "SELECT start_ms, end_ms, SUM(steps) FROM step_windows WHERE end_ms > ? AND end_ms <= ? " +
+                        "AND start_ms < end_ms AND steps > 0 GROUP BY end_ms, start_ms ORDER BY end_ms, start_ms",
+                    arrayOf(periods.first().from.toString(), periods.last().until.toString()),
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        coroutineContext.ensureActive()
+                        val window = Range(cursor.getLong(0), cursor.getLong(1))
+                        if (!phoneStepsFitOffWrist(window, periods)) continue
+                        val firstDate = Instant.ofEpochMilli(window.from).atZone(zone).toLocalDate()
+                        val lastDate = Instant.ofEpochMilli(window.until - 1).atZone(zone).toLocalDate()
+                        // Keep batches whole at a time-zone boundary and respect cleared step history.
+                        if (firstDate != lastDate || !settings.contains(firstDate.toString())) continue
+                        if (date != firstDate) {
+                            appendPhoneFallbackDay(plot, dayWindows, zone, storage)
+                            date = firstDate
+                        }
+                        val steps = cursor.getLong(2).toDouble()
+                        dayWindows.add(PlotBucket(window, window.from, window.until - 1, 1, steps, fallbackSteps = steps))
+                    }
+                }
+            }
+            appendPhoneFallbackDay(plot, dayWindows, zone, storage)
+            plot
+        } catch (_: RuntimeException) {
+            coroutineContext.ensureActive()
+            log.warn("Could not read the phone step fallback")
+            emptyList()
+        }
+    }
+
+    private fun appendPhoneFallbackDay(
+        plot: MutableList<PlotBucket>, windows: MutableList<PlotBucket>, zone: ZoneId, interval: Long,
+    ) {
+        plot.addAll(stepPlotBuckets(windows.sortedBy { it.range.from }, zone, interval))
+        windows.clear()
+    }
+
     private suspend fun recordedPlot(context: Context, days: List<PlotBucket>, zone: ZoneId, interval: Long): List<PlotBucket> {
         if (days.isEmpty() || !context.getDatabasePath(PhoneStepJournal.NAME).exists()) return days
         val from = days.first().range.from

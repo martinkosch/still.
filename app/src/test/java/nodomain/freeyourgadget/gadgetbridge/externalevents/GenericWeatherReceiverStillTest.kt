@@ -91,9 +91,10 @@ class GenericWeatherReceiverStillTest : TestBase() {
         assumeTrue(app.packageName.startsWith("org.still.companion"))
         consent(true)
         val now=System.currentTimeMillis()/1000L
-        sendGzip("""[{"timestamp":$now,"location":"Primary","currentTemp":281,"precipProbability":0,"hourly":[{"timestamp":${now+3600},"temp":282,"windSpeed":0,"feelsLikeTemp":279}]},{"timestamp":$now,"location":"Secondary","currentTemp":290,"windSpeed":50}]""")
+        sendGzip("""[{"timestamp":$now,"location":"Primary","currentTemp":281,"precipProbability":0,"uvIndex":0,"airQuality":{"aqi":34},"hourly":[{"timestamp":${now+3600},"temp":282,"windSpeed":0,"feelsLikeTemp":279}]},{"timestamp":$now,"location":"Secondary","currentTemp":290,"windSpeed":50}]""")
         val input=checkNotNull(app.weatherRepository.getDashboardWeather())
         assertEquals(281,input.tempK);assertEquals(0,input.rain);assertNull(input.wind);assertNull(input.feelsK)
+        assertEquals(34,input.aqi);assertEquals(0.0,input.uvIndex!!,0.0)
         assertEquals(0.0,input.hours.single().wind!!,0.0);assertEquals(279,input.hours.single().feelsK)
         sendJson("""{"timestamp":${now-1},"location":"Primary","currentTemp":288}""")
         assertSame(input,app.weatherRepository.getDashboardWeather())

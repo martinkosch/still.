@@ -117,11 +117,21 @@ private fun workoutStat(label: String, entry: ActivitySummaryEntry, formatter: W
         (entry as? ActivitySummaryProgressEntry)?.progress?.coerceIn(0, 100)?.let { it / 100f })
 }
 
+private val nonNegativeWorkoutGroups = setOf(
+    GROUP_PACE, GROUP_SPEED, GROUP_CADENCE, GROUP_POWER, GROUP_HEART_RATE, GROUP_RECOVERY_HEART_RATE,
+    GROUP_RESPIRATORY_RATE, GROUP_DISTANCE, GROUP_STEPS, GROUP_STROKES, GROUP_THROWS, GROUP_JUMPS,
+    GROUP_RUNNING_FORM, GROUP_TRAINING_EFFECT,
+)
+
 private fun workoutPlot(chart: WorkoutChart, elapsed: Range, breaks: List<Long>, stats: List<WorkoutStat>): WorkoutPlot? {
     val recovery = chart.group == GROUP_RECOVERY_HEART_RATE
+    // Diving depth is displayed below the surface, while gas load and toxicity are percentages.
+    val nonNegative = chart.group in nonNegativeWorkoutGroups ||
+        chart.id == "chart_cns_toxicity" || chart.id == "chart_n2_load"
     val points = chart.series.points.mapNotNull { sample ->
         val ms = sample.x * 1000.0
         if (!ms.isFinite() || ms < 0 || ms >= Long.MAX_VALUE.toDouble()) return@mapNotNull null
+        if (nonNegative && sample.y < 0) return@mapNotNull null
         Point(ms.roundToLong(), sample.y)
     }
     if (points.isEmpty()) return null
@@ -138,7 +148,7 @@ private fun workoutPlot(chart: WorkoutChart, elapsed: Range, breaks: List<Long>,
     val numbers = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 2 }
     val gap = chart.series.maxGap?.takeIf { it.isFinite() && it > 0 }?.let { (it * 1000).roundToLong() }
         ?: if (pulse && !recovery) plotConnectionGap(Metric.HEART, samples) else Long.MAX_VALUE
-    return WorkoutPlot(chart.id, chart.title, chart.unitString.orEmpty(), range, samples, plotTicks(low, high, wholeNumbers),
+    return WorkoutPlot(chart.id, chart.title, chart.unitString.orEmpty(), range, samples, plotTicks(low, high, wholeNumbers, nonNegative),
         gap,
         chart.series.dots, recovery, stats, chart.labeler ?: numbers::format, interruptions)
 }
